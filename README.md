@@ -53,6 +53,80 @@ curl -O https://raw.githubusercontent.com/pellle87/vmmon/main/.env.example && cp
 docker compose up -d
 ```
 
+Full `docker-compose.yml` (change the passwords):
+
+```yaml
+# VM Monitor with Docker Compose.  Quick start:
+#   1. cp .env.example .env   and set the passwords
+#   2. docker compose up -d
+#   3. open http://<host>:8080 – the first visit creates the admin account
+# SNMP traps (UDP 162) and syslog (UDP/TCP 514) are published by the "recv" service.
+# Updates: docker compose pull && docker compose up -d   (the in-app updater is switched off in containers)
+x-vmmon: &vmmon
+  image: ghcr.io/pellle87/vmmon:${VMMON_TAG:-latest}
+  restart: unless-stopped
+  depends_on:
+    db: { condition: service_healthy }
+  environment:
+    VMMON_DB_HOST: db
+    VMMON_DB_NAME: vmmon
+    VMMON_DB_USER: vmmon
+    VMMON_DB_PASS: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    TZ: ${TZ:-UTC}
+  volumes:
+    - vmmon-data:/data
+
+services:
+  db:
+    image: mariadb:11
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: vmmon
+      MARIADB_USER: vmmon
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  web:
+    <<: *vmmon
+    command: ["web"]
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+  worker:
+    <<: *vmmon
+    command: ["worker"]
+    cap_add: [NET_RAW]          # ping / fping
+
+  recv:
+    <<: *vmmon
+    command: ["recv"]
+    ports:
+      - "162:162/udp"           # SNMP traps
+      - "514:514/udp"           # syslog
+      - "514:514/tcp"
+    cap_add: [NET_BIND_SERVICE]
+
+  # Optional: Zabbix active agents (start with: docker compose --profile zabbix up -d)
+  zabbix:
+    <<: *vmmon
+    command: ["zabbix"]
+    profiles: ["zabbix"]
+    ports:
+      - "10051:10051"
+
+volumes:
+  db-data:
+  vmmon-data:
+```
+
 Open `http://<host>:8080` and create the admin account. The stack has `web`, `worker`, `recv` (SNMP traps on UDP 162, syslog on 514) and MariaDB. Data lives in the `db-data` and `vmmon-data` volumes. Update with `docker compose pull && docker compose up -d`; the in-app updater is switched off inside containers. The database schema is created and migrated on start. The Docker setup is new and has had little real-world testing.
 
 ## Updating

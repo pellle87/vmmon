@@ -127,6 +127,22 @@ volumes:
   vmmon-data:
 ```
 
+Or with plain `docker run`:
+
+```
+docker network create vmmon
+docker run -d --name vmmon-db --network vmmon --restart unless-stopped \
+  -e MARIADB_DATABASE=vmmon -e MARIADB_USER=vmmon -e MARIADB_PASSWORD=change-me -e MARIADB_ROOT_PASSWORD=change-me-too \
+  -v vmmon-db:/var/lib/mysql mariadb:11
+docker run -d --name vmmon-web --network vmmon --restart unless-stopped \
+  -e VMMON_DB_HOST=vmmon-db -e VMMON_DB_PASS=change-me -v vmmon-data:/data -p 8080:80 ghcr.io/pellle87/vmmon:latest web
+docker run -d --name vmmon-worker --network vmmon --restart unless-stopped --cap-add NET_RAW \
+  -e VMMON_DB_HOST=vmmon-db -e VMMON_DB_PASS=change-me -v vmmon-data:/data ghcr.io/pellle87/vmmon:latest worker
+docker run -d --name vmmon-recv --network vmmon --restart unless-stopped --cap-add NET_BIND_SERVICE \
+  -p 162:162/udp -p 514:514/udp -p 514:514/tcp \
+  -e VMMON_DB_HOST=vmmon-db -e VMMON_DB_PASS=change-me -v vmmon-data:/data ghcr.io/pellle87/vmmon:latest recv
+```
+
 Open `http://<host>:8080` and create the admin account. The stack has `web`, `worker`, `recv` (SNMP traps on UDP 162, syslog on 514) and MariaDB. Data lives in the `db-data` and `vmmon-data` volumes. Update with `docker compose pull && docker compose up -d`; the in-app updater is switched off inside containers. The database schema is created and migrated on start. The Docker setup is new and has had little real-world testing.
 
 ## Updating

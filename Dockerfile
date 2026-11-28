@@ -9,11 +9,13 @@ COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-vmmon.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-vmmon.ini
 COPY docker/entrypoint.sh /docker-entrypoint.sh
+COPY docker/healthcheck.sh /healthcheck.sh
 COPY vmmon/ /var/www/vmmon/
-RUN chmod +x /docker-entrypoint.sh && chown -R www-data:www-data /var/www/vmmon && mkdir -p /data && chown www-data:www-data /data
+RUN chmod +x /docker-entrypoint.sh /healthcheck.sh && chown -R www-data:www-data /var/www/vmmon && mkdir -p /data && chown www-data:www-data /data
 ENV VMMON_CONTAINER=1 TZ=UTC
 WORKDIR /var/www/vmmon
 VOLUME /data
 EXPOSE 80 162/udp 514/udp 514/tcp 10051
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD ["/healthcheck.sh"]
 ENTRYPOINT ["/usr/bin/tini","--","/docker-entrypoint.sh"]
 CMD ["web"]

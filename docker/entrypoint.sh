@@ -4,6 +4,7 @@ set -e
 ROLE="${1:-web}"; APP=/var/www/vmmon; DATA=/data
 : "${VMMON_DB_HOST:=db}" "${VMMON_DB_PORT:=3306}" "${VMMON_DB_NAME:=vmmon}" "${VMMON_DB_USER:=vmmon}"
 export VMMON_DB_HOST VMMON_DB_PORT VMMON_DB_NAME VMMON_DB_USER VMMON_DB_PASS
+echo "$ROLE" > /tmp/vmmon-role
 log(){ echo "vmmon-container[$ROLE]: $*" >&2; }
 [ -n "${VMMON_DB_PASS:-}" ] || { log "VMMON_DB_PASS is not set"; exit 1; }
 MY=(mariadb --skip-ssl -h"$VMMON_DB_HOST" -P"$VMMON_DB_PORT" -u"$VMMON_DB_USER" -p"$VMMON_DB_PASS" "$VMMON_DB_NAME")

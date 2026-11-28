@@ -1,6 +1,7 @@
 <?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check();
 if(!is_admin()){ http_response_code(403); exit(t('Endast administratörer.','Administrators only.')); }
 $APP=__DIR__;
+if(vm_container()){ top(t('Uppdatera','Update')); echo '<h2>'.h(t('Uppdatera','Update')).'</h2><div class="card"><p>'.h(t('VM Monitor körs i en container. Uppdatera genom att hämta den nya imagen och skapa om containern (till exempel docker compose pull && docker compose up -d). Data och inställningar ligger kvar på volymerna.','VM Monitor is running in a container. Update by pulling the new image and recreating the container (for example docker compose pull && docker compose up -d). Data and settings stay on the volumes.')).'</p><p class="mut">'.h(sprintf(t('Installerad version: %s. Sätt miljövariabeln VMMON_CONTAINER=0 om detta är fel.','Installed version: %s. Set the environment variable VMMON_CONTAINER=0 if this is wrong.'),VMMON_VERSION)).'</p></div>'; bottom(); exit; }
 // ---- hjälpfunktioner -------------------------------------------------------------------------
 function upd_bdir(){ $p=dirname(__DIR__).'/vmmon-backups'; if((is_dir($p)||@mkdir($p,0750))&&is_writable($p)) return $p;
  $p=__DIR__.'/backups'; if(!is_dir($p)) @mkdir($p,0750); if(is_dir($p)){ @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n"); if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html',''); } return is_dir($p)&&is_writable($p)?$p:null; }

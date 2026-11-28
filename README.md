@@ -147,9 +147,8 @@ Open `http://<host>:8080` and create the admin account. The stack has `web`, `wo
 
 ## Updating
 
-- **In the app:** *Update* page → enter `pellle87/vmmon` → **Check GitHub for an update**. The latest release is downloaded and shown for
-  confirmation; nothing is replaced until you press install. A backup of files and database is taken first, the SQL migration is run
-  and your `config.local.php` and downloaded icons are left alone.
+- **In the app:** *Update* page → **Check for update**. The latest release is downloaded and shown for
+  confirmation; nothing is replaced until you press install.
 - **By hand:** download `Vmmon_<version>.zip` from [Releases](https://github.com/pellle87/vmmon/releases) and upload it on the same page.
 
 After an update, restart the background services once so they load the new code:

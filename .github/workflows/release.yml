@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  packages: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -39,3 +40,32 @@ jobs:
           else
             gh release create "$TAG" "Vmmon_${VER}.zip" vmmon.zip --target "$GITHUB_SHA" --title "VM Monitor ${VER}" --notes-file notes.txt
           fi
+  # Container image on GitHub Container Registry: ghcr.io/pellle87/vmmon:<version> and :latest
+  docker:
+    runs-on: ubuntu-latest
+    needs: release
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work out the version
+        run: |
+          CFG=$(grep -o "VMMON_VERSION','[0-9.]*" vmmon/config.php | grep -o "[0-9.]*$")
+          echo "VER=$CFG" >> "$GITHUB_ENV"
+          echo "OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr A-Z a-z)" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: |
+            ghcr.io/${{ env.OWNER }}/vmmon:${{ env.VER }}
+            ghcr.io/${{ env.OWNER }}/vmmon:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VER }}

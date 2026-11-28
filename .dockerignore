@@ -1,0 +1,7 @@
+.git
+screenshots
+*.zip
+vmmon/config.local.php
+vmmon/backups/*.zip
+vmmon/update_tmp
+**/*.log

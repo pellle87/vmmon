@@ -213,7 +213,7 @@ th.srt::after{content:" \21C5";font-size:11px;opacity:.28}th.srt[aria-sort=ascen
 .icu{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.icu>div{display:flex;align-items:center;gap:8px;background:var(--inp);border:1px solid var(--bd);border-radius:8px;padding:8px}.icu .ico{width:24px;height:24px;flex:none}
 .icb,.icpop .btn:not(.on){background:var(--btn);color:var(--tx)}.icpop .ict .btn.on{background:var(--acc);color:var(--onacc)}
 .hao{order:99;flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px}
-.ivf{display:inline-flex;gap:0}.ivf input{width:150px;border-top-right-radius:0;border-bottom-right-radius:0}.ivf select{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;width:auto}
+.ivf{display:inline-flex;gap:0}.ivf input{width:80px;border-top-right-radius:0;border-bottom-right-radius:0}.ivf.w input{width:120px}.ivf select{border-left:0;border-top-left-radius:0;border-bottom-left-radius:0;width:auto}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .sg input[type=number]{width:130px}
 

@@ -307,3 +307,5 @@ v3.53: Servers: the Add form has an SNMP port field after the SNMP selector (sho
 v3.54: Add/Edit forms: the SNMP selector has the same order everywhere (No SNMP, SNMP v2c, SNMP v3, plus TrueNAS API on Storage), and the SNMP port field is hidden when No SNMP or TrueNAS API is chosen. No migration.
 
 v3.55: Network, Storage and BMC: the interval field is now an "SNMP interval" with a seconds/minutes/hours selector like on the Settings page (the old "(sec)" field is replaced). The interval number box on Services and the check forms is narrower. No migration.
+
+v3.56: Servers, Network, Storage and BMC: a "Ping interval" field (seconds/minutes/hours) sits before the SNMP selector and the "SNMP interval" field after it; the SNMP interval is hidden when No SNMP is chosen. The Servers Add form now has both intervals too. Empty = the default interval. No migration.

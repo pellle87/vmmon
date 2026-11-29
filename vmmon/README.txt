@@ -318,3 +318,4 @@ v3.59: Map: right-clicking a device to change its icon no longer opens the devic
 
 v3.60: Menu: the "VM Monitor" text before Dashboard and the "?" button are gone. The VM Monitor icon (same as the favicon) at the right is now a dropdown with Alert, History and Settings (admins) and the version; those three are no longer in the main menu. No migration.
 v3.61: Logs moved from Settings to History (between Alerts and Services, admins only). The user name link moved into the VM Monitor icon dropdown as Profile (before Settings).
+v3.62: Map grid now always covers the whole visible area (it could end short of the edges when the saved view had a different aspect ratio than the window).

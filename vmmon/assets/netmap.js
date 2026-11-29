@@ -88,10 +88,10 @@ function pos(){var showU=document.getElementById('nmunk').checked,showI=document
 var vTm=null,ready=false;
 function view(){svg.setAttribute('viewBox',vb.x+' '+vb.y+' '+vb.w+' '+vb.h);grid();if(!ready)return;clearTimeout(vTm);vTm=setTimeout(function(){var b=new URLSearchParams();b.set('t',window.NMT);b.set('a','view');b.set('v',JSON.stringify([vb.x,vb.y,vb.w,vb.h]));fetch('netmap.php',{method:'POST',body:b,credentials:'same-origin'})},700)}
 function grid(){if(!gr1)return;var on=GR();gr1.style.display=gr2.style.display=on?'':'none';if(!on)return;
- var sc=svg.getBoundingClientRect().width/vb.w||1,st=10;while(st*sc<8)st*=2;var mj=st*5,sw=1/sc;
+ var R=svg.getBoundingClientRect(),sc=Math.min(R.width/vb.w,R.height/vb.h)||1,vw=R.width/sc,vh=R.height/sc,vx=vb.x+vb.w/2-vw/2,vy=vb.y+vb.h/2-vh/2,st=10;while(st*sc<8)st*=2;var mj=st*5,sw=1/sc;
  pt1.setAttribute('width',st);pt1.setAttribute('height',st);pp1.setAttribute('d','M'+st+' 0H0V'+st);pp1.setAttribute('stroke-width',sw);
  pt2.setAttribute('width',mj);pt2.setAttribute('height',mj);pp2.setAttribute('d','M'+mj+' 0H0V'+mj);pp2.setAttribute('stroke-width',sw);
- [gr1,gr2].forEach(function(r){r.setAttribute('x',vb.x);r.setAttribute('y',vb.y);r.setAttribute('width',vb.w);r.setAttribute('height',vb.h)})}
+ [gr1,gr2].forEach(function(r){r.setAttribute('x',vx-st);r.setAttribute('y',vy-st);r.setAttribute('width',vw+2*st);r.setAttribute('height',vh+2*st)})}
 function fit(){var xs=[],ys=[];D.nodes.forEach(function(n){if(n._v){xs.push(n.x,n.x+W);ys.push(n.y,n.y+H)}});if(!xs.length)return;var x0=Math.min.apply(0,xs),x1=Math.max.apply(0,xs),y0=Math.min.apply(0,ys),y1=Math.max.apply(0,ys),r=svg.getBoundingClientRect(),ar=r.width/Math.max(1,r.height),w=(x1-x0)+80,h=(y1-y0)+80;if(w/h<ar)w=h*ar;else h=w/ar;vb={x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2,w:w,h:h};view()}
 function post(o){if(!ADM)return;for(var k in o)saved[k]=o[k];var b=new URLSearchParams();b.set('t',window.NMT);b.set('a','pos');b.set('pos',JSON.stringify(o));fetch('netmap.php',{method:'POST',body:b,credentials:'same-origin'})}
 svg.addEventListener('wheel',function(e){e.preventDefault();var r=svg.getBoundingClientRect(),f=e.deltaY<0?0.88:1.14,mx=vb.x+(e.clientX-r.left)/r.width*vb.w,my=vb.y+(e.clientY-r.top)/r.height*vb.h;vb.x=mx-(mx-vb.x)*f;vb.y=my-(my-vb.y)*f;vb.w*=f;vb.h*=f;view()},{passive:false});

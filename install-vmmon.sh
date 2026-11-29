@@ -71,7 +71,7 @@ genpw(){ head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-"${1:-2
 ask_secret(){ # ask_secret VAR "fråga"   (tomt = slumpa)
   local var=$1 prompt=$2 a="" b=""
   [[ -n ${!var:-} ]] && return 0
-  if (( YES )); then printf -v "$var" '%s' "$(genpw)"; return 0; fi
+  if (( YES )); then printf -v "$var" '%s' "$(genpw)"; GENERATED+=("$var"); return 0; fi
   while :; do
     read -r -s -p "  $prompt (tomt = slumpa ett starkt lösenord): " a || true; echo
     if [[ -z $a ]]; then printf -v "$var" '%s' "$(genpw)"; GENERATED+=("$var"); return 0; fi
@@ -272,7 +272,11 @@ import_schema(){
   fi
   [[ -f $VMMON_DIR/sql/schema.sql ]] || die "sql/schema.sql saknas i $VMMON_DIR."
   head -2 "$VMMON_DIR/sql/schema.sql" | grep -qi 'CREATE DATABASE' || die "Oväntat format på sql/schema.sql (rad 1 ska vara CREATE DATABASE)."
-  tail -n +3 "$VMMON_DIR/sql/schema.sql" | dbx "$VMMON_DB_NAME"
+  if ! tail -n +3 "$VMMON_DIR/sql/schema.sql" | dbx "$VMMON_DB_NAME"; then
+    # Rensa halvfärdiga tabeller så att en ny körning kan importera från början
+    dbx -e "DROP DATABASE \`$VMMON_DB_NAME\`; CREATE DATABASE \`$VMMON_DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" >/dev/null 2>&1 || true
+    die "Importen av databasschemat misslyckades. Databasen har rensats – kör skriptet igen."
+  fi
   ok "Databasschemat importerat"
 }
 
@@ -311,9 +315,25 @@ fetch_app(){
 write_config(){
   hdr "Konfiguration"
   local f="$VMMON_DIR/config.local.php"
+  local keep=0
   if (( UPGRADE )) && [[ -f $f ]]; then
-    info "Behåller befintlig config.local.php"
-  else
+    keep=1
+    # Omkörning/uppgradering: databasanvändarens lösenord får inte ändras bakom ryggen på config.local.php.
+    # Är lösenordet slumpat nu behåller vi det som redan står i filen, annars skrivs det du angav in i filen.
+    local oldp; oldp=$(php -r 'error_reporting(0); require $argv[1]; echo defined("DB_PASS")?DB_PASS:"";' "$f" 2>/dev/null || true)
+    if [[ -n $oldp && $oldp != "$VMMON_DB_PASS" ]]; then
+      if printf '%s\n' "${GENERATED[@]:-}" | grep -qx VMMON_DB_PASS; then
+        VMMON_DB_PASS=$oldp
+        info "Behåller databaslösenordet från befintlig config.local.php"
+      else
+        keep=0
+        info "Uppdaterar config.local.php med det databaslösenord du angav"
+      fi
+    else
+      info "Behåller befintlig config.local.php"
+    fi
+  fi
+  if (( ! keep )); then
     cat > "$f" <<EOF
 <?php // Skapad av install-vmmon.sh
 const DB_DSN='mysql:host=localhost;dbname=$(php_esc "$VMMON_DB_NAME");charset=utf8mb4';
@@ -333,6 +353,8 @@ EOF
   chmod 600 "$f" "$sf"; chown "$WEBUSER":"$WEBUSER" "$f" "$sf"
   find "$VMMON_DIR/extras" -name '*.sh' -exec chmod 750 {} + 2>/dev/null || true
   # Mappar som appen själv skriver i: ikonbiblioteket (Inställningar → Ikoner, nedladdning) och backups
+  # Backuper helst utanför webbroten (appen väljer <katalog>/../vmmon-backups om den är skrivbar)
+  install -d -o "$WEBUSER" -g "$WEBUSER" -m 750 "$(dirname "$VMMON_DIR")/vmmon-backups" 2>/dev/null || true
   install -d "$VMMON_DIR/assets/chkicons/lib" "$VMMON_DIR/backups"
   chown -R "$WEBUSER":"$WEBUSER" "$VMMON_DIR/assets/chkicons" "$VMMON_DIR/backups"
   find "$VMMON_DIR/assets/chkicons" "$VMMON_DIR/backups" -type d -exec chmod 750 {} +
@@ -436,7 +458,7 @@ EOF
   <FilesMatch "\.(sql|txt|sh|service|example|md|log|bak)\$">
     Require all denied
   </FilesMatch>
-  <LocationMatch "^/extras/">
+  <LocationMatch "^/(extras|backups|update_tmp)/">
     Require all denied
   </LocationMatch>
   Header always set X-Content-Type-Options "nosniff"
@@ -496,6 +518,8 @@ write_nginx(){
   location ~* '"$DENY_RE"' { deny all; return 404; }
   location ~* \.(sql|txt|sh|service|example|md|log|bak)$ { deny all; return 404; }
   location ^~ /extras/ { deny all; return 404; }
+  location ^~ /backups/ { deny all; return 404; }
+  location ^~ /update_tmp/ { deny all; return 404; }
   location ^~ /assets/ { expires 5m; add_header Cache-Control "public"; try_files $uri =404; }
   location / { try_files $uri $uri/ =404; }
   location ~ \.php$ {
@@ -506,11 +530,13 @@ write_nginx(){
   local vh=/etc/nginx/sites-available/vmmon
   # gzip: lägg bara till om nginx inte redan har det (Ubuntu har "gzip on" i nginx.conf, dubbletter ger fel)
   rm -f /etc/nginx/conf.d/vmmon-gzip.conf
-  {
-    grep -Eq '^[[:space:]]*gzip[[:space:]]+on' /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf 2>/dev/null || echo 'gzip on;'
-    echo 'gzip_types text/css application/javascript application/json image/svg+xml text/plain;'
-  } > /etc/nginx/conf.d/vmmon-gzip.conf
-  nginx -t >/dev/null 2>&1 || rm -f /etc/nginx/conf.d/vmmon-gzip.conf
+  # Prova i tur och ordning tills nginx -t går igenom: med gzip on, bara gzip_types, annars ingen egen gzip-fil
+  local gz=/etc/nginx/conf.d/vmmon-gzip.conf gt='gzip_types text/css application/javascript application/json image/svg+xml text/plain;'
+  printf 'gzip on;\n%s\n' "$gt" > "$gz"
+  if ! nginx -t >/dev/null 2>&1; then
+    printf '%s\n' "$gt" > "$gz"
+    nginx -t >/dev/null 2>&1 || rm -f "$gz"
+  fi
   if [[ $VMMON_TLS == selfsigned ]]; then
     make_selfsigned
     cat > "$vh" <<EOF

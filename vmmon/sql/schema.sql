@@ -57,3 +57,25 @@ INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) VALUES('VM
 INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) VALUES('Trap / syslog event','%emoji [%status] %hostname: %rule','📨 %hostname (%ip)\nRule #%ruleid: %rule\nProblem started: %started\nEvents: %events in %window min\nSource: %prog\nLatest: %lastmsg','%hostname: %rule %events events. %lastmsg','%emoji [%status] %hostname: %rule (%duration)','Alert cleared for %hostname (%rule).\nProblem started: %started\nRecovered: %now\nTime with problem: %duration');
 INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) VALUES('Brute force (source IP)','%emoji [%status] %hostname: %rule','🛡️ Server: %hostname (%ip)\nRule #%ruleid: %rule\nProblem started: %started\nOngoing for: %ongoingfor s\nWorst source: %srcip (%events events in %window min)\nAll sources:\n%srclist','%hostname: %srcip %events events','%emoji [%status] %hostname: %rule (%duration)','Alert cleared for %hostname (%rule).\nProblem started: %started\nRecovered: %now\nTime with problem: %duration');
 INSERT IGNORE INTO settings(k,v) VALUES('tpl_seeded2','1');
+
+-- v3.77: automatic blocking of IP addresses on the firewall (OPNsense, pfSense, FortiGate API)
+CREATE TABLE IF NOT EXISTS fw_blocks(
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    server_id INT NOT NULL,
+    ip VARCHAR(45) NOT NULL,
+    rule_id INT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    reason VARCHAR(250) NULL,
+    mode VARCHAR(8) NOT NULL DEFAULT 'auto',
+    ttl INT NOT NULL DEFAULT 86400,
+    created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    applied DATETIME NULL,
+    expires DATETIME NULL,
+    removed DATETIME NULL,
+    error VARCHAR(250) NULL,
+    next_try DATETIME NULL,
+    INDEX(server_id, ip, status),
+    INDEX(status, expires),
+    INDEX(created),
+    FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
+);

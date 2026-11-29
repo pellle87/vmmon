@@ -123,6 +123,8 @@ function fw_save_conn($id, $nwType)
     $c['port'] = $port;
     $c['https'] = $https ?? (int)$def['https'];
     $c['verify'] = !empty($_POST['fw_verify']) ? 1 : 0;
+    $wan = trim((string)($_POST['fw_wan'] ?? ''));
+    $c['wan'] = preg_match('/^[A-Za-z0-9_.\-]{1,30}$/', $wan) ? $wan : '';
     if (empty($c['key'])) {
         return false;
     }
@@ -184,8 +186,8 @@ function fw_event($s, $state, $err = '')
 
 // ---- HTTP -------------------------------------------------------------------------------------------------------
 
-// One request. $o: method, headers, body (array, sent as JSON), basic ("user:password"), timeout.
-// Returns [decoded JSON | null, error text | null].
+// One request. $o: method (GET, POST, PUT, PATCH, DELETE), headers, body (array, sent as JSON), basic ("user:password"), timeout.
+// Returns [decoded JSON | null, error text | null, HTTP status code].
 function fw_http($url, $c, $o = [])
 {
     $verify = !empty($c['verify']);
@@ -203,8 +205,11 @@ function fw_http($url, $c, $o = [])
         $opt[CURLOPT_USERPWD] = $o['basic'];
         $opt[CURLOPT_HTTPAUTH] = CURLAUTH_BASIC;
     }
+    $method = strtoupper($o['method'] ?? (isset($o['body']) ? 'POST' : 'GET'));
+    if ($method !== 'GET') {
+        $opt[CURLOPT_CUSTOMREQUEST] = $method;
+    }
     if (isset($o['body'])) {
-        $opt[CURLOPT_POST] = 1;
         $opt[CURLOPT_POSTFIELDS] = json_encode($o['body']);
         $headers[] = 'Content-Type: application/json';
     }
@@ -215,7 +220,7 @@ function fw_http($url, $c, $o = [])
     $err = curl_error($ch);
     curl_close($ch);
     if ($r === false) {
-        return [null, $err ?: 'no response'];
+        return [null, $err ?: 'no response', 0];
     }
     $j = json_decode($r, true);
     if ($code < 200 || $code >= 300) {
@@ -225,12 +230,12 @@ function fw_http($url, $c, $o = [])
         } elseif ($code === 404) {
             $hint = ' (' . t('sökvägen finns inte – kontrollera version och att API:t är aktiverat', 'path not found – check the version and that the API is enabled') . ')';
         }
-        return [null, "HTTP $code" . $hint];
+        return [null, "HTTP $code" . $hint, $code];
     }
     if ($j === null) {
-        return [null, t('svaret är inte JSON', 'the response is not JSON')];
+        return [null, t('svaret är inte JSON', 'the response is not JSON'), $code];
     }
-    return [$j, null];
+    return [$j, null, $code];
 }
 
 function fw_base($h, $c, $def)

@@ -1,6 +1,7 @@
 <?php
 // Checks (Zabbix, SNMP, TCP, URL), alerts, SMTP. Polled via api/poll.php.
 require_once __DIR__ . '/fwapi_lib.php';
+require_once __DIR__ . '/fwblock_lib.php';
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }
@@ -2895,7 +2896,7 @@ function log_rule_cfg($r){
     $j=json_decode((string)($r['kinds']??''),true);
     if(!is_array($j)) $j=[];
     $src=in_array($j['src']??'',['trap','syslog'],true)?$j['src']:'any';
-    return ['src'=>$src,'sev'=>max(0,min(7,(int)($j['sev']??7))),'pat'=>trim((string)($j['pat']??'')),'win'=>max(1,min(1440,(int)($j['win']??10))),'fa'=>trim((string)($j['fa']??'')),'fp'=>trim((string)($j['fp']??'')),'fs'=>trim((string)($j['fs']??'')),'fd'=>trim((string)($j['fd']??'')),'fdp'=>trim((string)($j['fdp']??'')),'grp'=>in_array($j['grp']??'',['src','dst'],true)?$j['grp']:'','cnt'=>in_array($j['cnt']??'',['dport','dst','src'],true)?$j['cnt']:'ev'];
+    return ['src'=>$src,'sev'=>max(0,min(7,(int)($j['sev']??7))),'pat'=>trim((string)($j['pat']??'')),'win'=>max(1,min(1440,(int)($j['win']??10))),'fa'=>trim((string)($j['fa']??'')),'fp'=>trim((string)($j['fp']??'')),'fs'=>trim((string)($j['fs']??'')),'fd'=>trim((string)($j['fd']??'')),'fdp'=>trim((string)($j['fdp']??'')),'grp'=>in_array($j['grp']??'',['src','dst'],true)?$j['grp']:'','cnt'=>in_array($j['cnt']??'',['dport','dst','src'],true)?$j['cnt']:'ev','fwb'=>in_array($j['fwb']??'',['confirm','auto'],true)?$j['fwb']:'','fwb_ttl'=>in_array((int)($j['fwb_ttl']??86400),[0,86400,604800],true)?(int)($j['fwb_ttl']??86400):86400];
 }
 function log_rule_state($r,$sid){
     require_once __DIR__.'/recv_lib.php';
@@ -2924,6 +2925,17 @@ function log_rule_state($r,$sid){
         $what=['ev'=>t('händelser','events'),'dport'=>t('olika målportar','distinct destination ports'),'dst'=>t('olika mål-IP','distinct destination IPs'),'src'=>t('olika käll-IP','distinct source IPs')][$c['cnt']];
         $o=t('Samma ','Same ').($c['grp']==='src'?t('käll-IP','source IP'):t('mål-IP','destination IP')).': '.t('minst','at least').' '.$n.' '.$what.' '.t('senaste','in the last').' '.$c['win']." min:\n";
         foreach($g as $x) $o.=$x['g'].': '.(int)$x['m'].' '.$what.($c['cnt']==='ev'?'':' ('.(int)$x['ev'].' '.t('händelser','events').')')."\n";
+        // automatic blocking on the firewall (see fwblock_lib.php): only when grouped by source IP
+        if($c['grp']==='src'&&in_array($c['fwb'],['confirm','auto'],true)){
+            $why=trim((string)($r['name']??''))!==''?$r['name']:'alert rule #'.(int)$r['id'];
+            foreach($g as $x){
+                try{
+                    fwb_request($sid,(string)$x['g'],(int)$r['id'],$c['fwb'],$c['fwb_ttl'],$why.': '.(int)$x['m'].' '.$what.' / '.$c['win'].' min');
+                }catch(Throwable $e){
+                    applog('error','config','Firewall block request failed: '.$e->getMessage());
+                }
+            }
+        }
         return [true,rtrim($o)];
     }
     try{
@@ -3269,6 +3281,7 @@ function poll_post(){
     try{
         $GLOBALS['force_lang']=setting('sys_lang','sv');
         evaluate_rules();
+        fwb_expire();
         try{
             track_events();
         }catch(Throwable $e){
@@ -5381,7 +5394,7 @@ function tpl_seed(){
 }
 function alert_tabs($v){
     echo '<div class="rngn">';
-    foreach(['rules'=>[t('Larmregler','Alert rules'),'alerts.php'],'templates'=>[t('Larmmallar','Alert templates'),'alert_templates.php']] as $k=>[$n,$u]) echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
+    foreach(['rules'=>[t('Larmregler','Alert rules'),'alerts.php'],'templates'=>[t('Larmmallar','Alert templates'),'alert_templates.php'],'blocks'=>[t('Blockeringar','Blocks'),'fwblocks.php']] as $k=>[$n,$u]) echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     echo '</div>';
 }
 

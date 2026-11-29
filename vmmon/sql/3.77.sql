@@ -177,3 +177,25 @@ SET @s=(SELECT IF(COUNT(*)=0,'ALTER TABLE log_events ADD INDEX idx_kind_ts(kind,
 PREPARE st FROM @s;
 EXECUTE st;
 DEALLOCATE PREPARE st;
+
+-- v3.77: automatic blocking of IP addresses on the firewall (OPNsense, pfSense, FortiGate API)
+CREATE TABLE IF NOT EXISTS fw_blocks(
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    server_id INT NOT NULL,
+    ip VARCHAR(45) NOT NULL,
+    rule_id INT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    reason VARCHAR(250) NULL,
+    mode VARCHAR(8) NOT NULL DEFAULT 'auto',
+    ttl INT NOT NULL DEFAULT 86400,
+    created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    applied DATETIME NULL,
+    expires DATETIME NULL,
+    removed DATETIME NULL,
+    error VARCHAR(250) NULL,
+    next_try DATETIME NULL,
+    INDEX(server_id, ip, status),
+    INDEX(status, expires),
+    INDEX(created),
+    FOREIGN KEY(server_id) REFERENCES servers(id) ON DELETE CASCADE
+);

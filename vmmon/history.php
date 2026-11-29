@@ -9,7 +9,7 @@ if($v==='evt'){ // Alla warning/critical-händelser med orsak till att notis (in
  $KL=metric_labels();
  top(t('Historik','History')); ?>
 <h2><?= t('Historik','History') ?></h2>
-<div class="rngn"><?php foreach(['alerts'=>t('Larm','Alerts'),'svc'=>t('Tjänster','Services'),'srv'=>t('Server-checks','Server checks'),'evt'=>t('Alla events','All events'),'log'=>'Trap'] as $k=>$n) echo '<a class="btn sm'.($v===$k?' on':'').'" href="history.php?v='.$k.'">'.h($n).'</a>'; ?><a class="btn sm" href="history_export.php"><?= t('Export','Export') ?></a></div>
+<?php hist_tabs($v); ?>
 <form method="get" class="card hf"><input type="hidden" name="v" value="evt">
  <label class="hl"><span><?= t('Period (dagar)','Period (days)') ?></span><input type="number" name="d" min="1" max="365" value="<?= $fd ?>"></label>
  <label class="hl"><span><?= t('Allvarlighet','Severity') ?></span><select name="sev"><option value=""><?= t('Alla','All') ?></option><option value="critical"<?= $fs==='critical'?' selected':'' ?>>Critical</option><option value="warning"<?= $fs==='warning'?' selected':'' ?>>Warning</option></select></label>
@@ -109,7 +109,7 @@ $ms=function($name,$label,$opts,$sel,$lblMap=null){ if(!$opts) return ''; $o='<d
  return $o.'</div></details>'; };
 top(t('Historik','History')); ?>
 <h2><?= t('Historik','History') ?></h2>
-<div class="rngn"><?php foreach(['alerts'=>t('Larm','Alerts'),'svc'=>t('Tjänster','Services'),'srv'=>t('Server-checks','Server checks'),'evt'=>t('Alla events','All events'),'log'=>'Trap'] as $k=>$n) echo '<a class="btn sm'.($v===$k?' on':'').'" href="history.php?v='.$k.'">'.h($n).'</a>'; ?><a class="btn sm" href="history_export.php"><?= t('Export','Export') ?></a></div>
+<?php hist_tabs($v); ?>
 <form method="get" class="card hf" id="hf"><input type="hidden" name="v" value="<?= h($v) ?>">
  <label class="hl"><span><?= t('Från','From') ?></span><input type="datetime-local" name="from" value="<?= h($from) ?>"></label>
  <label class="hl"><span><?= t('Till','To') ?></span><input type="datetime-local" name="to" value="<?= h($to) ?>"></label>

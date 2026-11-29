@@ -14,8 +14,8 @@ $more=count($rows)>$n; $rows=array_slice($rows,0,$n);
 $SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','poll'=>'Poll','settings'=>t('Inställningar','Settings')];
 $qs=fn($x=[])=>'logs.php?'.http_build_query(array_merge(['lvl'=>$lvl,'src'=>isset($GRP[$src])?$src:null,'q'=>$q?:null,'n'=>$n,'auto'=>$auto?1:null],$x));
 top(t('Loggar','Logs')); flash(); ?>
-<h2><?= t('Inställningar','Settings') ?></h2>
-<?php settings_tabs('logs'); ?>
+<h2><?= t('Historik','History') ?></h2>
+<?php hist_tabs('logs'); ?>
 <?php if(!$tbl) echo '<p class="card badt">'.t('Tabellen app_log saknas – kör sql/migrate_v18.sql.','The app_log table is missing – run sql/migrate_v18.sql.').'</p>'; ?>
 <form method="get" class="card inline"><label class="f"><?= t('Loggnivå','Log level') ?><select name="lvl"><?php foreach($LN as $k=>$nm) echo '<option value="'.$k.'"'.($k===$lvl?' selected':'').'>'.h($nm).($k==='debug'?'':($k==='error'?'':' '.t('och högre','and higher'))).'</option>'; ?></select></label>
 <label class="f"><?= t('Källa','Source') ?><select name="src"><option value=""><?= t('Alla','All') ?></option><?php foreach($GN as $k=>$nm) echo '<option value="'.h($k).'"'.($k===$src?' selected':'').'>'.h($nm).'</option>'; ?></select></label>

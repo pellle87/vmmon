@@ -53,7 +53,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){ csrf_check(); set_time_limit(300); $fmt
 }
 top(t('Historik – export','History – export')); ?>
 <h2><?= t('Historik','History') ?></h2>
-<div class="rngn"><?php foreach(['alerts'=>t('Larm','Alerts'),'svc'=>t('Tjänster','Services'),'srv'=>t('Server-checks','Server checks'),'evt'=>t('Alla events','All events')] as $k=>$n) echo '<a class="btn sm" href="history.php?v='.$k.'">'.h($n).'</a>'; ?><a class="btn sm on" href="history_export.php"><?= t('Export','Export') ?></a></div>
+<?php hist_tabs('export'); ?>
 <form method="post" class="card hf" style="display:block;max-width:640px"><?php $P=fn($k,$d='')=>$_POST[$k]??$d; $sets=(array)($_POST['sets']??($_SERVER['REQUEST_METHOD']==='POST'?[]:['sum','log','evt','svc','srv'])); ?>
  <input type="hidden" name="t" value="<?= h(csrf()) ?>">
  <p class="mut"><?= t('Exportera all statistik om larm, recover och events till Excel. Välj hur långt tillbaka och vilka delar som ska med.','Export all statistics on alerts, recoveries and events to Excel. Choose how far back and what to include.') ?></p>

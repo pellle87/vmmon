@@ -315,3 +315,5 @@ v3.57: Add/Edit forms (Servers, Virtualization, Network, Storage, BMC): the "(em
 v3.58: Map: new "Show icons" option (saved per user) that draws each device as an icon with the hostname and IP address under it, instead of boxes. Role icons: firewall, switch, router, access point, Cloud Key, NAS/SAN, BMC, hypervisor, server, VM and unknown. Admins can right-click a device to choose another icon (same picker as the dashboard). Menu: Network now comes before Virtualization. Add forms: "(optional)" removed from the name placeholder and "(default 161)" from the port placeholder on Servers, Virtualization, Network, Storage and BMC. No migration.
 
 v3.59: Map: right-clicking a device to change its icon no longer opens the device page afterwards. No migration.
+
+v3.60: Menu: the "VM Monitor" text before Dashboard and the "?" button are gone. The VM Monitor icon (same as the favicon) at the right is now a dropdown with Alert, History and Settings (admins) and the version; those three are no longer in the main menu. No migration.

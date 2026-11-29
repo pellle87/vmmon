@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','3.72');
+defined('VMMON_VERSION')||define('VMMON_VERSION','3.73');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php'; // DB credentials live in config.local.php so that config.php can always be replaced
 // Container/Docker: the connection is given by environment variables (VMMON_DB_HOST, _PORT, _NAME, _USER, _PASS) and the encryption key by VMMON_SECRET_KEY. config.local.php takes precedence.

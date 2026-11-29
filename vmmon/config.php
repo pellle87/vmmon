@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','3.63');
+defined('VMMON_VERSION')||define('VMMON_VERSION','3.64');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php'; // DB-uppgifter ligger i config.local.php så att config.php alltid kan ersättas
 // Container/Docker: anslutningen anges med miljövariabler (VMMON_DB_HOST, _PORT, _NAME, _USER, _PASS) och krypteringsnyckeln med VMMON_SECRET_KEY. config.local.php har företräde.

@@ -54,7 +54,7 @@ function parse_check($cat){
 }
 function checks_post($id){
     $a=$_POST['a']??'';
-    if(!in_array($a,['add_check','edit_check','test_check','toggle_disk','toggle_enabled','toggle_hide','del_check','del_tn','test_tn','toggle_tn','dk_hide'],true)) return false;
+    if(!in_array($a,['add_check','edit_check','test_check','toggle_disk','toggle_enabled','toggle_hide','del_check','del_tn','test_tn','toggle_tn','dk_hide','test_fw','toggle_fw','del_fw'],true)) return false;
     $cat=catalog(true);
     $cid=(int)($_POST['cid']??0);
     $self=basename($_SERVER['SCRIPT_NAME']);
@@ -73,6 +73,48 @@ function checks_post($id){
             db()->prepare('UPDATE server_checks SET param=?,last_check=NULL WHERE id=? AND server_id=?')->execute([implode(',',$l),$cid,$id]);
         }
         header('Location: '.$self."?id=$id");
+        exit;
+    }
+    if ($a === 'add_check' && ($_POST['source'] ?? '') === 'fwapi') {
+        $q = db()->prepare('SELECT nw_type FROM servers WHERE id=?');
+        $q->execute([$id]);
+        $saved = fw_save_conn($id, (string)$q->fetchColumn());
+        $_SESSION['flash'] = $saved
+        ? t('API sparat – hämtas vid nästa avläsning.', 'API saved – fetched on the next poll.')
+        : t('Fyll i alla API-uppgifter.', 'Fill in all the API credentials.');
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'test_fw') {
+        $q = db()->prepare('SELECT * FROM servers WHERE id=?');
+        $q->execute([$id]);
+        $sv = $q->fetch();
+        $cn = json_decode((string)($sv['nw_conn'] ?? ''), true) ?: [];
+        if ($sv && fw_on($cn)) {
+            $label = fw_def($sv['nw_type'])['label'] ?? 'API';
+            $r = fw_probe($sv['nw_type'], $sv['host'], $cn);
+            if ($r['ok']) {
+                $_SESSION['flash'] = '✔ ' . $label . ': ' . trim($r['info']['version'] . ' ' . $r['info']['hostname']) . ' (' . count($r['health']) . ' ' . t('statusrader', 'status rows') . ')';
+                try {
+                    poll_network($sv);
+                } catch (Throwable $e) {
+                }
+            } else {
+                $_SESSION['flash'] = '✖ ' . $label . ': ' . $r['error'];
+            }
+        }
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'toggle_fw') {
+        fw_toggle_conn($id);
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'del_fw') {
+        fw_del_conn($id);
+        $_SESSION['flash'] = t('API borttaget.', 'API removed.');
+        header('Location: ' . $self . "?id=$id");
         exit;
     }
     if($a==='add_check'&&($_POST['source']??'')==='tnapi'){
@@ -186,8 +228,10 @@ function checks_panel($srv){
     $up=[];
     foreach(db()->query("SELECT check_id,SUM(IF(hr>=NOW()-INTERVAL 1 DAY,up,0)) u1,SUM(IF(hr>=NOW()-INTERVAL 1 DAY,total,0)) t1,SUM(IF(hr>=NOW()-INTERVAL 7 DAY,up,0)) u7,SUM(IF(hr>=NOW()-INTERVAL 7 DAY,total,0)) t7,SUM(IF(hr>=NOW()-INTERVAL 30 DAY,up,0)) u30,SUM(IF(hr>=NOW()-INTERVAL 30 DAY,total,0)) t30,SUM(up) ua,SUM(total) ta FROM check_hist WHERE check_id IN (SELECT id FROM server_checks WHERE server_id=$id) GROUP BY check_id") as $r) $up[$r['check_id']]=$r;
     $istn=($srv['nw_type']??'')==='truenas';
+    $fwd=fw_def($srv['nw_type']??'');
+    $fwc=(json_decode((string)($srv['nw_conn']??''),true)?:[])['fw']??[];
     $tnc=(json_decode((string)($srv['nw_conn']??''),true)?:[])['tn']??[];
-    $sel=$ed['source']??(isset($_GET['edit_api'])&&$istn?'tnapi':'zabbix');
+    $sel=$ed['source']??(isset($_GET['edit_api'])&&$istn?'tnapi':(isset($_GET['edit_api'])&&$fwd?'fwapi':'zabbix'));
     $lab=$ed?h($ed['label']):'';
     $sp=snmp_param_parse($ed&&$ed['source']==='snmp'?$ed['param']:'');
     $pc=pbs_conn($id);
@@ -197,7 +241,7 @@ function checks_panel($srv){
 ?>
 <h3><?= $ed?t('Ändra kontroll: ','Edit check: ').h($ed['label']):t('Tjänster och kontroller','Services and checks') ?></h3>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit_check':'add_check' ?>"><?php if($ed) echo '<input type="hidden" name="cid" value="'.$ed['id'].'">'; ?>
-<select name="source" id="src"><?php foreach(['zabbix'=>'Zabbix-agent','snmp'=>'SNMP','tcp'=>'TCP','docker'=>'Docker API','ha'=>'Home Assistant']+($ispbs?['pbs'=>'PBS API']:[])+($istn?['tnapi'=>'TrueNAS API']:[])+($ed&&$ed['source']==='url'?['url'=>'URL']:[]) as $k=>$n) echo '<option value="'.$k.'"'.($k===$sel?' selected':'').'>'.$n.'</option>'; ?></select>
+<select name="source" id="src"><?php foreach(['zabbix'=>'Zabbix-agent','snmp'=>'SNMP','tcp'=>'TCP','docker'=>'Docker API','ha'=>'Home Assistant']+($ispbs?['pbs'=>'PBS API']:[])+($istn?['tnapi'=>'TrueNAS API']:[])+($fwd?['fwapi'=>$fwd['label']]:[])+($ed&&$ed['source']==='url'?['url'=>'URL']:[]) as $k=>$n) echo '<option value="'.$k.'"'.($k===$sel?' selected':'').'>'.$n.'</option>'; ?></select>
 <span class="fg" data-s="zabbix"><?= ksel('z_kind','z_target',$cat['zabbix'],$ed&&$sel==='zabbix'?$ed['kind']:'') ?><input name="z_target" id="z_target" size="34" value="<?= ev($ed,'zabbix','target') ?>"><input name="z_param" size="30" value="<?= ev($ed,'zabbix','param') ?>" placeholder="<?= h(t('Villkor för OK (valfritt): >0  <90  =active  ~text','Condition for OK (optional): >0  <90  =active  ~text')) ?>" title="<?= h(t('Utan villkor används standard för kontrollen. Exempel: <90 (OK om värdet är under 90), >=1, =active, ~running (innehåller), !=0','Without a condition the default for the check is used. Examples: <90 (OK if the value is below 90), >=1, =active, ~running (contains), !=0')) ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="snmp"><select name="s_ver" id="s_ver"><option value="2"<?= $sp['ver']==='2'?' selected':'' ?>>SNMP v2c</option><option value="3"<?= $sp['ver']==='3'?' selected':'' ?>>SNMP v3</option></select><input name="s_port" type="number" min="1" max="65535" style="width:110px" value="<?= h($sp["port"]??"") ?>" placeholder="<?= 'Port' ?>">
 <span id="sv2"><input name="s_comm" value="<?= h($sp['comm']) ?>" placeholder="<?= t('Community (tomt = default)','Community (empty = default)') ?>"></span>
@@ -211,6 +255,7 @@ foreach(ha_opts() as $hk=>$hl) echo '<label class="chk"><input type="checkbox" n
 ?></span></span>
 <span class="fg" data-s="pbs"><input name="p_param" size="22" value="<?= ev($ed,'pbs','param') ?>" placeholder="<?= h(t('Max ålder senaste backup, timmar (48)','Max age of latest backup, hours (48)')) ?>" title="<?= h(t('Kontrollen blir röd om en datastore saknar backup nyare än så här, eller om senaste körning av ett jobb misslyckades. Hämtar CPU, minne, datastores och jobb i ett anrop.','The check turns red if a datastore has no backup newer than this, or if the latest run of a job failed. Fetches CPU, memory, datastores and jobs in one call.')) ?>"><input name="pbs_token" size="26" value="<?= h($pc['token']??'') ?>" placeholder="<?= h(t('API-token: användare@pbs!tokennamn','API token: user@pbs!tokenname')) ?>" title="<?= h(t('Token behöver rollen Audit (Datastore.Audit och Sys.Audit). Gäller alla PBS-kontroller på servern.','The token needs the Audit role (Datastore.Audit and Sys.Audit). Applies to all PBS checks on this server.')) ?>"><input name="pbs_secret" type="password" size="16" autocomplete="new-password" placeholder="<?= h(!empty($pc['secret'])?t('Secret (sparad – tomt = behåll)','Secret (saved – empty = keep)'):'Secret') ?>"><input name="pbs_port" size="6" value="<?= h($pc['port']??'') ?>" placeholder="8007"><label class="chk"><input type="checkbox" name="pbs_verify" value="1"<?= !empty($pc['verify'])?' checked':'' ?>> <?= t('Verifiera certifikat','Verify certificate') ?></label><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="tnapi"><input type="password" name="tn_key" size="30" autocomplete="new-password" value="<?= !empty($tnc['key'])?'********':'' ?>" placeholder="<?= h(t('TrueNAS API-nyckel','TrueNAS API key')) ?>" title="<?= h(t('Skapa under användarikonen → API Keys i TrueNAS. Hämtar pool-/diskstatus, SMART och larm via REST API (CORE och SCALE).','Create under the user icon → API Keys in TrueNAS. Fetches pool/disk status, SMART and alerts via the REST API (CORE and SCALE).')) ?>"><input name="tn_port" size="5" style="width:80px" value="<?= h($tnc['port']??'') ?>" placeholder="443"><span class="chk-g"><label class="chk"><input type="checkbox" name="tn_verify" value="1"<?= !empty($tnc['verify'])?' checked':'' ?>> <?= t('Verifiera cert','Verify cert') ?></label></span></span>
+<span class="fg" data-s="fwapi"><input type="password" name="fw_key" size="26" autocomplete="new-password" value="<?= !empty($fwc['key']) ? '********' : '' ?>" placeholder="<?= h($fwd['key_ph'] ?? '') ?>" title="<?= h($fwd['help'] ?? '') ?>"><?php if (!empty($fwd['secret_ph'])): ?><input type="password" name="fw_secret" size="26" autocomplete="new-password" value="<?= !empty($fwc['secret']) ? '********' : '' ?>" placeholder="<?= h($fwd['secret_ph']) ?>"><?php endif; ?><input name="fw_port" size="8" style="width:90px" value="<?= h(!empty($fwc['port']) ? ((($fwc['https'] ?? 1) ? 'https:' : 'http:') . $fwc['port']) : '') ?>" placeholder="<?= h(($fwd['https'] ?? 1) ? 'https:' . ($fwd['port'] ?? 443) : (string)($fwd['port'] ?? 80)) ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="fw_verify" value="1"<?= !empty($fwc['verify']) ? ' checked' : '' ?>> <?= t('Verifiera cert', 'Verify cert') ?></label></span></span>
 <span class="fg" data-s="tcp"><?= ksel('t_kind','',$cat['tcp'],$ed&&$sel==='tcp'?$ed['kind']:'') ?><input name="t_port" size="16" value="<?= ev($ed,'tcp','param') ?>" placeholder="<?= t('Port (valfritt)','Port (optional)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php
 $ms_n=(int)setting('thr_ms_n',200);
 $ms_w=max((int)setting('thr_ms_w',500),$ms_n+1);
@@ -308,6 +353,21 @@ $as=$ae?'down':($hasapi?'up':null);
 ?>
 <?php $toff=!empty($tnc['off']); ?><tr data-cid="tn" class="<?= $toff?'dim':($as==='up'?'rs-ok':($as==='down'?'rs-bad':'')) ?>"><td><?= chk_grip() ?>TrueNAS API<?= $toff?' <small>('.t('inaktiverad','disabled').')</small>':'' ?> <small>(<?= t('värd','host') ?>)</small></td><td>TrueNAS API</td><td><?= fmt_iv((int)setting('int_snmp',60)) ?></td><td class="det <?= $as==='up'?'okt':($as?'badt':'') ?>"><?= h($toff?t('inaktiverad','disabled'):($as?($as==='down'?'down – '.$ae:'up'):t('väntar på första kontrollen','waiting for first check'))) ?></td><?php foreach(api_uptime($srv,'TrueNAS API') as $ux) echo '<td>'.$ux.'</td>'; ?>
 <td class="inline"><?php if(is_admin()): ?><?= $toff?'':fbtn('test_tn',0,t('Testa nu','Test now')) ?><?= fbtn('toggle_tn',0,$toff?t('Aktivera','Enable'):t('Inaktivera','Disable'),$toff?'go':'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit_api=1"><?= t('Ändra','Edit') ?></a><?= fbtn('del_tn',0,t('Ta bort','Delete'),'danger',t('Ta bort TrueNAS API-nyckeln?','Remove the TrueNAS API key?')) ?><?php endif; ?></td></tr>
+<?php endif; ?>
+<?php
+if ($fwd && !empty($fwc['key'])):
+$fwData = json_decode((string)($srv['nw_data'] ?? ''), true) ?: [];
+$fwErr = '';
+foreach ($fwData['health'] ?? [] as $x) {
+    if (($x['k'] ?? '') === 'api') {
+        $fwErr = $x['txt'];
+    }
+}
+$fwState = $fwErr ? 'down' : (!empty($fwData['fw']) || (!empty($fwData['health']) && (($srv['nw_conn'] ?? '') !== '') && (json_decode((string)$srv['nw_conn'], true)['snmp'] ?? '') === 'none') ? 'up' : null);
+$fwOff = !empty($fwc['off']);
+?>
+<tr data-cid="fw" class="<?= $fwOff ? 'dim' : ($fwState === 'up' ? 'rs-ok' : ($fwState === 'down' ? 'rs-bad' : '')) ?>"><td><?= chk_grip() ?><?= h($fwd['label']) ?><?= $fwOff ? ' <small>(' . t('inaktiverad', 'disabled') . ')</small>' : '' ?> <small>(<?= t('värd', 'host') ?>)</small></td><td><?= h($fwd['label']) ?></td><td><?= fmt_iv((int)setting('int_snmp', 60)) ?></td><td class="det <?= $fwState === 'up' ? 'okt' : ($fwState ? 'badt' : '') ?>"><?= h($fwOff ? t('inaktiverad', 'disabled') : ($fwState ? ($fwState === 'down' ? 'down – ' . $fwErr : 'up' . (!empty($fwData['fw']['version']) ? ' – ' . $fwData['fw']['version'] : '')) : t('väntar på första kontrollen', 'waiting for first check'))) ?></td><?php foreach (api_uptime($srv, $fwd['label']) as $ux) echo '<td>' . $ux . '</td>'; ?>
+<td class="inline"><?php if (is_admin()): ?><?= $fwOff ? '' : fbtn('test_fw', 0, t('Testa nu', 'Test now')) ?><?= fbtn('toggle_fw', 0, $fwOff ? t('Aktivera', 'Enable') : t('Inaktivera', 'Disable'), $fwOff ? 'go' : 'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit_api=1"><?= t('Ändra', 'Edit') ?></a><?= fbtn('del_fw', 0, t('Ta bort', 'Delete'), 'danger', t('Ta bort API-uppgifterna?', 'Remove the API credentials?')) ?><?php endif; ?></td></tr>
 <?php endif; ?>
 <?php
 foreach($cs as $c): $u=$up[$c['id']]??null;

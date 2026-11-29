@@ -141,7 +141,7 @@ function brand_icon($os,$osinfo,$inf,$hvtype,$nwv,$hint=''){
     elseif($hvtype) $c=['proxmox'=>['si:proxmox'],'vmware'=>['si:vmware','mdi:vmware'],'hyperv'=>['mdi:microsoft-windows']][$hvtype]??[];
     else {
         if($nwv){
-            $m=['unifi'=>'ubiquiti','cisco'=>'cisco','meraki'=>'cisco','hp'=>'hp','aosc'=>'hewlettpackardenterprise','huawei'=>'huawei','opnsense'=>'opnsense','pfsense'=>'pfsense','truenas'=>'truenas','idrac'=>'dell','ilo'=>'hewlettpackardenterprise'];
+            $m=['unifi'=>'ubiquiti','cisco'=>'cisco','meraki'=>'cisco','hp'=>'hp','aosc'=>'hewlettpackardenterprise','huawei'=>'huawei','opnsense'=>'opnsense','pfsense'=>'pfsense','fortigate'=>'fortinet','openwrt'=>'openwrt','truenas'=>'truenas','idrac'=>'dell','ilo'=>'hewlettpackardenterprise'];
             if(isset($m[$nwv])){
                 $c[]='si:'.$m[$nwv];
                 if($nwv==='hp'){

@@ -19,7 +19,9 @@ function nconn($old){
 function nrole(){
     $t=$_POST['type']??'';
     $r=$_POST['role']??'';
-    return isset(nw_roles()[$r])?$r:(in_array($t,['opnsense','pfsense'],true)?'firewall':'switch');
+    if (isset(nw_roles()[$r])) return $r;
+    if (in_array($t, ['opnsense', 'pfsense', 'fortigate'], true)) return 'firewall';
+    return $t === 'openwrt' ? 'router' : 'switch';
 }
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
@@ -91,7 +93,8 @@ flash();
         r = document.getElementById('nrole');
     if (t && r)
         t.onchange = function () {
-            if (t.value === 'opnsense' || t.value === 'pfsense') r.value = 'firewall';
+            if (t.value === 'opnsense' || t.value === 'pfsense' || t.value === 'fortigate') r.value = 'firewall';
+            if (t.value === 'openwrt') r.value = 'router';
         };
 })();
 </script>

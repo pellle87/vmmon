@@ -102,9 +102,11 @@ function disc_guess($descr,$oid,$name=''){
     if(preg_match('/storwize|flashsystem|spectrum virtualize/',$d)) return ['kind'=>'san','type'=>'ibm'];
     if($en(2636)) return ['kind'=>preg_match('/\bsrx/',$d)?'firewall':(preg_match('/\bmx\d|\bptx|router/',$d)?'router':'switch'),'type'=>'generic'];
     foreach(['25461'=>'firewall','2620'=>'firewall','8741'=>'firewall','3097'=>'firewall','2604'=>'firewall','21067'=>'firewall','14823'=>'ap','17713'=>'ap','25053'=>null,'30065'=>'switch','1916'=>'switch','4413'=>'switch','890'=>'switch','11863'=>'switch','4526'=>'switch','171'=>'switch','1991'=>'switch','674'=>'switch','25506'=>'switch','43'=>'switch'] as $n=>$k) if($en($n)) return ['kind'=>$k?:(preg_match('/\b(ap|access point)\b|^r\d{3}|zoneflex/',$d.' '.$nm)?'ap':'switch'),'type'=>'generic'];
-    $vend=['1.3.6.1.4.1.9.'=>['cisco',null],'1.3.6.1.4.1.14988'=>['generic','router'],'1.3.6.1.4.1.41112'=>['unifi',null],'1.3.6.1.4.1.11.'=>['hp',null],'1.3.6.1.4.1.47196'=>['aosc',null],'1.3.6.1.4.1.2011'=>['huawei',null],'1.3.6.1.4.1.29671'=>['meraki',null],'1.3.6.1.4.1.12356'=>['generic','firewall']];
+    $vend=['1.3.6.1.4.1.9.'=>['cisco',null],'1.3.6.1.4.1.14988'=>['generic','router'],'1.3.6.1.4.1.41112'=>['unifi',null],'1.3.6.1.4.1.11.'=>['hp',null],'1.3.6.1.4.1.47196'=>['aosc',null],'1.3.6.1.4.1.2011'=>['huawei',null],'1.3.6.1.4.1.29671'=>['meraki',null],'1.3.6.1.4.1.12356'=>['fortigate','firewall']];
     foreach($vend as $p=>$v) if(strpos($o,$p)===0||strpos($o,rtrim($p,'.'))===0&&false) return ['kind'=>$v[1]?:(preg_match('/\b(ap|access point|uap)\b|^u[0-9]-|^uap|nanostation|\bap\d/',$d.' '.$nm)?'ap':'switch'),'type'=>$v[0]];
     if(preg_match('/opnsense/',$d)) return ['kind'=>'firewall','type'=>'opnsense'];
+    if(preg_match('/fortigate|fortios/',$d)) return ['kind'=>'firewall','type'=>'fortigate'];
+    if(preg_match('/openwrt/',$d)) return ['kind'=>'router','type'=>'openwrt'];
     if(preg_match('/pfsense/',$d)) return ['kind'=>'firewall','type'=>'pfsense'];
     if(preg_match('/routeros|router/',$d)) return ['kind'=>'router','type'=>'generic'];
     if(preg_match('/firewall|fortigate|asa|palo alto/',$d)) return ['kind'=>'firewall','type'=>'generic'];

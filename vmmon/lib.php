@@ -1,5 +1,6 @@
 <?php
 // Checks (Zabbix, SNMP, TCP, URL), alerts, SMTP. Polled via api/poll.php.
+require_once __DIR__ . '/fwapi_lib.php';
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }
@@ -4027,7 +4028,7 @@ function nw_page($role){
     return $role==='bmc'?'bmc.php':(in_array((string)$role,['nas','san'],true)?'storage.php':'network.php');
 }
 function nw_types($all=false){
-    $n=['cisco'=>'Cisco (IOS / IOS-XE / NX-OS / ASA)','meraki'=>'Cisco Meraki','hp'=>'HP ProCurve / Aruba (2530 m.fl.)','aosc'=>'HPE Aruba AOS-CX','huawei'=>'Huawei','unifi'=>'Ubiquiti UniFi','opnsense'=>'OPNsense','pfsense'=>'pfSense','generic'=>t('Annan (standard-SNMP)','Other (standard SNMP)')];
+    $n=['cisco'=>'Cisco (IOS / IOS-XE / NX-OS / ASA)','meraki'=>'Cisco Meraki','hp'=>'HP ProCurve / Aruba (2530 m.fl.)','aosc'=>'HPE Aruba AOS-CX','huawei'=>'Huawei','unifi'=>'Ubiquiti UniFi','opnsense'=>'OPNsense','pfsense'=>'pfSense','fortigate'=>'Fortinet FortiGate','openwrt'=>'OpenWrt','generic'=>t('Annan (standard-SNMP)','Other (standard SNMP)')];
     if($all){
         unset($n['generic']);
         $n=array_merge($n,st_types(),bmc_types());
@@ -5065,6 +5066,9 @@ function nw_collect_api($s,$cn){
 function poll_network($s){
     $pdo=db();
     $cn=json_decode((string)$s['nw_conn'],true)?:[];
+    if(($cn['snmp']??'')==='none'&&fw_def($s['nw_type'])&&fw_on($cn)){
+        return fw_poll_api_only($s,$cn);
+    }
     if(($cn['snmp']??'')==='none'&&$s['nw_type']==='truenas'&&tn_on($cn)){
         $own=!isset($GLOBALS['force_lang']);
         if($own) $GLOBALS['force_lang']=setting('sys_lang','sv');
@@ -5090,6 +5094,7 @@ function poll_network($s){
     $tp0=microtime(true);
     try{
         $r=nw_collect($s,$cn);
+        $r=fw_merge($s,$cn,$r);
         if(!empty($r['ok'])) $r['data']['poll_ms']=round((microtime(true)-$tp0)*1000);
         if(!empty($r['ok'])&&function_exists('snmp2_get')){
             snmp_set_valueretrieval(SNMP_VALUE_PLAIN);
@@ -5103,6 +5108,11 @@ function poll_network($s){
     $old=$s['nw_status'];
     $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
     applog('debug','snmp',$s['name'].' (SNMP): '.($r['ok']?'OK – '.count($r['ifs']).' interface':($r['error']??'')));
+    if($r['ok']&&fw_on($cn)&&fw_def($s['nw_type'])){
+        $ae='';
+        foreach($r['data']['health']??[] as $x) if(($x['k']??'')==='api') $ae=$x['txt'];
+        fw_event($s,$ae!==''?'down':'up',$ae);
+    }
     if($r['ok']&&tn_on($cn)){
         $ae='';
         foreach($r['data']['health']??[] as $x) if(($x['k']??'')==='api') $ae=$x['txt'];

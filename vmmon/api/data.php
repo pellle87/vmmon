@@ -4,7 +4,7 @@ try{ $u=$pdo->prepare($cmpv?"SELECT COALESCE(NULLIF(card_order_compact,''),card_
 catch(Throwable $e){ $u=$pdo->prepare('SELECT card_order FROM users WHERE id=?'); $u->execute([$_SESSION['u']['id']]); $ordraw=(string)$u->fetchColumn(); }
 if($lay>1){ $o2=user_pref('ord:'.$lay.':'.$VW); if($o2!=='') $ordraw=$o2; }
 $ord=array_flip(array_filter(explode(',',$ordraw),fn($x)=>preg_match('/^(g\d+|h\d+|\d+(_\d+)?)$/',$x)===1));
-$out=[]; $GH=[]; $cat=catalog(); $GM=guest_mem_map(); // Alla kontroller och interface hämtas med en fråga var (inte en fråga per enhet) så att sidan klarar hundratals enheter.
+$out=[]; $GH=[]; $cat=catalog(); $GM=guest_mem_map(); // All checks and interfaces are fetched with one query each (not one query per device) so the page copes with hundreds of devices.
 $CKS=[]; foreach($pdo->query('SELECT *,TIMESTAMPDIFF(SECOND,last_check,NOW()) AS age FROM server_checks ORDER BY '.chk_ord()) as $r0) $CKS[(int)$r0['server_id']][]=$r0; $NIF=[]; foreach($pdo->query('SELECT * FROM net_if') as $r0) $NIF[(int)$r0['server_id']][]=$r0;
 foreach($pdo->query('SELECT *,(maint_until IS NOT NULL AND maint_until>NOW()) AS maint,TIMESTAMPDIFF(SECOND,hv_poll,NOW()) AS hv_age,TIMESTAMPDIFF(SECOND,nw_poll,NOW()) AS nw_age FROM servers ORDER BY name') as $s){ $svc=(int)$s['is_services']; $hvt=$s['hv_type']??null; $gh2=!empty($s['dash_hidden']); if($gh2) $GH[(int)$s['id']]=1; $rows=$CKS[(int)$s['id']]??[]; if($svc&&!$rows) continue;
  $mt=$svc?['cpu'=>null,'cores'=>null,'mem'=>null,'mem_t'=>null,'mem_u'=>null,'disks'=>[]]:srv_metrics($rows); $off=false; $chk=[];
@@ -42,7 +42,7 @@ foreach($pdo->query('SELECT *,(maint_until IS NOT NULL AND maint_until>NOW()) AS
  $hlo=(!empty($s['nw_type'])&&nw_is_st($s['nw_role']))?st_summary(array_values(array_filter($nd['health']??[],fn($x)=>!in_array('h:'.$x['n'],nw_hid($s),true)))):null;
  $ent=['id'=>(int)$s['id'],'smart'=>$smo,'health'=>$hlo,'ifs'=>$ifl,'nw'=>$nwh,'svc'=>(bool)$svc,'hvh'=>$hvh,'hv'=>$hv,'pbs'=>$pbs,'virt'=>srv_virt($s,$inf),'ignored'=>(int)($s['ignored']??0),'enabled'=>(int)($s['enabled']??1),'maint'=>(bool)$s['maint'],'name'=>$title,'host'=>$s['host'],'os'=>$s['os'],'os_info'=>$s['os_info'],'bi'=>dev_icon($s,$inf,(string)($nwh['model']??''))[0],'so'=>(bool)array_filter($rows,fn($c)=>(int)($c['sort']??0)>0),'dkc'=>$dkc,'offline'=>$off,'cpu'=>$mt['cpu'],'cores'=>$mt['cores'],'mem'=>$mt['mem'],'mem_t'=>$mt['mem_t'],'mem_u'=>$mt['mem_u'],
   'disks'=>array_map(fn($d)=>['n'=>$d['n'],'t'=>$d['t'],'f'=>$d['f']],$mt['disks']),'checks'=>chk_merge($chk)];
- if($hvt==='proxmox'&&!$svc&&isset($hd)&&count($hd['nodes']??[])>1){ // ett kort per Proxmox-nod
+ if($hvt==='proxmox'&&!$svc&&isset($hd)&&count($hd['nodes']??[])>1){ // one card per Proxmox node
   foreach($hd['nodes'] as $nd){ if(in_array($nd['n'],$hh['nodes']??[],true)) continue; $e2=$ent; $nn=$nd['n'];
    $e2['id']=$s['id'].'_'.sprintf('%u',crc32($nn)); $e2['sid']=(int)$s['id']; $e2['node']=$nn; $e2['name']=$nn; if(!empty($nd['ip'])) $e2['host']=$nd['ip'];
    $e2['hvh']['vms']=array_values(array_filter($ent['hvh']['vms'],fn($v)=>$v['nd']===$nn)); $e2['ifs']=array_values(array_filter($ifl,fn($x)=>($x['nd']??'')===$nn||!isset($x['nd'])));

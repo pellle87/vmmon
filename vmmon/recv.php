@@ -1,5 +1,5 @@
-<?php // Mottagare för SNMP-traps (UDP, standard 162) och syslog (UDP, standard 514). Kör som tjänst (vmmon-recv): php recv.php
-// Händelserna sparas i tabellen log_events och visas under Historik → Trap / syslog. Larmregler kan utlösas av dem.
+<?php // Receiver for SNMP traps (UDP, default 162) and syslog (UDP, default 514). Runs as a service (vmmon-recv): php recv.php
+// Events are saved in the table log_events and shown under History -> Trap / syslog. Alert rules can be triggered by them.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__); require __DIR__.'/config.php'; require __DIR__.'/lib.php'; require __DIR__.'/recv_lib.php'; $_SESSION=[]; app_tz_sync();
 function rlog($m){ fwrite(STDOUT,date('c').' recv: '.$m."\n"); fflush(STDOUT); }
@@ -17,7 +17,7 @@ function recv_cfg(){ $v3=json_decode(secret('trap_v3'),true); $cm=array_values(a
 function recv_bind($proto,$port){ $e=0; $es=''; if($proto==='tcp'){ $s=@stream_socket_server("tcp://[::]:$port",$e,$es); if(!$s) $s=@stream_socket_server("tcp://0.0.0.0:$port",$e,$es); return [$s,$es,null]; } $s=@stream_socket_server("udp://[::]:$port",$e,$es,STREAM_SERVER_BIND); if(!$s){ $s=@stream_socket_server("udp://0.0.0.0:$port",$e,$es,STREAM_SERVER_BIND); }
  $sk=null; if($s&&function_exists('socket_import_stream')){ $sk=@socket_import_stream($s); if($sk){ @socket_set_option($sk,SOL_SOCKET,SO_RCVBUF,16*1024*1024); } } return [$s,$es,$sk]; }
 function peer_ip($peer){ $ip=preg_replace('/^\[?(.*?)\]?:\d+$/','$1',(string)$peer); if(stripos($ip,'::ffff:')===0) $ip=substr($ip,7); return $ip; }
-// IP/värdnamn -> enhet. Värdnamn slås upp högst var 10:e minut.
+// IP/hostname -> device. Hostnames are looked up at most every 10 minutes.
 function recv_map(&$dns){ $ip=[]; $nm=[]; foreach(db()->query('SELECT id,name,host,info FROM servers WHERE is_services=0')->fetchAll() as $s){ $h=trim((string)$s['host']); if($h!==''){ if(filter_var($h,FILTER_VALIDATE_IP)) $ip[$h]=(int)$s['id']; else { $c=$dns[$h]??null; if(!$c||$c[0]<time()-600){ $r=@gethostbyname($h); $dns[$h]=$c=[time(),$r!==$h?$r:'']; } if($c[1]!=='') $ip[$c[1]]=(int)$s['id']; $nm[strtolower($h)]=(int)$s['id']; } }
   $nm[strtolower((string)$s['name'])]=(int)$s['id']; $in=json_decode((string)$s['info'],true); if(!empty($in['hostname'])){ $hn=strtolower((string)$in['hostname']); $nm[$hn]=(int)$s['id']; $nm[explode('.',$hn)[0]]=(int)$s['id']; } } return ['ip'=>$ip,'name'=>$nm]; }
 $flush=function() use(&$buf){ if(!$buf) return; $rows=$buf; $buf=[]; try{ foreach(array_chunk($rows,100) as $ch){ $ph=[]; $p=[]; foreach($ch as $r){ $ph[]='(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'; $f=$r['fw']??[]; array_push($p,$r['ts'],$r['sid'],$r['ip'],$r['kind'],$r['sev'],$r['fac'],$r['host'],$r['prog'],$r['oid'],$r['msg'],$f['act']??null,$f['dir']??null,$f['proto']??null,$f['src']??null,$f['dst']??null,$f['sport']??null,$f['dport']??null,$f['in']??null,$f['out']??null,$f['rule']??null); }
@@ -40,7 +40,7 @@ $proc=function($kind,$d,$ip,$s,$peer) use(&$cfg,&$cnt,&$rate,&$buf,&$warned,&$MA
     if($r['fw']){ $f=$r['fw']; $ak=date('Y-m-d',$t).'|'.(int)$sid.'|'.($f['act']??'').'|'.($f['dir']??'').'|'.($f['proto']??'').'|'.($f['src']??'').'|'.($f['dst']??'').'|'.(int)($f['dport']??0).'|'.($f['rule']??'');
      if(isset($agg[$ak])) $agg[$ak][9]++; elseif(count($agg)<50000) $agg[$ak]=[date('Y-m-d',$t),(int)$sid,mb_substr((string)($f['act']??''),0,10),mb_substr((string)($f['dir']??''),0,4),mb_substr((string)($f['proto']??''),0,12),mb_substr((string)($f['src']??''),0,45),mb_substr((string)($f['dst']??''),0,45),(int)($f['dport']??0),mb_substr((string)($f['rule']??''),0,40),1]; else $cnt['bad']++; }
     if(!empty($nop)){ $cnt['ignored']++; return; }
-    if($r['fw']&&!$cfg['keepraw']){ $r['msg']=''; $r['host']=null; $r['prog']=null; } // tolkad brandväggsrad: fälten räcker, originalraden sparas inte (sparar ungefär hälften av utrymmet)
+    if($r['fw']&&!$cfg['keepraw']){ $r['msg']=''; $r['host']=null; $r['prog']=null; } // parsed firewall line: the fields are enough, the original line is not saved (saves about half the space)
     log_dev_note($r['kind'],$sid);
     $buf[]=['ts'=>date('Y-m-d H:i:s',$t),'sid'=>$sid,'ip'=>$ip,'kind'=>$r['kind'],'sev'=>(int)$r['sev'],'fac'=>$r['fac']??null,'host'=>$r['host'],'prog'=>$r['prog'],'oid'=>$r['oid']?:null,'msg'=>$r['msg'],'fw'=>$r['fw']]; if(count($buf)>=200) $flush(); };
 while(!$stop){
@@ -58,7 +58,7 @@ while(!$stop){
   if(time()-$lastBeat>=10){ $lastBeat=time(); set_setting('recv_beat',time()); set_setting('recv_info',json_encode(['trap'=>$S['trap']['s']?$S['trap']['port']:0,'syslog'=>$S['syslog']['s']?$S['syslog']['port']:0,'tcp'=>$S['tcp']['s']?$S['tcp']['port']:0,'tcpc'=>count($TC),'err'=>trim($S['trap']['err'].' '.$S['syslog']['err'].' '.$S['tcp']['err']),'cnt'=>$cnt,'pid'=>getmypid(),'since'=>$GLOBALS['t0']??($GLOBALS['t0']=time())])); }
   if(time()-$lastPrune>=600||$lastPrune===0){ $lastPrune=time(); $rate=[];
    try{ for($i=0;$i<30;$i++){ $st=db()->prepare('DELETE FROM log_fw_daily WHERE day<? LIMIT 20000'); $st->execute([date('Y-m-d',time()-$cfg['sumkeep']*86400)]); if($st->rowCount()<20000) break; } }catch(Throwable $e){}
-   try{ $pm=log_part_maintain($cfg['keep']); if($pm===null){ // ej partitionerad: radera i omgångar
+   try{ $pm=log_part_maintain($cfg['keep']); if($pm===null){ // not partitioned: delete in batches
      for($i=0;$i<30;$i++){ $st=db()->prepare('DELETE FROM log_events WHERE ts<? LIMIT 20000'); $st->execute([date('Y-m-d H:i:s',time()-$cfg['keep']*86400)]); if($st->rowCount()<20000) break; } }
     elseif($pm!==''){ rlog('partitions: '.$pm); applog('info','recv','Log partitions: '.$pm); } }catch(Throwable $e){ $warn('Log retention/partition maintenance failed: '.$e->getMessage()); } }
   $rd=[]; foreach($S as $x) if($x['s']) $rd[]=$x['s']; foreach($TC as $c) $rd[]=$c['s']; if(!$rd){ sleep(1); if($codeSig()!==$sig0) break; continue; }

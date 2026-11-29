@@ -1,1 +1,1 @@
--- v42 (ersatt av v43): behövs inte längre. Docker-övervakning är nu en kontrolltyp (se sql/migrate_v43.sql).
+-- v42 (replaced by v43): no longer needed. Docker monitoring is now a check type (see sql/migrate_v43.sql).

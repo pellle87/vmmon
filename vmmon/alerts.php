@@ -38,7 +38,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $rid=(int)($_POST['
  if($a==='del') db()->prepare('DELETE FROM alert_rules WHERE id=?')->execute([$rid]);
  if($a==='toggle') db()->prepare('UPDATE alert_rules SET enabled=1-enabled WHERE id=?')->execute([$rid]);
  header('Location: alerts.php');exit; }
-// ---- data till listor
+// ---- data for the lists
 $servers=db()->query('SELECT * FROM servers ORDER BY is_services,name')->fetchAll(); $ST=[];
 foreach($servers as $s){ $inf=json_decode((string)$s['info'],true)?:[]; $hn=trim((string)($inf['hostname']??'')); if($hn!==''&&!preg_match('/^\d+\.\d+\.\d+\.\d+$/',$hn)) $hn=explode('.',$hn)[0]; $ST[$s['id']]=$s['is_services']?t('Tjänster','Services'):(($s['hv_type']||$s['nw_type'])?($s['name']?:$s['host']):($hn!==''?$hn:($s['host']?:$s['name']))); }
 $cat=catalog(true); $checks=db()->query('SELECT * FROM server_checks ORDER BY server_id,id')->fetchAll(); $CK=[]; $svcOf=[];

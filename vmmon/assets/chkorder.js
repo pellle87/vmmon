@@ -1,4 +1,4 @@
-/* Dra en kontrollrad (grepet ⋮⋮) för att ändra ordning. Sparas i server_checks.sort och styr även ordningen på dashboarden. */
+/* Drag a check row (the grip ⋮⋮) to change the order. Saved in server_checks.sort and also controls the order on the dashboard. */
 (function(){var tb=document.getElementById('chk-tbl');if(!tb)return;var en=(typeof LANG!=='undefined'&&LANG==='en'),drag=null;
 function rows(){return[].slice.call(tb.querySelectorAll('tr[data-cid]'))}
 function save(){var ids=rows().map(function(r){return r.getAttribute('data-cid')}),b=new URLSearchParams();b.set('t',tb.getAttribute('data-t'));b.set('sid',tb.getAttribute('data-sid'));b.set('ids',JSON.stringify(ids));

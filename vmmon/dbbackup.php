@@ -1,5 +1,5 @@
-<?php // Bakgrundsjobb: dumpar databasen och lägger den komprimerad (som database.sql) i en redan skapad backup-zip. Startas av update.php: php dbbackup.php <zip>
-// Förloppet skrivs till <zip>.job så att uppdateringssidan kan visa det. Filerna i backupen är redan på plats när jobbet startar.
+<?php // Background job: dumps the database and puts it, compressed (as database.sql), into an already created backup zip. Started by update.php: php dbbackup.php <zip>
+// Progress is written to <zip>.job so the update page can show it. The files in the backup are already in place when the job starts.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__); set_time_limit(0); ini_set('memory_limit','512M'); ignore_user_abort(true);
 require __DIR__.'/config.php'; require __DIR__.'/lib.php'; require __DIR__.'/dump_lib.php'; $_SESSION=[];

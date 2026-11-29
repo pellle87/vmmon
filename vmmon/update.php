@@ -2,10 +2,10 @@
 if(!is_admin()){ http_response_code(403); exit(t('Endast administratörer.','Administrators only.')); }
 $APP=__DIR__;
 if(vm_container()){ top(t('Uppdatera','Update')); echo '<h2>'.h(t('Uppdatera','Update')).'</h2><div class="card"><p>'.h(t('VM Monitor körs i en container. Uppdatera genom att hämta den nya imagen och skapa om containern (till exempel docker compose pull && docker compose up -d). Data och inställningar ligger kvar på volymerna.','VM Monitor is running in a container. Update by pulling the new image and recreating the container (for example docker compose pull && docker compose up -d). Data and settings stay on the volumes.')).'</p><p class="mut">'.h(sprintf(t('Installerad version: %s. Sätt miljövariabeln VMMON_CONTAINER=0 om detta är fel.','Installed version: %s. Set the environment variable VMMON_CONTAINER=0 if this is wrong.'),VMMON_VERSION)).'</p></div>'; bottom(); exit; }
-// ---- hjälpfunktioner -------------------------------------------------------------------------
+// ---- helper functions -------------------------------------------------------------------------
 function upd_bdir(){ $p=dirname(__DIR__).'/vmmon-backups'; if((is_dir($p)||@mkdir($p,0750))&&is_writable($p)) return $p;
  $p=__DIR__.'/backups'; if(!is_dir($p)) @mkdir($p,0750); if(is_dir($p)){ @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n"); if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html',''); } return is_dir($p)&&is_writable($p)?$p:null; }
-// filer som aldrig ersätts/säkerhetskopieras: nedladdade ikoner, lokal konfiguration, backuper, loggar
+// files that are never replaced/backed up: downloaded icons, local configuration, backups, logs
 function upd_skip($rel){ return strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log'; }
 function upd_ver($zf,&$prefix,&$err){ $err=''; $prefix=''; if(!class_exists('ZipArchive')){ $err=t('PHP-tillägget zip (ZipArchive) saknas på servern.','The PHP zip extension (ZipArchive) is missing on the server.'); return null; }
  $z=new ZipArchive; if($z->open($zf)!==true){ $err=t('Filen är ingen giltig zip-fil.','The file is not a valid zip file.'); return null; }
@@ -21,7 +21,7 @@ function upd_extract($zf,$prefix,$app){ $z=new ZipArchive; if($z->open($zf)!==tr
   if(!is_dir($dir)&&!@mkdir($dir,0755,true)) throw new Exception(t('Kan inte skapa mappen ','Cannot create folder ').dirname($rel)); $d=$z->getFromIndex($i); if($d===false) throw new Exception('zip: '.$rel);
   $tf=$dst.'.upd'.getmypid(); $mode=is_file($dst)?(@fileperms($dst)&0777):0664; if(@file_put_contents($tf,$d)===false){ @unlink($tf); if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel); } else { @chmod($tf,$mode?:0664); if(!@rename($tf,$dst)){ @unlink($tf); if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel); } } $n++; }
  $z->close(); return $n; }
-// Databasdump i ren SQL (en sats per rad, så att den kan återläsas rad för rad utan SQL-tolk).
+// Database dump as plain SQL (one statement per line, so it can be restored row by row without an SQL parser).
 require_once __DIR__.'/dump_lib.php';
 function upd_dump_db($file){ return vm_dump_db($file,'upd_prog'); }
 function upd_restore_db($zipf,&$log){ $z=new ZipArchive; if($z->open($zipf)!==true) throw new Exception(t('Kan inte öppna backupen','Cannot open the backup')); $st=$z->getStream('database.sql'); if(!$st){ $z->close(); throw new Exception(t('Backupen innehåller ingen databas.','The backup contains no database.')); }
@@ -34,7 +34,7 @@ function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false){ $f=$bdir.'/vmmon-'.
 function upd_backups($bdir){ $o=[]; foreach(glob($bdir.'/vmmon-*.zip')?:[] as $f){ if(!preg_match('~/vmmon-([0-9][0-9.]*)-(\d{8}-\d{6})\.zip$~',$f,$m)) continue; $zz=new ZipArchive; $hd=$zz->open($f)===true&&$zz->locateName('database.sql')!==false; $zz->close(); $jb=upd_job($f); $o[]=['f'=>$f,'n'=>basename($f),'v'=>$m[1],'d'=>$m[2],'s'=>filesize($f),'db'=>$hd,'job'=>is_array($jb)?$jb:null]; } usort($o,fn($a,$b)=>strcmp($b['d'],$a['d'])); return $o; }
 function upd_job($f){ $j=@json_decode((string)@file_get_contents($f.'.job'),true); if(!is_array($j)) return null; if(in_array($j['state']??'',['running','queued'],true)){ $pid=(int)($j['pid']??0); if(($pid>0&&is_dir('/proc/1')&&!is_dir('/proc/'.$pid))||(int)($j['t']??0)<time()-43200){ $j['state']='failed'; $j['msg']=t('Bakgrundsjobbet avbröts (processen finns inte längre).','The background job was interrupted (the process no longer exists).'); } } return $j; }
 function upd_prune($bdir,$keep=3){ foreach(array_slice(upd_backups($bdir),$keep) as $b){ if(($b['job']['state']??'')==='running') continue; @unlink($b['f']); @unlink($b['f'].'.job'); } }
-// Bakgrundsjobb för databasbackupen (stora databaser): PHP-CLI hittas och dbbackup.php startas fristående
+// Background job for the database backup (large databases): the PHP CLI is found and dbbackup.php is started detached
 function upd_php_cli(){ if(!function_exists('exec')||in_array('exec',array_map('trim',explode(',',(string)ini_get('disable_functions'))),true)) return null; foreach([PHP_BINDIR.'/php','/usr/bin/php','/usr/local/bin/php'] as $c){ if(@is_executable($c)){ $o=[]; @exec(escapeshellarg($c).' -r '.escapeshellarg('echo PHP_SAPI;').' 2>&1',$o); if(($o[0]??'')==='cli') return $c; } } return null; }
 function upd_bg_start($f){ $php=upd_php_cli(); if(!$php) return false; @file_put_contents($f.'.job',json_encode(['state'=>'queued','t'=>time(),'msg'=>''])); @exec('nohup '.escapeshellarg($php).' '.escapeshellarg(__DIR__.'/dbbackup.php').' '.escapeshellarg($f).' >/dev/null 2>&1 &'); for($i=0;$i<12;$i++){ usleep(250000); $j=@json_decode((string)@file_get_contents($f.'.job'),true); if(is_array($j)&&in_array($j['state']??'',['running','done'],true)) return true; if(is_array($j)&&($j['state']??'')==='failed') break; } @unlink($f.'.job'); return false; }
 function upd_notes($zf,$prefix,$old){ $r=upd_entry($zf,$prefix.'README.txt'); $o=[]; foreach(preg_split('/\r?\n/',(string)$r) as $l) if(preg_match('/^v(\d+\.\d+):\s*(.*)$/',$l,$m)&&version_compare($m[1],$old,'>')) $o[$m[1]]=$m[2]; uksort($o,fn($a,$b)=>version_compare($b,$a)); return $o; }
@@ -44,7 +44,7 @@ function upd_perms($app){ $bad=[]; $n=0; $it=new RecursiveIteratorIterator(new R
  $u=function_exists('posix_geteuid')?(posix_getpwuid(posix_geteuid())['name']??get_current_user()):get_current_user(); $gs=[]; if(function_exists('posix_getgroups')) foreach(posix_getgroups() as $g){ $i=posix_getgrgid($g); if($i) $gs[]=$i['name']; }
  $own=function_exists('posix_getpwuid')?(posix_getpwuid(fileowner($app))['name']??fileowner($app)):fileowner($app); $grp=function_exists('posix_getgrgid')?(posix_getgrgid(filegroup($app))['name']??filegroup($app)):filegroup($app);
  return ['bad'=>$bad,'n'=>$n,'user'=>$u,'groups'=>$gs,'owner'=>$own,'group'=>$grp,'mode'=>substr(sprintf('%o',fileperms($app)),-4)]; }
-// Strömmad utskrift: sidan skickas rad för rad medan uppdateringen/backupen/återställningen pågår.
+// Streamed output: the page is sent line by line while the update/backup/restore is running.
 function upd_stream_start($title){ while(ob_get_level()) @ob_end_flush(); @ini_set('zlib.output_compression','0'); @ini_set('output_buffering','0'); @ini_set('implicit_flush','1'); if(!headers_sent()){ header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); header('X-Accel-Buffering: no'); } top($title); echo '<h2>'.h($title).'</h2><pre id="ul" style="white-space:pre-wrap;margin:0" class="card">'.str_repeat(' ',2048)."\n"; @flush(); }
 function upd_prog($m){ static $t0=null; if($t0===null) $t0=microtime(true); echo '  · '.h(sprintf('[%d s] ',round(microtime(true)-$t0)).$m)."\n"; @flush(); }
 function upd_now($m){ echo h($m)."\n"; @flush(); }
@@ -52,9 +52,9 @@ function upd_say(&$log,&$sent){ for(;$sent<count($log);$sent++) echo h($log[$sen
 function upd_stream_end(){ echo '</pre><p class="mut">'.h(t('Klart – laddar resultatet…','Done – loading the result…')).' <a href="update.php">'.h(t('Fortsätt','Continue')).'</a></p><script>setTimeout(function(){location.replace("update.php")},1500)</script>'; bottom(); exit; }
 function upd_done(){ if(function_exists('opcache_reset')) @opcache_reset(); }
 $bdir=upd_bdir(); $tmp=$bdir?$bdir.'/tmp':null; if($tmp&&!is_dir($tmp)) @mkdir($tmp,0750);
-// ---- nedladdning av backup
+// ---- backup download
 if(isset($_GET['dl'])&&$bdir){ $n=basename((string)$_GET['dl']); $f=$bdir.'/'.$n; if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)){ header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="'.$n.'"'); header('Content-Length: '.filesize($f)); readfile($f); exit; } http_response_code(404); exit; }
-// ---- åtgärder
+// ---- actions
 if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??'';
  if($a==='upload'){ unset($_SESSION['upd_res']); if(!$tmp){ $_SESSION['upd_err']=t('Ingen skrivbar backupmapp hittades.','No writable backup folder was found.'); header('Location: update.php'); exit; }
   $fl=$_FILES['zip']??null; if(!$fl||$fl['error']!==UPLOAD_ERR_OK){ $_SESSION['upd_err']=t('Uppladdningen misslyckades (kod ','The upload failed (code ').($fl['error']??'?').t('). Kontrollera upload_max_filesize/post_max_size i php.ini.','). Check upload_max_filesize/post_max_size in php.ini.'); header('Location: update.php'); exit; }
@@ -94,7 +94,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??'';
   $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1]; upd_stream_end(); }
  header('Location: update.php'); exit; }
 function extract_n($f,$app){ return upd_extract($f,'vmmon/',$app); }
-// ---- sida
+// ---- page
 $U=$_SESSION['upd']??null; if($U&&!is_file($U['file'])){ unset($_SESSION['upd']); $U=null; }
 $R=$_SESSION['upd_res']??null; unset($_SESSION['upd_res']); $E=$_SESSION['upd_err']??''; unset($_SESSION['upd_err']); $M=$_SESSION['upd_msg']??''; unset($_SESSION['upd_msg']);
 $zipOk=class_exists('ZipArchive'); $PM=upd_perms($APP); $wr=!$PM['bad']; 

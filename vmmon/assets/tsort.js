@@ -1,16 +1,16 @@
-/* Klickbar sortering i alla tabeller. Klicka på en kolumnrubrik: stigande, klicka igen: fallande.
-   Naturlig sortering (1, 2, 10 – inte 1, 10, 2; fungerar även för IP-adresser och namn som Gi1/0/10). Tomma värden hamnar alltid sist.
-   Tabeller med data-nosort hoppas över. Detaljrader (tr.gr) följer med raden ovanför. */
+/* Clickable sorting in all tables. Click a column heading: ascending, click again: descending.
+   Natural sorting (1, 2, 10 - not 1, 10, 2; also works for IP addresses and names like Gi1/0/10). Empty values always end up last.
+   Tables with data-nosort are skipped. Detail rows (tr.gr) follow the row above. */
 (function(){
  var coll=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
  function cellVal(td){
   if(!td) return '';
   var d=td.getAttribute('data-sort'); if(d!==null) return d;
   var t=(td.textContent||'').replace(/\s+/g,' ').trim();
-  if(/^[\u2013\u2014-]$/.test(t)) return '';  // – betyder saknat värde
+  if(/^[\u2013\u2014-]$/.test(t)) return '';  // a dash means a missing value
   if(t==='') { var e=td.querySelector('[title],[class]'); t=e?(e.getAttribute('title')||e.className||''):''; }
   return t; }
- // Tolkar värden med enhet till ett jämförbart tal: storlek (B–PB), bithastighet, varaktighet (2 h 5 min, 3d 4h 5m, 45 s, 12 ms) och rena tal/procent. null = inte ett tal.
+ // Parses values with a unit into a comparable number: size (B-PB), bit rate, duration (2 h 5 min, 3d 4h 5m, 45 s, 12 ms) and plain numbers/percent. null = not a number.
  var SZ={b:0,kb:1,mb:2,gb:3,tb:4,pb:5,kib:1,mib:2,gib:3,tib:4,pib:5}, TM={ms:.001,s:1,sek:1,m:60,min:60,h:3600,tim:3600,timmar:3600,d:86400,dag:86400,dagar:86400,day:86400,days:86400};
  function f(x){ return parseFloat(String(x).replace(',','.')); }
  function num(v){ var m,t=v.trim();
@@ -27,7 +27,7 @@
   var hr=all[0], ths=[].slice.call(hr.cells); if(!ths.length||!ths.every(function(c){return c.tagName==='TH'})) return;
   var body=all.slice(1), par=body[0].parentNode;
   if(!body.every(function(r){return r.parentNode===par})) return;
-  // varje datarad måste ha lika många celler som rubriken (annars risk för felkopplade kolumner)
+  // every data row must have as many cells as the heading (otherwise columns risk getting mismatched)
   if(!body.every(function(r){return isDetail(r)||isSep(r)||r.cells.length===ths.length})) return;
   var key='tsort:'+location.pathname+location.search+'#'+idx, state=null;
   ths.forEach(function(th,ci){
@@ -38,15 +38,15 @@
    th.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); go(); } });
   });
   function sort(ci,dir){
-   var m=dir==='ascending'?1:-1, segs=[[]], seps=[];  // rader med klassen grph är gruppseparatorer: varje grupp sorteras för sig
+   var m=dir==='ascending'?1:-1, segs=[[]], seps=[];  // rows with the class grph are group separators: each group is sorted on its own
    [].slice.call(par.rows).forEach(function(r){ if(r===hr) return; if(isSep(r)){ seps.push(r); segs.push([]); return; } var cur=segs[segs.length-1]; if(isDetail(r)&&cur.length) cur[cur.length-1].push(r); else cur.push([r]); });
    var allg=[].concat.apply([],segs), isNum=true, gi=0;
-   allg.forEach(function(g){ g.v=cellVal(g[0].cells[ci]); g.i=gi++; g.n=g.v===''?null:num(g.v); if(g.v!==''&&g.n===null) isNum=false; });  // hela kolumnen är tal med enhet => sortera på värdet
+   allg.forEach(function(g){ g.v=cellVal(g[0].cells[ci]); g.i=gi++; g.n=g.v===''?null:num(g.v); if(g.v!==''&&g.n===null) isNum=false; });  // the whole column is numbers with a unit => sort by the value
    function cmp(a,b){ var ea=a.v==='',eb=b.v==='',c; if(ea||eb) return ea&&eb?a.i-b.i:(ea?1:-1); c=(isNum?(a.n-b.n):coll.compare(a.v,b.v))*m; return c||a.i-b.i; }
    segs.forEach(function(sg,si){ sg.sort(cmp); if(si>0) par.appendChild(seps[si-1]); sg.forEach(function(g){ g.forEach(function(r){ par.appendChild(r); }); }); });
    ths.forEach(function(th){ if(th.classList.contains('srt')) th.setAttribute('aria-sort',th.cellIndex===ci?dir:'none'); });
   }
-  // behåll vald sortering vid sidans automatiska omladdning (loggsidan), men bara en kort stund
+  // keep the chosen sort order on the page's automatic reload (the log page), but only for a short while
   try{ var s=JSON.parse(sessionStorage.getItem(key)||'null'); if(s&&Date.now()-s.t<30000&&ths[s.c]&&ths[s.c].classList.contains('srt')){ sort(s.c,s.d); sessionStorage.setItem(key,JSON.stringify({c:s.c,d:s.d,t:Date.now()})); } }catch(e){}
  }
  function init(){ [].slice.call(document.querySelectorAll('table')).forEach(setup); }

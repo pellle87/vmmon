@@ -1,7 +1,7 @@
 const e=s=>$('<i>').text(s??'').html();
 const TH=window.TH||{cpu:{n:75,w:85},mem:{n:75,w:85},disk:{n:75,w:85}};if(!TH.ms)TH.ms={n:200,w:500};
 const msVal=c=>{if(!c||c.last_status!=='up'||c.enabled===0||c.hidden)return null;const m=/^(?:HTTP \d+, )?(\d+(?:\.\d+)?)\s*ms/.exec(c.last_detail||'');return m?parseFloat(m[1]):null};
-const msOf=c=>c&&c.mon_ms===1?msVal(c):null; // bara kontroller där svarstid är valt påverkar färg och status
+const msOf=c=>c&&c.mon_ms===1?msVal(c):null; // only checks where response time is selected affect color and status
 const stOf=c=>c.last_status==='down'&&c.mon_up===0?'':(c.last_status||'');
 const certDays=c=>{if(!c||c.src!=='url'||c.enabled===0||c.hidden)return null;const m=/(?:giltigt|valid for)\s+(-?\d+)/i.exec(c.last_detail||'');return m?parseInt(m[1],10):null};
 const msCls=v=>v>TH.ms.w?'bad':v>TH.ms.n?'warn':'ok';
@@ -107,13 +107,13 @@ if(PENDH.length)all=all.filter(s=>!(s.hd&&PENDH.includes(s.hid)));const list=all
  items=items.filter(x=>x&&!x.hdn);const sc={};$('#grid .srv').each(function(){const b=$(this).children('.bd')[0];if(b&&b.scrollTop)sc[this.dataset.id]=b.scrollTop});
  $('#grid').toggleClass('editing',EDIT).html(items.length?items.map(s=>s.gc?gcCard(s):s.hd?hdCard(s):VIEW==='compact'?cmpCard(s):normCard(s)).join(''):`<p class="mut">${T('Inga servrar ännu. Gå till Servrar och lägg till den första.','No servers yet. Go to Servers and add the first one.')}</p>`);hideBtns();layoutPass();hcColors();const rs=()=>$('#grid .srv').each(function(){const t=sc[this.dataset.id],b=$(this).children('.bd')[0];if(t&&b)b.scrollTop=t});rs();setTimeout(rs,0);drawGraphs();
 });}
-// förhandsvisning av normalt kort när man hovrar i kompakt vy
+// preview of the normal card when hovering in the compact view
 let pvT=null;const pvHide=()=>{clearTimeout(pvT);$('#pv').hide();if(!dragging)hover=false};
 $('#grid').on('mouseenter','.srv.cmp',function(){const el=this,id=el.dataset.id;if(!HV.card||!window.matchMedia('(hover:hover)').matches||dragging||EDIT)return;clearTimeout(pvT);pvT=setTimeout(()=>{const s=D[id];if(!s)return;hover=true;const $p=$('#pv').html(normCard(s).replace(' draggable="true"','')).css({visibility:'hidden',display:'block'});const r=el.getBoundingClientRect(),w=$p.outerWidth(),h=$p.outerHeight(),vw=innerWidth,vh=innerHeight;let x=r.left-4;if(x+w>vw-8)x=r.right+4-w;x=Math.max(8,Math.min(vw-w-8,x));let y=r.top-4;if(y+h>vh-8)y=vh-h-8;y=Math.max(8,y);$p.css({left:x,top:y,visibility:'visible'})},250)}).on('mouseleave','.srv.cmp',function(ev){const rt=ev.relatedTarget;if(rt&&$(rt).closest('#pv').length)return;pvHide()}).on('dragstart','.srv.cmp',pvHide);
 $(document).on('mouseleave','#pv',function(ev){const rt=ev.relatedTarget;if(rt&&$(rt).closest('#grid .srv.cmp').length)return;pvHide()}).on('click','#pv .ign:not(.dis)',function(ev){ev.preventDefault();ev.stopPropagation();const rc=this.getBoundingClientRect(),id=this.dataset.id,pp=this.dataset.p;pvHide();pauseAsk(rc,id,pp)});
 $('#grid').on('dragstart','.srv',function(ev){if(!EDIT){ev.preventDefault();return}dragging=true;drag=this;{const pc=cellAt(ev.originalEvent.clientX,ev.originalEvent.clientY);GRAB=[pc[0]-(+this.dataset.c||1),pc[1]-(+this.dataset.r||1)]}ev.originalEvent.dataTransfer.effectAllowed='move';ev.originalEvent.dataTransfer.setData('text/plain',this.dataset.id);$(this).addClass('drag')})
  .on('dragend','.srv',function(){$(this).removeClass('drag');$('#grid .hot').removeClass('hot');dragging=false;drag=null;HOT=null});
-// ===== Rutnätslayout: kort kan placeras fritt med luckor =====
+// ===== Grid layout: cards can be placed freely with gaps =====
 let POSE=null,POSS=null,HOT=null;
 const gridEl=()=>document.getElementById('grid'),gcols=()=>{const v=getComputedStyle(gridEl()).gridTemplateColumns;return v&&v!=='none'?v.split(' ').length:1};
 const spOf=(el,cols)=>{const cs=getComputedStyle(el),m=/span\s+(\d+)/,f=(x,y)=>{const a=m.exec(x)||m.exec(y);return a?+a[1]:1};return[Math.min(f(cs.gridColumnStart,cs.gridColumnEnd),cols),f(cs.gridRowStart,cs.gridRowEnd)]};
@@ -124,9 +124,9 @@ const markOcc=(occ,c,r,sc,sr)=>{for(let i=0;i<sc;i++)for(let j=0;j<sr;j++)occ.ad
 function measure(el){const cs=getComputedStyle(gridEl()),cw=cs.gridTemplateColumns.split(' ').map(parseFloat),rh=cs.gridTemplateRows.split(' ').map(parseFloat),gx=parseFloat(cs.columnGap)||0,gy=parseFloat(cs.rowGap)||0;let x=0,c=1,y=0,r=1;for(let i=0;i<cw.length;i++){if(Math.abs(x-el.offsetLeft)<4){c=i+1;break}x+=cw[i]+gx}for(let i=0;i<rh.length;i++){if(Math.abs(y-el.offsetTop)<4){r=i+1;break}y+=rh[i]+gy}return[c,r]}
 const storedOK=cols=>SORT==='layout'&&POSS&&POSS.cols===cols&&POSS.p;
 function paintCells(cols){const g=gridEl();$(g).children('.cell').remove();const occ=new Set();let mr=0;g.querySelectorAll(':scope>.srv').forEach(el=>{const c=+el.dataset.c,r=+el.dataset.r,sc=+el.dataset.sc,sr=+el.dataset.sr;markOcc(occ,c,r,sc,sr);mr=Math.max(mr,r+sr-1)});let h='';const ex=VIEW==='compact'?5:2;for(let r=1;r<=mr+ex;r++)for(let c=1;c<=cols;c++)if(!occ.has(c+','+r))h+=`<div class="cell" data-c="${c}" data-r="${r}" style="grid-column:${c};grid-row:${r}"></div>`;g.insertAdjacentHTML('beforeend',h);g.querySelectorAll(':scope>.gcard').forEach(c=>{c.scrollTop=0})}
-// Kritiska kort flyttas visuellt överst under rubriken (sparade positioner ändras inte) och hamnar tillbaka när de blir friska.
-// Rubrik 1 kolumn bred: kortet hamnar överst i kolumnen och de andra skjuts ner. Rubrik 2+ kolumner bred: kritiska kort tar platserna i läsordning
-// (rad för rad, från vänster) och kortet som stod där byter plats med det kritiska kortet.
+// Critical cards are moved visually to the top under the heading (saved positions are not changed) and return when they become healthy.
+// Heading 1 column wide: the card goes to the top of the column and the others are pushed down. Heading 2+ columns wide: critical cards take the places in reading order
+// (row by row, from the left) and the card that was there swaps places with the critical card.
 function promoteCrit(cards,cols){const pos={},sp={};cards.forEach(el=>{const p=POSS.p[el.dataset.id];if(p){pos[el.dataset.id]=p.slice();sp[el.dataset.id]=spOf(el,cols)}});
  const hs=cards.filter(el=>el.classList.contains('hcard')&&pos[el.dataset.id]).map(el=>({c:pos[el.dataset.id][0],r:pos[el.dataset.id][1],w:sp[el.dataset.id][0],h:sp[el.dataset.id][1]})),G={};
  cards.forEach(el=>{const id=el.dataset.id;if(!pos[id]||el.classList.contains('hcard')||el.classList.contains('gcard'))return;const c=pos[id][0],r=pos[id][1],w=sp[id][0],h=sp[id][1];if(w!==1)return;let top=0,hi=-1;hs.forEach((x,n)=>{if(c>=x.c&&c<x.c+x.w&&x.r+x.h<=r&&x.r+x.h>top){top=x.r+x.h;hi=n}});const multi=hi>=0&&hs[hi].w>1;const k=(multi?'m'+hi:'c'+c+'|'+top)+'|'+h;(G[k]=G[k]||{multi:multi,a:[]}).a.push(el)});
@@ -153,7 +153,7 @@ function pushPlace(d,c,r){const P={},S={};gridEl().querySelectorAll(':scope>.srv
 $('#grid').on('dragover',function(ev){if(!EDIT||!drag)return;const t=$(ev.target).closest('.cell,.srv')[0];if(!t)return;ev.preventDefault();$('#grid .hot').removeClass('hot');HOT=dropTarget(t,ev.originalEvent.clientY,ev.originalEvent.clientX);if(HOT)HOT.hl.forEach(x=>x.classList.add('hot'))})
  .on('drop',function(ev){if(!EDIT||!drag||!HOT)return;ev.preventDefault();const d=drag,h=HOT;if(h.k==='move')POSE[d.dataset.id]=[h.c,h.r];else if(h.k==='push')pushPlace(d,h.c,h.r);else{const a=POSE[d.dataset.id];POSE[d.dataset.id]=POSE[h.t.dataset.id];POSE[h.t.dataset.id]=a}HOT=null;layoutPass()});
 $('#sum').on('click','.sortb',function(){SORT=this.dataset.m==='crit'?'crit':'layout';savePref('sort',SORT);FORCE=true;hover=false;load()}).on('click','.viewb',function(){VIEW=this.dataset.m==='compact'?'compact':'normal';savePref('view',VIEW);FORCE=true;hover=false;load()});
-// ===== Redigera-läge, grafkort och guide =====
+// ===== Edit mode, graph cards and guide =====
 const GCARDS={},GCACHE={},GFLY={},HCARDS={};let PENDH=[],PENDHIDE={};
 const HPRE=['acc','ok','warn','bad','off','btn','card'],hbg=c=>HPRE.includes(c)?`var(--${c})`:c;
 const hdCard=s=>`<div class="card srv hcard hw${s.w}" draggable="${EDIT?'true':'false'}" data-id="${s.id}" data-hid="${s.hid}" style="--hb:${hbg(s.color)}${s.tcol&&s.tcol!=='auto'?';--ht:'+s.tcol:''}"${s.tcol&&s.tcol!=='auto'?' data-tc="1"':''}><span class="htx">${e(s.text)}</span>${EDIT?`<span class="hed">✎ ${T('Redigera','Edit')}</span>`:''}</div>`;
@@ -176,7 +176,7 @@ const gcCard=s=>`<div class="card srv gcard ${VIEW==='compact'?'gcmp gcw'+s.cw+'
 const gReq=g=>{const r=g.r||'24h';return g.k==='cpu'||g.k==='mem'?['api/load.php',{server:g.sid,range:r}]:g.k==='disk'?['api/disk.php',{server:g.sid,disk:g.d,range:r}]:g.k==='ms'?['api/svc_ms.php',{id:g.c,range:r}]:['api/net.php',{server:g.sid,ifx:g.i,range:r}]};
 const RNG=[['24h','24h'],['7d',T('7d','7d')],['30d',T('30d','30d')],['all',T('Allt','All')]];
 const gFmtMs=v=>(v>=100?Math.round(v):Math.round(v*10)/10)+' ms';
-// Normalvyn: kort med en graf fyller hela kortet (annars blir det tomt); kort med två grafer bestämmer radhöjden
+// Normal view: a card with one graph fills the whole card (otherwise it looks empty); cards with two graphs decide the row height
 function gHeight(el){const card=el.closest('.gcard'),sec=el.closest('.gsec');if(!card||!sec||EDIT||card.querySelectorAll('.gsec').length>1)return 135;const R=parseInt(document.getElementById('grid').style.getPropertyValue('--rh'))||360;return Math.max(135,Math.round(R-34-(sec.offsetHeight-el.offsetHeight)))}
 function cmpH(el){const c=GCARDS[el.dataset.gid]||{graphs:[],ch:2},n=Math.max(1,c.graphs.length),H=104*(c.ch||2)-8;return Math.max(40,Math.floor((H-16-n*26-(n-1)*6)/n))}
 function gDraw(el,g,pts){const cmp=VIEW==='compact',h=cmp?cmpH(el):gHeight(el);let ser,o={fit:true,h:h,interactive:true},st='';
@@ -185,7 +185,7 @@ function gDraw(el,g,pts){const cmp=VIEW==='compact',h=cmp?cmpH(el):gHeight(el);l
  else if(g.k==='ms'){ser=[{k:'ms',c:'#34d399',n:T('Svarstid','Response')}];o.auto=true;o.fmt=gFmtMs;const v=pts.map(p=>p.ms),m=pts.map(p=>p.ms_max);if(v.length)st=T('Snitt','Avg')+' '+gFmtMs(v.reduce((a,b)=>a+b,0)/v.length)+' · max '+gFmtMs(Math.max(...m))}
  else{ser=[{k:'inb',c:'#60a5fa',n:T('In','In')},{k:'outb',c:'#34d399',n:T('Ut','Out')}];o.auto=true;o.fmt=fmtBps}
  mountChart(el,pts,ser,o);$(el).next('.gs').text(cmp?'':st);fitRows()}
-// Kortraderna i normalvyn är lika höga som det högsta grafkortet (mäts när graferna är ritade; växer aldrig utanför kortet)
+// The card rows in the normal view are as tall as the tallest graph card (measured when the graphs are drawn; never grows outside the card)
 function fitRows(){const g=document.getElementById('grid');if(!g||VIEW==='compact'||EDIT)return;let m=0;g.querySelectorAll('.gcard').forEach(c=>{if(c.querySelectorAll('.gsec').length>1)m=Math.max(m,c.scrollHeight)});const cur=parseInt(g.style.getPropertyValue('--rh'))||360;if(m>cur){g.style.setProperty('--rh',m+'px');drawGraphs()}}
 function gGet(g,cb){const key=JSON.stringify(g),c=GCACHE[key];if(c)cb(c.p);if(c&&Date.now()-c.t<60000)return;if(GFLY[key])return;GFLY[key]=1;const[u,q]=gReq(g);
  $.getJSON(u,q,d=>{GCACHE[key]={t:Date.now(),p:d.points||[]};delete GFLY[key];$('#grid .gch').each(function(){const gc=GCARDS[this.dataset.gid],gg=gc&&gc.graphs[this.dataset.i];if(gg&&JSON.stringify(gg)===key)gDraw(this,gg,GCACHE[key].p)})}).fail(()=>{delete GFLY[key];if(!c)$('#grid .gch').each(function(){const gc=GCARDS[this.dataset.gid],gg=gc&&gc.graphs[this.dataset.i];if(gg&&JSON.stringify(gg)===key)this.innerHTML='<div class="mut" style="padding:14px 4px">'+T('Ingen data','No data')+'</div>'})})}

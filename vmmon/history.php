@@ -1,7 +1,7 @@
 <?php require 'config.php'; require 'lib.php'; need_login(); track_user();
 $v=in_array($_GET['v']??'',['svc','srv','evt','log'])?$_GET['v']:'alerts'; if($v==='log'||(($_POST['a']??'')==='map')){ require __DIR__.'/history_log.php'; exit; }
 function fmt_dur($s){ if($s===null) return '–'; $s=(int)$s; if($s<60) return $s.' s'; if($s<3600) return floor($s/60).' min'; if($s<86400) return floor($s/3600).' h '.floor($s%3600/60).' min'; return floor($s/86400).' '.t('d','d').' '.floor($s%86400/3600).' h'; }
-if($v==='evt'){ // Alla warning/critical-händelser med orsak till att notis (inte) skickats
+if($v==='evt'){ // All warning/critical events with the reason a notification was (not) sent
  $fs=($_GET['sev']??'')==='critical'?'critical':(($_GET['sev']??'')==='warning'?'warning':''); $fn=in_array($_GET['nt']??'',['0','1'],true)?$_GET['nt']:''; $fq=trim((string)($_GET['q']??'')); $fd=max(1,min(365,(int)($_GET['d']??7))); $LIMe=500;
  $w=['started>=NOW()-INTERVAL '.$fd.' DAY']; $p=[]; if($fs){ $w[]='sev=?'; $p[]=$fs; } if($fn!==''){ $w[]='notified=?'; $p[]=(int)$fn; } if($fq!==''){ $w[]='(server_name LIKE ? OR kind LIKE ? OR detail LIKE ? OR reason LIKE ?)'; for($i=0;$i<4;$i++) $p[]='%'.$fq.'%'; }
  $wh=' WHERE '.implode(' AND ',$w); $rows=[]; $tot=0; $err='';
@@ -26,7 +26,7 @@ if($v==='evt'){ // Alla warning/critical-händelser med orsak till att notis (in
 function arr($k){ $a=$_GET[$k]??[]; if(!is_array($a)) $a=[$a]; $o=[]; foreach($a as $x){ $x=(string)$x; if($x!==''&&strlen($x)<=200) $o[]=$x; } return array_slice(array_values(array_unique($o)),0,200); }
 function dt($k){ $s=trim((string)($_GET[$k]??'')); if(!preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/',$s,$m)) return ''; return strtotime($m[1].' '.$m[2].':00')?$m[1].'T'.$m[2]:''; }
 $from=dt('from'); $to=dt('to'); $fSrv=arr('srv'); $fRule=arr('rule'); $fEv=arr('ev'); $res=in_array($_GET['res']??'',['1h','1d','1w'])?$_GET['res']:'auto';
-if(!isset($_GET['from'])&&!isset($_GET['to'])){ $from=date('Y-m-d\TH:i',time()-7*86400); $to=date('Y-m-d\TH:i'); } // standard: senaste 7 dagarna (töm Från/Till och filtrera för att se allt)
+if(!isset($_GET['from'])&&!isset($_GET['to'])){ $from=date('Y-m-d\TH:i',time()-7*86400); $to=date('Y-m-d\TH:i'); } // default: the last 7 days (clear From/To and filter to see everything)
 $tbl=$v==='alerts'?'alert_log':'check_events'; $ruleCol=$v==='alerts'?'metric':'label'; $evCol=$v==='alerts'?'event':'status';
 $evs=$v==='alerts'?['alarm'=>t('Larm','Alert'),'repeat'=>t('Påminnelse','Reminder'),'ok'=>t('Återställt','Recovered')]:['down'=>t('Nere','Down'),'up'=>t('Uppe igen','Back up')];
 $evCls=['alarm'=>'badt','repeat'=>'badt','ok'=>'okt','down'=>'badt','up'=>'okt'];
@@ -37,17 +37,17 @@ if($from){ $w[]='ts>=?'; $p[]=str_replace('T',' ',$from).':00'; }
 if($to){ $w[]='ts<=?'; $p[]=str_replace('T',' ',$to).':59'; }
 $in=function($col,$vals) use(&$w,&$p){ if($vals){ $w[]=$col.' IN ('.implode(',',array_fill(0,count($vals),'?')).')'; foreach($vals as $x) $p[]=$x; } };
 if($v!=='svc'&&$fSrv){ $ids=[]; $nms=[]; foreach($fSrv as $x){ if(preg_match('/^\d+$/',$x)) $ids[]=(int)$x; elseif(strpos($x,'n:')===0) $nms[]=substr($x,2); }
- // Id-baserat; äldre rader utan id matchas på det namn enheten hade
+ // Id based; older rows without an id are matched on the name the device had
  $c=[]; if($ids){ $c[]='server_id IN ('.implode(',',$ids).')'; $q0=db()->prepare('SELECT name,is_services FROM servers WHERE id IN ('.implode(',',$ids).')'); $q0->execute(); foreach($q0 as $sx){ $nn=$sx['is_services']?['Tjänster','Services']:[$sx['name']]; foreach($nn as $n1){ $c[]='(server_id IS NULL AND server_name=?)'; $p[]=$n1; } } }
  foreach($nms as $n1){ $c[]='server_name=?'; $p[]=$n1; } if($c) $w[]='('.implode(' OR ',$c).')'; }
 $where=$w?' WHERE '.implode(' AND ',$w):'';
-// värden till flervalslistorna
+// values for the multi-select lists
 $lst=function($col) use($tbl,$v){ $q=db()->prepare('SELECT DISTINCT '.$col.' FROM '.$tbl.($v==='alerts'?'':' WHERE svc=?').' ORDER BY '.$col.' LIMIT 500'); $q->execute($v==='alerts'?[]:[$v==='svc'?1:0]); return array_values(array_filter($q->fetchAll(PDO::FETCH_COLUMN),function($x){ return $x!==null&&$x!==''; })); };
-// Enheter: alla servrar, virtuella hosts och nätverksenheter, oavsett om de haft händelser. Värdet är server-id och namnet är detsamma som på dashboardkortet.
-// Namn som bara finns i äldre loggrader (borttagna enheter) läggs sist.
+// Devices: all servers, virtual hosts and network devices, whether or not they have had events. The value is the server id and the name is the same as on the dashboard card.
+// Names that only exist in older log rows (deleted devices) are added last.
 $optSrv=[]; $srvLbl=[]; $titleOf=[];
 foreach(db()->query('SELECT s.*,(SELECT COUNT(*) FROM server_checks c WHERE c.server_id=s.id AND c.last_check IS NOT NULL) AS chk FROM servers s') as $x){ $titleOf[(int)$x['id']]=srv_title($x); $x['_t']=$titleOf[(int)$x['id']]; $allSrv[]=$x; }
-// äldre rader saknar id: visa kortnamnet om det sparade namnet entydigt pekar på en enhet
+// older rows have no id: show the card name if the saved name unambiguously points to one device
 $nmCount=[]; foreach($allSrv as $x) if(empty($x['is_services'])) $nmCount[$x['name']]=($nmCount[$x['name']]??0)+1;
 $nameTitle=[]; foreach($allSrv as $x){ if(!empty($x['is_services'])){ $nameTitle['Tjänster']=$nameTitle['Services']=$x['_t']; } elseif($nmCount[$x['name']]===1) $nameTitle[$x['name']]=$x['_t']; }
 $shown=function($r) use($titleOf,$nameTitle){ if(!empty($r['server_id'])&&isset($titleOf[(int)$r['server_id']])) return $titleOf[(int)$r['server_id']]; return $nameTitle[$r['server_name']]??$r['server_name']; };
@@ -57,13 +57,13 @@ if($v!=='svc'){
  foreach($allSrv as $x){ $id=(string)(int)$x['id'];
   if(!empty($x['is_services'])){ if($v==='alerts'){ $g[$kS[3]][]=$id; $srvLbl[$id]=$x['_t']; } $knownN['Tjänster']=$knownN['Services']=1; continue; }
   $k=!empty($x['hv_type'])?1:(!empty($x['nw_type'])?2:0); $g[$kS[$k]][]=$id; $srvLbl[$id]=$x['_t']; $knownN[$x['name']]=1; }
- // äldre rader utan känt id och med okänt namn
+ // older rows without a known id and with an unknown name
  $old=[]; $q0=db()->query('SELECT DISTINCT server_name FROM '.$tbl.' WHERE server_id IS NULL'.($v==='alerts'?'':' AND svc=0').' ORDER BY server_name LIMIT 200');
  foreach($q0->fetchAll(PDO::FETCH_COLUMN) as $x) if($x!==null&&$x!==''&&!isset($knownN[$x])){ $old[]='n:'.$x; $srvLbl['n:'.$x]=$x; }
  if($old) $g[t('Borttagna / okända','Removed / unknown')]=$old;
  $optSrv=array_filter($g);
 }
-// Regler (larm) respektive checks: alla möjliga, inte bara de som utlösts
+// Rules (alerts) and checks: all possible ones, not just those that were triggered
 $optRule=[]; $ruleLbl=null;
 if($v==='alerts'){
  $ML=metric_labels();
@@ -74,7 +74,7 @@ if($v==='alerts'){
  foreach($lst('label') as $x) $lb[$x]=1; $optRule=array_keys($lb); natcasesort($optRule); $optRule=array_values($optRule);
 }
 $cnt=db()->prepare('SELECT COUNT(*) FROM '.$tbl.$where); $cnt->execute($p); $total=(int)$cnt->fetchColumn(); $LIM=500;
-// ---- Graf: antal händelser per tidsintervall -----------------------------
+// ---- Chart: number of events per time interval -----------------------------
 $gq=db()->prepare('SELECT ts,'.$evCol.' e FROM '.$tbl.$where.' ORDER BY ts LIMIT 200000'); $gq->execute($p); $grows=$gq->fetchAll();
 $chart=null;
 if($grows||$from){
@@ -84,7 +84,7 @@ if($grows||$from){
  if(!$step){ foreach($steps as $s){ if($span/$s<=100){ $step=$s; break; } } if(!$step) $step=604800; }
  $bs=function($t) use($step){ if($step===604800) return strtotime('monday this week',strtotime(date('Y-m-d',$t))); if($step===86400) return strtotime(date('Y-m-d',$t)); $o=(int)date('Z',$t); return (int)(floor(($t+$o)/$step)*$step-$o); };
  $nx=function($b) use($step){ return $step===604800?strtotime('+7 days',$b):($step===86400?strtotime('+1 day',$b):$b+$step); };
- // Nyckel per intervall. Under ett dygn räknas i lokal tid så att sommar-/vintertidsbyte inte förskjuter staplarna.
+ // Key per interval. Within a day, local time is used so that a daylight saving change does not shift the bars.
  $kf=function($t) use($step,$bs){ return $step<86400?(int)floor(($t+(int)date('Z',$t))/$step):$bs($t); };
  $B=[]; $idx=[];
  if($step<86400){ for($n=$kf($t0),$ne=$kf($t1);$n<=$ne;$n++){ $z=$n*$step; $st=$z-(int)date('Z',$z); $st=$z-(int)date('Z',$st); $idx[$n]=count($B); $B[]=$st; } }

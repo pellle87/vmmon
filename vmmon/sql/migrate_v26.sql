@@ -1,2 +1,2 @@
--- Egen kortordning för kompakt vy (per användare)
+-- Own card order for the compact view (per user)
 ALTER TABLE users ADD COLUMN card_order_compact TEXT NULL;

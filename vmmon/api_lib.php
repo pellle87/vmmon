@@ -1,5 +1,5 @@
 <?php
-// ===== Läs-API (v1): token-autentisering och hjälpfunktioner =====
+// ===== Read API (v1): token authentication and helper functions =====
 function api_tokens_ok(){ try{ db()->query('SELECT 1 FROM api_tokens LIMIT 0'); return true; }catch(Throwable $e){ return false; } }
 function api_hash($t){ return hash('sha256',(string)$t); }
 function api_new_token($name,$uid){ $t='vmm_'.bin2hex(random_bytes(20)); db()->prepare('INSERT INTO api_tokens(name,prefix,token_hash,created_by) VALUES(?,?,?,?)')->execute([mb_substr(trim($name)?:'token',0,80),substr($t,0,8),api_hash($t),$uid]); return $t; }
@@ -14,7 +14,7 @@ function api_json($d,$code=200){ http_response_code($code); header('Content-Type
 function api_err($code,$msg){ api_json(['error'=>$code>=500?'server_error':'bad_request','message'=>$msg],$code); }
 function api_time($v,$def){ if($v===null||$v==='') return $def; if(preg_match('/^-(\d+)\s*([smhdw])$/',trim((string)$v),$m)) return time()-(int)$m[1]*['s'=>1,'m'=>60,'h'=>3600,'d'=>86400,'w'=>604800][$m[2]]; if(is_numeric($v)){ $n=(float)$v; return (int)($n>1e11?$n/1000:$n); } $x=strtotime((string)$v); return $x?:$def; }
 function api_cat_name($s){ return ['svc'=>'services','hv'=>'virtualization','nw'=>'network','st'=>'storage','bmc'=>'bmc','srv'=>'server'][dev_cat($s)]; }
-// Sammanfattning av en enhet (samma uppgifter oavsett typ)
+// Summary of a device (the same fields regardless of type)
 function api_device($s,$cs,$groups=[]){ $c=dev_cat($s); $cpu=$mem=null; $disks=[]; $up=null; $ping=null; $extra=[];
  foreach($cs as $k){ if($k['kind']==='ping'&&in_array($k['source'],['tcp','zabbix'],true)&&(int)($k['enabled']??1)){ $ping=$k['last_status']; } }
  if($c==='svc'){ $up=null; }

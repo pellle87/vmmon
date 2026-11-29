@@ -1,4 +1,4 @@
-<?php // Historik → Brandvägg, sammanställning: dygnssummor ur tabellen log_fw_daily (fylls av mottagaren i realtid, oberoende av hur länge råloggen sparas).
+<?php // History -> Firewall, summary: daily totals from the table log_fw_daily (filled by the receiver in real time, independent of how long the raw log is kept).
 require_once __DIR__.'/config.php'; require_once __DIR__.'/lib.php';
 if(!function_exists('top')||!isset($_SESSION['u'])){ http_response_code(403); exit; }
 $dv=function($k,$d){ $s=trim((string)($_GET[$k]??'')); return preg_match('/^\d{4}-\d{2}-\d{2}$/',$s)&&strtotime($s)!==false?$s:$d; };

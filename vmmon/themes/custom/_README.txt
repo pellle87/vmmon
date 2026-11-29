@@ -1,1 +1,1 @@
-Egna teman: lägg .css-filer här (se ../README.txt). Skrivs inte över vid uppgradering.
+Custom themes: put .css files here (see ../README.txt). Not overwritten on upgrade.

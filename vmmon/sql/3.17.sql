@@ -1,8 +1,8 @@
--- VM Monitor 1.75 – samlad migrering. Innehåller ALLA ändringar sedan 1.31 och kan köras flera gånger:
--- tabeller skapas med IF NOT EXISTS, kolumner läggs bara till om de saknas och standardgrupperna skapas bara
--- när tabellen device_groups skapas för första gången. Därför behövs bara den senaste N.NN.sql.
--- (Nya versioner: kopiera den här filen, lägg till de nya ändringarna på samma återkörbara sätt och döp om till nya versionen.)
--- Gäller även nyinstallation av en äldre databas från 1.31 och uppåt. Helt nya installationer använder schema.sql.
+-- VM Monitor 1.75 - combined migration. Contains ALL changes since 1.31 and can be run several times:
+-- tables are created with IF NOT EXISTS, columns are only added if they are missing and the default groups are only created
+-- when the table device_groups is created for the first time. Therefore only the latest N.NN.sql is needed.
+-- (New versions: copy this file, add the new changes in the same re-runnable way and rename it to the new version.)
+-- Also applies to upgrading an older database from 1.31 and up. Brand-new installations use schema.sql.
 CREATE TABLE IF NOT EXISTS user_prefs(user_id INT NOT NULL, k VARCHAR(60) NOT NULL, v MEDIUMTEXT NULL, PRIMARY KEY(user_id,k));
 CREATE TABLE IF NOT EXISTS dash_heads(id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL, w TINYINT NOT NULL DEFAULT 2, color VARCHAR(12) NOT NULL DEFAULT 'acc', text VARCHAR(120) NOT NULL DEFAULT 'Headline', FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE);
 SET @s=(SELECT IF(COUNT(*)=0,'ALTER TABLE dash_heads ADD COLUMN tcol VARCHAR(12) NOT NULL DEFAULT ''auto''','DO 0') FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='dash_heads' AND column_name='tcol');
@@ -60,7 +60,7 @@ PREPARE st FROM @s;
 EXECUTE st;
 DEALLOCATE PREPARE st;
 
--- v1.78: regler per enhetstyp (storage/BMC) – befintliga nw_-regler kopieras så att lagring och BMC fortsätter larma
+-- v1.78: rules per device type (storage/BMC) - existing nw_ rules are copied so that storage and BMC keep alerting
 ALTER TABLE alert_rules MODIFY metric ENUM('cpu','mem','disk','check','offline','net_err','net_drop','net_crc','sys_worker','sys_zbx','sys_recv','swap','hw_temp','hw_fan','net_down','net_util','hv_ping','hv_down','hv_cpu','hv_mem','hv_storage','hv_vm_down','hv_vm_cpu','hv_vm_mem','nw_down','nw_temp','nw_hw','nw_ping','check_ms','src_snmp','src_zabbix','src_pbs','smart','nw_health','zbx','ha_state','ha_supported','ha_updates','ha_unavail','st_ping','st_down','st_temp','st_psu','st_fan','st_hw','st_health','bmc_ping','bmc_down','bmc_temp','bmc_psu','bmc_fan','bmc_hw','bmc_health','nw_psu','nw_fan','smart_temp','log_event','users') NOT NULL;
 INSERT INTO alert_rules(metric,server_id,iface,kinds,s_247,s_days,s_from,s_to,threshold,minutes,repeat_min,emails,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,enabled) SELECT 'st_ping',server_id,iface,kinds,s_247,s_days,s_from,s_to,threshold,minutes,repeat_min,emails,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,enabled FROM alert_rules r WHERE r.metric='nw_ping' AND NOT EXISTS(SELECT 1 FROM alert_rules q WHERE q.metric='st_ping' AND q.targets<=>r.targets AND q.threshold<=>r.threshold AND q.minutes=r.minutes AND q.s_days=r.s_days AND q.notify_email=r.notify_email AND q.notify_tg=r.notify_tg);
 INSERT INTO alert_rules(metric,server_id,iface,kinds,s_247,s_days,s_from,s_to,threshold,minutes,repeat_min,emails,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,enabled) SELECT 'st_down',server_id,iface,kinds,s_247,s_days,s_from,s_to,threshold,minutes,repeat_min,emails,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,enabled FROM alert_rules r WHERE r.metric='nw_down' AND NOT EXISTS(SELECT 1 FROM alert_rules q WHERE q.metric='st_down' AND q.targets<=>r.targets AND q.threshold<=>r.threshold AND q.minutes=r.minutes AND q.s_days=r.s_days AND q.notify_email=r.notify_email AND q.notify_tg=r.notify_tg);
@@ -80,7 +80,7 @@ UPDATE alert_rules SET metric='st_health' WHERE metric='nw_health';
 -- v1.81: API-token
 CREATE TABLE IF NOT EXISTS api_tokens(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, prefix VARCHAR(12) NOT NULL, token_hash CHAR(64) NOT NULL, enabled TINYINT NOT NULL DEFAULT 1, created_by INT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, last_used DATETIME NULL, last_ip VARCHAR(45) NULL, UNIQUE KEY(token_hash));
 
--- v1.84: ordning på värdraderna (SNMP/API/TrueNAS API) bland kontrollerna
+-- v1.84: order of the host rows (SNMP/API/TrueNAS API) among the checks
 SET @c=(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='servers' AND COLUMN_NAME='host_sort');
 SET @q=IF(@c=0,'ALTER TABLE servers ADD COLUMN host_sort INT NOT NULL DEFAULT 0','SELECT 1'); PREPARE s FROM @q; EXECUTE s; DEALLOCATE PREPARE s;
 SET @c=(SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='servers' AND COLUMN_NAME='tn_sort');
@@ -94,7 +94,7 @@ PREPARE st FROM @s;
 EXECUTE st;
 DEALLOCATE PREPARE st;
 
--- 1.99: Zabbix-agent i active-läge
+-- 1.99: Zabbix agent in active mode
 SET @s=(SELECT IF(COUNT(*)=0,'ALTER TABLE servers ADD COLUMN zbx_active TINYINT NOT NULL DEFAULT 0','DO 0') FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='servers' AND column_name='zbx_active');
 PREPARE st FROM @s;
 EXECUTE st;
@@ -135,9 +135,9 @@ SET @s=IF(@p=0,CONCAT('ALTER TABLE log_events DROP PRIMARY KEY, ADD PRIMARY KEY(
 PREPARE st FROM @s;
 EXECUTE st;
 DEALLOCATE PREPARE st;
--- Dygnssammanställning av brandväggstrafik (v2.56)
+-- Daily summary of firewall traffic (v2.56)
 CREATE TABLE IF NOT EXISTS log_fw_daily(day DATE NOT NULL, server_id INT NOT NULL DEFAULT 0, act VARCHAR(10) NOT NULL, dir VARCHAR(4) NOT NULL DEFAULT '', proto VARCHAR(12) NOT NULL DEFAULT '', src VARCHAR(45) NOT NULL DEFAULT '', dst VARCHAR(45) NOT NULL DEFAULT '', dport INT NOT NULL DEFAULT 0, rule VARCHAR(40) NOT NULL DEFAULT '', cnt BIGINT NOT NULL DEFAULT 0, PRIMARY KEY(day,server_id,act,dir,proto,src,dst,dport,rule), INDEX(server_id,day)) ENGINE=InnoDB;
--- Grupper för larmregler (v2.62)
+-- Groups for alert rules (v2.62)
 CREATE TABLE IF NOT EXISTS alert_rule_groups(id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(80) NOT NULL, sort_order INT NOT NULL DEFAULT 0) ENGINE=InnoDB;
 SET @s=(SELECT IF(COUNT(*)=0,'ALTER TABLE alert_rules ADD COLUMN group_id INT NULL','DO 0') FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='alert_rules' AND column_name='group_id');
 PREPARE st FROM @s;

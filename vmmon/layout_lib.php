@@ -1,7 +1,7 @@
 <?php
-// Kopiera en dashboard-layout (en vy: normal eller compact, layout 1–3) från en användare till en annan layout hos den inloggade.
-// Lagring: layout 1 ligger i users.card_order(_compact)/card_pos, layout 2–3 i user_prefs ('ord:L:vy', 'pos:L:vy'); dolda kort i 'hide:[L:]vy';
-// rubrikkort i dash_heads och grafkort i dash_graphs (båda har kolumnen lay). Kort-id:n g<id>/h<id> byts mot nya id:n hos mottagaren.
+// Copy a dashboard layout (one view: normal or compact, layout 1-3) from one user to another layout of the logged-in user.
+// Storage: layout 1 is in users.card_order(_compact)/card_pos, layouts 2-3 in user_prefs ('ord:L:view', 'pos:L:view'); hidden cards in 'hide:[L:]view';
+// heading cards in dash_heads and graph cards in dash_graphs (both have the column lay). Card ids g<id>/h<id> are replaced by new ids for the recipient.
 function lay_pref_get($uid,$k){ $q=db()->prepare('SELECT v FROM user_prefs WHERE user_id=? AND k=?'); $q->execute([$uid,$k]); $v=$q->fetchColumn(); return $v===false?null:(string)$v; }
 function lay_pref_set($uid,$k,$v){ if($v===null||$v===''){ db()->prepare('DELETE FROM user_prefs WHERE user_id=? AND k=?')->execute([$uid,$k]); return; } db()->prepare('INSERT INTO user_prefs(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([$uid,$k,$v]); }
 function lay_export($uid,$lay,$view){ $o=['ord'=>'','pos'=>null,'hide'=>null,'heads'=>[],'graphs'=>[]];
@@ -10,7 +10,7 @@ function lay_export($uid,$lay,$view){ $o=['ord'=>'','pos'=>null,'hide'=>null,'he
  if($view==='compact'){ $q=db()->prepare('SELECT id,w,color,text,tcol FROM dash_heads WHERE user_id=? AND lay=? ORDER BY id'); $q->execute([$uid,$lay]); $o['heads']=$q->fetchAll(); }
  $q=db()->prepare("SELECT id,w,v,cw,ch,graphs FROM dash_graphs WHERE user_id=? AND lay=? AND v IN (?,'both') ORDER BY id"); $q->execute([$uid,$lay,$view]); $o['graphs']=$q->fetchAll(); return $o; }
 function lay_has_content($o){ return $o['ord']!==''||$o['pos']!==null||$o['hide']!==null||$o['heads']||$o['graphs']; }
-// Skriver källans layout över mottagarens layout $lay i samma vy. Allt eller inget (transaktion där databasen klarar det).
+// Writes the source layout over the recipient's layout $lay in the same view. All or nothing (a transaction where the database supports it).
 function lay_import($uid,$lay,$view,$o){ $pdo=db(); $map=[]; $own=!$pdo->inTransaction(); if($own) $pdo->beginTransaction();
  try{
   if($view==='compact') $pdo->prepare('DELETE FROM dash_heads WHERE user_id=? AND lay=?')->execute([$uid,$lay]);

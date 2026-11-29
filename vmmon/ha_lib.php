@@ -1,5 +1,5 @@
 <?php
-// Home Assistant REST API (Bearer-token). Hämtar config, states, services, events och felloggen.
+// Home Assistant REST API (Bearer token). Fetches config, states, services, events and the error log.
 function ha_opts(){ return ['sum'=>t('Statistik (automationer, lampor, brytare)','Statistics (automations, lights, switches)'),'upd'=>t('Uppdateringar som finns tillgängliga','Available updates'),'un'=>t('Otillgängliga entiteter','Unavailable entities'),'att'=>t('Lågt batteri och problemsensorer','Low battery and problem sensors'),'per'=>t('Personer och plats','People and location'),'svc'=>t('Tjänster och händelser','Services and events'),'log'=>t('Felloggen','Error log'),'ent'=>t('Alla entiteter (sökbar tabell)','All entities (searchable table)')]; }
 function ha_conn($p){ $p=(string)$p; if($p!==''&&$p[0]==='{'){ $j=json_decode($p,true); if(is_array($j)){ $o=(array)($j['o']??[]); if(empty($j['v'])&&in_array('att',$o,true)) $o[]='un'; return ['tok'=>(string)($j['t']??''),'o'=>array_values(array_intersect(array_keys(ha_opts()),$o))]; } } return ['tok'=>$p,'o'=>array_keys(ha_opts())]; }
 function ha_pack($tok,$o){ return json_encode(['v'=>2,'t'=>$tok,'o'=>array_values(array_intersect(array_keys(ha_opts()),(array)$o))]); }

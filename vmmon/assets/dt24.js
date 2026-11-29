@@ -1,5 +1,5 @@
-// Visar datum+tid enligt inställningarna (24 h och datumformat). Webbläsarens datetime-local följer webbläsarens språk (AM/PM, mm/dd/yyyy) och kan inte styras,
-// så fältet ersätts av ett datumfält (i valt format, med kalender), ett tidsfält (HH:MM) och ett dolt fält med samma namn som innehåller YYYY-MM-DDTHH:MM.
+// Shows date+time according to the settings (24 h and date format). The browser's datetime-local follows the browser's language (AM/PM, mm/dd/yyyy) and cannot be controlled,
+// so the field is replaced by a date field (in the chosen format, with a calendar), a time field (HH:MM) and a hidden field with the same name that holds YYYY-MM-DDTHH:MM.
 (function(){ if(window.H24===false) return;
  var DF=window.DF||'Y-m-d', sep=DF.replace(/[Ymd]/g,'').charAt(0)||'-', order=DF.replace(/[^Ymd]/g,'').split('');
  function fmt(iso){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); if(!m) return ''; var o={Y:m[1],m:m[2],d:m[3]}; return order.map(function(k){return o[k];}).join(sep); }

@@ -9,7 +9,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $gid=(int)($_POST['
   if($a==='save'&&$gid){ if($nm!=='') $pdo->prepare('UPDATE device_groups SET name=? WHERE id=?')->execute([$nm,$gid]); $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]);
    $ins=$pdo->prepare('INSERT IGNORE INTO device_group_members(group_id,server_id) VALUES(?,?)'); $ex=array_flip($pdo->query('SELECT id FROM servers')->fetchAll(PDO::FETCH_COLUMN)); foreach($ids('dev') as $d) if(isset($ex[$d])) $ins->execute([$gid,$d]); $_SESSION['flash']=t('Gruppen sparades.','Group saved.'); }
   if($a==='del'&&$gid){ $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]); $pdo->prepare('DELETE FROM device_groups WHERE id=?')->execute([$gid]);
-   // ta bort gruppen ur larmreglernas målval; en regel som bara riktade sig mot gruppen stängs av så att den inte plötsligt gäller alla
+   // remove the group from the alert rules' target selection; a rule that targeted only that group is switched off so it does not suddenly apply to everything
    foreach($pdo->query('SELECT id,targets FROM alert_rules WHERE targets IS NOT NULL')->fetchAll() as $r){ $j=json_decode((string)$r['targets'],true); if(!is_array($j)) continue; $n=array_values(array_filter($j,fn($x)=>!(isset($x['g'])&&(int)$x['g']===$gid))); if(count($n)===count($j)) continue;
     if($n) $pdo->prepare('UPDATE alert_rules SET targets=? WHERE id=?')->execute([json_encode($n),$r['id']]); else $pdo->prepare('UPDATE alert_rules SET targets=NULL,enabled=0 WHERE id=?')->execute([$r['id']]); }
    $_SESSION['flash']=t('Gruppen togs bort. Larmregler som bara gällde den gruppen har inaktiverats.','Group deleted. Alert rules that only applied to that group were disabled.'); }

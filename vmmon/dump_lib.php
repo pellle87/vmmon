@@ -1,4 +1,4 @@
-<?php // Databasdump till en SQL-fil (används av uppdateringssidan och bakgrundsjobbet dbbackup.php). $prog($text) rapporterar förlopp.
+<?php // Database dump to an SQL file (used by the update page and the background job dbbackup.php). $prog($text) reports progress.
 function vm_dump_db($file,$prog){ $pdo=db(); $h=@fopen($file,'wb'); if(!$h) throw new Exception(t('Kan inte skriva databasdumpen','Cannot write the database dump'));
  fwrite($h,"-- VM Monitor database dump ".date('Y-m-d H:i:s')." (version ".VMMON_VERSION.")\nSET FOREIGN_KEY_CHECKS=0;\nSET NAMES utf8mb4;\n");
  $tabs=$pdo->query("SHOW FULL TABLES WHERE Table_type='BASE TABLE'")->fetchAll(PDO::FETCH_NUM); $est=[]; try{ foreach($pdo->query('SELECT TABLE_NAME n,TABLE_ROWS r FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()') as $x) $est[$x['n']]=(int)$x['r']; }catch(Throwable $e){} $prog(sprintf(t('Databasen: %d tabeller, ungefär %s rader','Database: %d tables, about %s rows'),count($tabs),number_format(array_sum($est),0,',',' '))); $buf=$pdo->getAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY); $pdo->setAttribute(PDO::MYSQL_ATTR_USE_BUFFERED_QUERY,false);

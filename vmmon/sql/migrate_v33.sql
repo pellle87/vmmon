@@ -1,2 +1,2 @@
--- v33: engelska som standardspråk för nya konton
+-- v33: English as the default language for new accounts
 ALTER TABLE users ALTER lang SET DEFAULT 'en';

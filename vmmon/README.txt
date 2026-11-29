@@ -328,3 +328,4 @@ v3.68: Map: devices are named by the hostname reported over SNMP (or the agent),
 v3.69: Existing network devices with the wrong type ("other", or AOS-CX for a ProCurve switch) are now corrected automatically at the next SNMP reading, based on the device description. Aruba / HPE devices get an icon (falls back to the HP logo when the Aruba logo is not in the downloaded icon library).
 v3.70: Meraki access points: the number of Wi-Fi clients is now taken from the Meraki MIB (devClientCount) when the access point reports it. If the AP does not report it over local SNMP the field stays empty.
 v3.71: Servers, Network, Storage, BMC and Virtualization: new selectable columns Uptime 24h / 7 d / 30 d / total, calculated from the ping check (the same history as on the device page). Hidden by default; enable them under Columns.
+v3.72: All code comments translated to English (PHP, JS, CSS, SQL). No functional changes.

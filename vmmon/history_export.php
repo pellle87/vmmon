@@ -2,7 +2,7 @@
 function fmt_dur($s){ if($s===null||$s==='') return '–'; $s=(int)$s; if($s<60) return $s.' s'; if($s<3600) return floor($s/60).' min'; if($s<86400) return floor($s/3600).' h '.floor($s%3600/60).' min'; return floor($s/86400).' d '.floor($s%86400/3600).' h '.floor($s%3600/60).' min'; }
 function xl_col($i){ $s=''; $i++; while($i>0){ $m=($i-1)%26; $s=chr(65+$m).$s; $i=intdiv($i-$m-1,26); } return $s; }
 function xl_esc($v){ return htmlspecialchars(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/','',(string)$v),ENT_XML1|ENT_QUOTES,'UTF-8'); }
-// Minimal .xlsx (inline strings, rubrik i fetstil, frusen översta rad, autofilter). $sheets: [namn=>[header[],rows[][]]]
+// Minimal .xlsx (inline strings, bold header, frozen top row, autofilter). $sheets: [name=>[header[],rows[][]]]
 function xlsx_build($sheets,$path){ $z=new ZipArchive; if($z->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) return false; $n=count($sheets);
  $ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
  for($i=1;$i<=$n;$i++) $ct.='<Override PartName="/xl/worksheets/sheet'.$i.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; $z->addFromString('[Content_Types].xml',$ct.'</Types>');
@@ -47,7 +47,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){ csrf_check(); set_time_limit(300); $fmt
  if($act==='preview'){ $prev=$sheets; } else {
  $base='vmmon-export-'.date('Ymd-His'); $info=[t('Period: ','Period: ').$rangeTxt];
  if($fmt==='xlsx'&&class_exists('ZipArchive')){ $tmp=tempnam(sys_get_temp_dir(),'vmx'); if(xlsx_build($sheets,$tmp)){ header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); header('Content-Disposition: attachment; filename="'.$base.'.xlsx"'); header('Content-Length: '.filesize($tmp)); readfile($tmp); unlink($tmp); exit; } @unlink($tmp); }
- // CSV-fallback (Excel öppnar semikolonseparerad UTF-8): flera ark = en zip om möjligt, annars första arket
+ // CSV fallback (Excel opens semicolon-separated UTF-8): several sheets = a zip if possible, otherwise the first sheet
  if(count($sheets)>1&&class_exists('ZipArchive')){ $tmp=tempnam(sys_get_temp_dir(),'vmc'); $z=new ZipArchive; $z->open($tmp,ZipArchive::CREATE|ZipArchive::OVERWRITE); $i=0; foreach($sheets as $nm=>[$hd,$rows]){ $i++; $z->addFromString($i.'-'.preg_replace('/[^A-Za-z0-9åäöÅÄÖ_-]+/u','_',$nm).'.csv',csv_build($hd,$rows)); } $z->close(); header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="'.$base.'-csv.zip"'); readfile($tmp); unlink($tmp); exit; }
  [$hd,$rows]=reset($sheets); header('Content-Type: text/csv; charset=utf-8'); header('Content-Disposition: attachment; filename="'.$base.'.csv"'); echo csv_build($hd,$rows); exit;  }
 }

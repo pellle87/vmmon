@@ -1,5 +1,5 @@
-<?php // Lyssnare för Zabbix-agenter i active-läge. Kör som tjänst (vmmon-zabbix): php zbx-active.php
-// Agenten (ServerActive=) hämtar sin lista med "active checks" och skickar sedan värden med "agent data". Protokoll och lagring finns i zbx_active_lib.php.
+<?php // Listener for Zabbix agents in active mode. Runs as a service (vmmon-zabbix): php zbx-active.php
+// The agent (ServerActive=) fetches its list of "active checks" and then sends values with "agent data". Protocol and storage are in zbx_active_lib.php.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__); require __DIR__.'/config.php'; require __DIR__.'/lib.php'; $_SESSION=[]; app_tz_sync();
 function zlog($m){ fwrite(STDOUT,date('c').' zabbix: '.$m."\n"); fflush(STDOUT); }

@@ -1,5 +1,5 @@
 <?php require 'config.php'; require 'lib.php';
-// OAuth 2.0 / OpenID Connect (authorization code + PKCE). Fungerar med t.ex. Pocket ID, Authentik, Keycloak, Authelia, Zitadel, Google m.fl.
+// OAuth 2.0 / OpenID Connect (authorization code + PKCE). Works with e.g. Pocket ID, Authentik, Keycloak, Authelia, Zitadel, Google and others.
 function so_fail($m,$log=''){ if($log!=='') applog('warning','auth','SSO: '.$log.' ('.client_ip().')'); $_SESSION['flash']=$m; header('Location: login.php'); exit; }
 if(!oidc_on()) so_fail(t('SSO är inte aktiverat.','SSO is not enabled.'));
 [$d,$de]=oidc_disc(); if(!$d) so_fail(t('SSO-leverantören kunde inte nås: ','The SSO provider could not be reached: ').$de,'discovery failed: '.$de);

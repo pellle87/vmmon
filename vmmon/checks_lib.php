@@ -1,5 +1,5 @@
 <?php
-// Gemensam panel "Tjänster och kontroller" för server-, host- och nätverkssidor
+// Shared "Services and checks" panel for the server, host and network pages
 function parse_check($cat){ $src=$_POST['source']??''; $kind=$t=$p='';
  if($src==='zabbix'){ $kind=$_POST['z_kind']??''; $t=trim($_POST['z_target']??''); $p=$kind==='docker_containers'?($GLOBALS['old_param']??''):trim($_POST['z_param']??''); }
  elseif($src==='snmp'){ $kind='all'; $p=snmp_param_build($_POST['s_ver']??'2',$_POST,$GLOBALS['old_param']??''); $t=''; }

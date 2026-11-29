@@ -170,15 +170,15 @@ th.srt::after{content:" \21C5";font-size:11px;opacity:.28}th.srt[aria-sort=ascen
 .srv>header,.srv>.bt{flex:none}
 .srv>.bd{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--bd2) transparent;padding-right:4px;margin-right:-4px}
 #grid:not(.cmpg) .disks,#grid:not(.cmpg) .vms{max-height:none;overflow:visible}
-/* sammanfattning: centrerade texter, plats för tjänstboxen */
+/* summary: centered texts, room for the services box */
 .sum div{text-align:center;min-width:92px;padding:8px 10px}.sum .multi{flex:1.5;min-width:240px;gap:16px;justify-content:center}.sum .multi span{text-align:center}
 .sum .sortbox{flex:1.6;min-width:250px;align-items:center;justify-content:center;text-align:center}.sortbox .grp{align-items:center}.sortbox .seg{display:inline-flex;justify-content:center}.sortbox .ebb{align-self:center}
 .sum .wk{display:flex;flex-direction:column;gap:6px;justify-content:center;flex:none;min-width:130px}.sum .wk .wi{display:block;text-align:center}.sum .wk small{display:block;font-size:11px;margin-top:2px;color:var(--mut)}.sum .wk .wi.ok b{color:var(--ok)}.sum .wk .wi.bad b{color:var(--bad)}.sum .wk b{font-size:16px;cursor:default}
-/* redigeringsläge: Lägg till graf / Spara / Avbryt flyter längst ned på sidan */
+/* edit mode: Add graph / Save / Cancel float at the bottom of the page */
 .sum .eb{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;margin:0;padding:10px 14px;background:var(--card);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 .sum .eb .ebb{flex-wrap:nowrap;gap:8px;justify-content:center}
 .editb.inedit,.editb.inedit:disabled{background:#f59e0b;color:#1a1200;opacity:1;cursor:default}
-/* fri rutnätslayout i redigeringsläget */
+/* free grid layout in edit mode */
 #grid{position:relative}
 #grid .cell{border:1px dashed var(--bd2);border-radius:10px;background:rgba(255,255,255,.015);min-height:0}
 #grid .cell.hot{background:rgba(59,130,246,.2);border-color:var(--acc)}
@@ -202,7 +202,7 @@ th.srt::after{content:" \21C5";font-size:11px;opacity:.28}th.srt[aria-sort=ascen
 .dkl{margin-top:6px;max-height:320px;overflow:auto;font-size:12.5px;column-width:170px;column-gap:16px}.dkl>div{break-inside:avoid;white-space:nowrap}.dkr{cursor:default}
 #tip.dkt{width:auto;max-width:min(560px,92vw);overflow:visible}.dkl{max-height:none!important;overflow:visible!important;column-width:190px;column-gap:18px}.dkl>div{overflow:hidden;text-overflow:ellipsis;max-width:260px}.srv.cmp{position:relative}.dkcorner{position:absolute;right:8px;bottom:7px;width:18px;height:18px;object-fit:contain}
 #tip.dkt{width:min(520px,92vw)}
-/* ikoner för tjänstekontroller */
+/* icons for service checks */
 .ico{display:inline-block;width:20px;height:20px;vertical-align:middle;background:currentColor;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}.ico.sm{width:16px;height:16px;margin-right:4px;vertical-align:-3px}
 .chip.ic{padding:5px 7px;line-height:0;display:inline-flex}.chip.ic .ico{width:20px;height:20px}.chip.ic.dis{text-decoration:none}
 .icb{display:inline-flex;align-items:center;gap:7px}.icb .ico{width:18px;height:18px}
@@ -227,13 +227,13 @@ table[data-tc] td.inline{display:table-cell!important;text-align:right}.tcm{disp
 table[data-tc] th{position:relative}table[data-tc] th.tcd{cursor:grab}th.tc-drag{opacity:.4}th.tc-ovl{box-shadow:inset 3px 0 0 var(--acc)}th.tc-ovr{box-shadow:inset -3px 0 0 var(--acc)}
 .tcr{position:absolute;right:0;top:0;bottom:0;width:9px;cursor:col-resize;user-select:none}.tcr::after{content:"";position:absolute;right:3px;top:22%;bottom:22%;width:2px;border-radius:1px;background:var(--mut);opacity:.35}.tcr:hover::after,body.tc-resizing .tcr::after{background:var(--acc);opacity:1}body.tc-resizing{cursor:col-resize;user-select:none}
 table.tc-fix{table-layout:fixed;max-width:none;width:100%}table.tc-fix td,table.tc-fix th{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}table.tc-fix td.det{max-width:none;white-space:normal;overflow-wrap:anywhere}table.tc-fix td.inline{overflow:visible}
-/* grafkort på dashboarden visar bara information: ingen statuskant */
+/* graph cards on the dashboard only show information: no status edge */
 .card.srv.gcard{border-left:1px solid var(--bd)}
 .tcm .btn:hover,.tcm a.btn:hover{background:var(--btn)!important}
 .tw table.card[data-tc]{min-width:0}.tcf{float:right;font-size:15px;line-height:1;margin-left:4px}th.tca .tcf{float:right}
 th.tca{overflow:visible!important;text-overflow:clip!important}
 
-/* headline-kort (kompakt vy): halv kortshöjd */
+/* heading card (compact view): half card height */
 .grid.cmpg .hcard{grid-row:span 1;height:44px;margin:0;padding:0 14px;display:flex;flex-direction:row;align-items:center;justify-content:center;min-width:0;border:0;border-radius:10px;background:var(--hb,var(--acc));color:var(--ht,var(--onacc));font-weight:700;font-size:15px;overflow:hidden;position:relative}
 .hcard .htx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .hcard.hw1{grid-column:span 1}.hcard.hw2{grid-column:span 2}.hcard.hw3{grid-column:span 3}.hcard.hw4{grid-column:span 4}.hcard.hw5{grid-column:span 5}.hcard.hw6{grid-column:span 6}.hcard.hw7{grid-column:span 7}.hcard.hw8{grid-column:span 8}
@@ -243,7 +243,7 @@ th.tca{overflow:visible!important;text-overflow:clip!important}
 .hco{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.hco .sw{width:28px;height:28px;border-radius:7px;border:2px solid var(--bd2);cursor:pointer;padding:0}.hco .sw.on{border-color:var(--tx);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tx)}.hco input[type=color]{width:34px;height:30px;padding:0;border:0;background:none;cursor:pointer}.hcw{display:flex;align-items:center;gap:8px;margin:4px 0 10px;flex-wrap:wrap}.hcw label{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--tx)}.hcw input[type=color]{width:46px;height:34px;padding:0;border:1px solid var(--bd2);border-radius:8px;background:none;cursor:pointer}.hcw .wheel{width:30px;height:30px;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:2px solid var(--bd2);flex-shrink:0}.hcw .on .wheel{border-color:var(--tx);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tx)}
 .hwr{display:flex;gap:6px;margin:4px 0 10px}.hwr .btn{background:var(--btn);color:var(--tx)}.hwr .btn.on{background:var(--acc);color:var(--onacc)}
 
-/* grafkort i kompakt vy: bredd 1-4 kort, höjd 1-3 kort */
+/* graph cards in the compact view: width 1-4 cards, height 1-3 cards */
 .grid.cmpg .gcard.gcw1{grid-column:span 1}.grid.cmpg .gcard.gcw2{grid-column:span 2}.grid.cmpg .gcard.gcw3{grid-column:span 3}.grid.cmpg .gcard.gcw4{grid-column:span 4}
 .grid.cmpg .gcard.gch1{grid-row:span 2;height:96px}.grid.cmpg .gcard.gch2{grid-row:span 4;height:200px}.grid.cmpg .gcard.gch3{grid-row:span 6;height:304px}
 @media(max-width:600px){.grid.cmpg .gcard.gcw3,.grid.cmpg .gcard.gcw4{grid-column:span 2}}
@@ -257,7 +257,7 @@ th.tca{overflow:visible!important;text-overflow:clip!important}
 .hb{width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;border-radius:50%;top:6px;right:6px}
 table[data-tc] td.tcact{text-align:right}
 .gcard .gctl{position:sticky;top:0;z-index:3;background:var(--card);padding-bottom:2px}
-/* enhetsikon + penna (v1.76) och ändra ordning på kontroller */
+/* device icon + pencil (v1.76) and re-ordering of checks */
 h2 .dic,h3 .dic{display:inline-flex;align-items:center;gap:2px;margin-right:10px;vertical-align:middle}
 .dic .ti{width:28px;height:28px;margin-right:0;vertical-align:middle}.dic i.ti.ico.bi{color:var(--mut)}
 .dic .pen{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;line-height:1;padding:3px 5px;border-radius:5px;opacity:.7}.dic .pen:hover,.dic .pen:focus-visible{opacity:1;background:var(--btn);color:var(--tx)}
@@ -268,7 +268,7 @@ tr.dragging{opacity:.45}
 .pickbox>.pick,.pickbox>.pickg{width:fit-content;max-width:100%;min-width:300px;box-sizing:border-box;padding:8px 12px}.pickbox>.pick{padding-right:20px}
 .pickbox>.pickg{display:grid;grid-template-columns:repeat(2,minmax(160px,1fr));gap:2px 28px}
 .msel>summary.msum{background:var(--inp);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:8px 32px 8px 10px;min-width:190px;font-size:inherit;font-weight:400;position:relative;box-shadow:none}.msel>summary.msum::after{content:'';position:absolute;right:12px;top:50%;width:6px;height:6px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:translateY(-70%) rotate(45deg)}.msel[open]>summary.msum{outline:2px solid var(--acc)}
-/* Toppraden ska aldrig bli två rader på vanliga datorskärmar: ingen radbrytning, och rutorna får krympa */
+/* The top bar must never become two rows on ordinary computer screens: no line break, and the boxes may shrink */
 @media(min-width:1000px){.sum{flex-wrap:nowrap;gap:8px}.sum>div{min-width:0;padding-left:8px;padding-right:8px}.sum .multi{flex:0 1 auto;min-width:0;gap:10px;padding-left:8px;padding-right:8px}.sum .multi span{font-size:12px}.sum .multi span b{font-size:18px}.sum .wk{flex:0 0 auto;min-width:0;padding-left:10px;padding-right:10px}.sum .wk .wi{white-space:nowrap;font-size:13px}.sum .sortbox{flex:1 1 auto;min-width:0;gap:4px 12px}}
 .dn{display:block;font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px;text-align:left}
 

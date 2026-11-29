@@ -1,7 +1,7 @@
-<?php // Historik → Trap / syslog: globala händelselistan med filter. Inkluderas av history.php (v=log).
+<?php // History -> Trap / syslog: the global event list with filters. Included by history.php (v=log).
 require_once __DIR__.'/config.php'; require_once __DIR__.'/lib.php'; require_once __DIR__.'/recv_lib.php'; $LM=(($LOGMODE??'trap')==='syslog')?'syslog':'trap'; $BASE=$LM==='syslog'?'syslog.php':'history.php';
 if(!function_exists('top')||!isset($_SESSION['u'])){ http_response_code(403); exit; }
-// Koppla en okänd avsändar-IP till en enhet (admin)
+// Link an unknown sender IP to a device (admin)
 if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['a']??'')==='map'){ csrf_check(); if(!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
  $ip=trim((string)($_POST['ip']??'')); $sid=(int)($_POST['sid']??0); if(filter_var($ip,FILTER_VALIDATE_IP)){ $m=json_decode((string)setting('log_map','{}'),true)?:[]; if($sid>0){ $m[$ip]=$sid; db()->prepare('UPDATE log_events SET server_id=? WHERE src_ip=? AND server_id IS NULL')->execute([$sid,$ip]); } else unset($m[$ip]); set_setting('log_map',json_encode($m)); $_SESSION['flash']=$sid>0?sprintf(t('%s är nu kopplad till enheten. Mottagaren läser om kopplingen inom ~10 sekunder.','%s is now linked to the device. The receiver reloads the mapping within ~10 seconds.'),$ip):t('Koppling borttagen.','Link removed.'); }
  $bk=(string)($_POST['back']??''); header('Location: '.(strpos($bk,$BASE)===0?$bk:($LM==='syslog'?'syslog.php':'history.php?v=log'))); exit; }

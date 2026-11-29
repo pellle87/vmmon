@@ -1,4 +1,4 @@
-/* Pennknapp bredvid enhetens/gruppens ikon: välj egen ikon (std/MDI/Simple Icons/egna). */
+/* Pencil button next to the device's/group's icon: choose an own icon (std/MDI/Simple Icons/own). */
 (function(){var en=(typeof LANG!=='undefined'&&LANG==='en'),T=function(sv,e){return en?e:sv};
 function setm(el,u){el.style.webkitMaskImage=el.style.maskImage=u?'url('+u+')':'none'}
 var pop=null,tm;function close(){if(pop){pop.remove();pop=null}}

@@ -1,20 +1,20 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','3.71');
+defined('VMMON_VERSION')||define('VMMON_VERSION','3.72');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
-if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php'; // DB-uppgifter ligger i config.local.php så att config.php alltid kan ersättas
-// Container/Docker: anslutningen anges med miljövariabler (VMMON_DB_HOST, _PORT, _NAME, _USER, _PASS) och krypteringsnyckeln med VMMON_SECRET_KEY. config.local.php har företräde.
+if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php'; // DB credentials live in config.local.php so that config.php can always be replaced
+// Container/Docker: the connection is given by environment variables (VMMON_DB_HOST, _PORT, _NAME, _USER, _PASS) and the encryption key by VMMON_SECRET_KEY. config.local.php takes precedence.
 $vmH=getenv('VMMON_DB_HOST'); defined('DB_DSN')||define('DB_DSN',($vmH!==false&&$vmH!=='')?'mysql:host='.$vmH.';port='.((int)getenv('VMMON_DB_PORT')?:3306).';dbname='.(getenv('VMMON_DB_NAME')?:'vmmon').';charset=utf8mb4':'mysql:host=localhost;dbname=vmmon;charset=utf8mb4'); defined('DB_USER')||define('DB_USER',getenv('VMMON_DB_USER')?:'vmmon'); defined('DB_PASS')||define('DB_PASS',getenv('VMMON_DB_PASS')!==false?getenv('VMMON_DB_PASS'):'byt-losenord');
 if(!defined('SECRET_KEY')&&(string)getenv('VMMON_SECRET_KEY')!=='') define('SECRET_KEY',(string)getenv('VMMON_SECRET_KEY'));
 function is_https(){ if(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off') return true; $tp=array_filter(array_map('trim',explode(',',(string)setting('trusted_proxies','')))); return strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))==='https'&&in_array((string)($_SERVER['REMOTE_ADDR']??''),$tp,true); }
 function base_url(){ return (is_https()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').rtrim(str_replace('\\','/',dirname($_SERVER['SCRIPT_NAME']??'/')),'/').'/'; }
 if(PHP_SAPI!=='cli'){ $sh=max(0,(int)setting('session_hours',0)); if($sh>0){ $sl=$sh*3600; ini_set('session.gc_maxlifetime',(string)$sl); $sd=sys_get_temp_dir().'/vmmon_sessions'; if(!is_dir($sd)) @mkdir($sd,0700,true); if(is_dir($sd)&&is_writable($sd)) session_save_path($sd); session_set_cookie_params(['lifetime'=>$sl,'path'=>'/','secure'=>is_https(),'httponly'=>true,'samesite'=>'Lax']); } else session_set_cookie_params(['path'=>'/','secure'=>is_https(),'httponly'=>true,'samesite'=>'Lax']); header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin'); session_start(); } else $_SESSION=[];
-// Anslutningen kontrolleras högst var 5:e sekund; efter t.ex. en omstart av MariaDB kopplar långkörande processer (recv, worker, zbx) upp sig igen av sig själva.
+// The connection is checked at most every 5 seconds; after e.g. a MariaDB restart, long-running processes (recv, worker, zbx) reconnect by themselves.
 function db(){static $p,$chk=0; $now=time(); if($p!==null&&$now-$chk>=5){ $chk=$now; try{ $p->query('SELECT 1')->closeCursor(); }catch(Throwable $e){ $p=null; } }
  if($p===null){ $n=new PDO(DB_DSN,DB_USER,DB_PASS,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]); db_tz($n); $p=$n; $chk=$now; } return $p; }
-// Databasens NOW() ska visa samma tid som PHP (annars blandas databasens tidszon, ofta UTC, med PHP:s lokala tid). Sätts per anslutning efter PHP:s UTC-förskjutning, och uppdateras vid sommar-/vintertid.
+// The database NOW() must show the same time as PHP (otherwise the database time zone, often UTC, gets mixed with PHP's local time). Set per connection from PHP's UTC offset and refreshed at daylight saving changes.
 function db_tz($p=null){ static $last=null; $o=date('P'); if($o===$last) return; try{ ($p??db())->exec("SET time_zone='$o'"); $last=$o; }catch(Throwable $e){} }
 function h($s){return htmlspecialchars((string)$s,ENT_QUOTES);}
-// Misslyckas läsningen (t.ex. databasen startar om) behålls de senast lästa inställningarna i stället för att alla blir standardvärden – annars stänger lyssnarna sina portar av sig själva.
+// If reading fails (e.g. the database is restarting) the last settings read are kept instead of everything falling back to defaults - otherwise the listeners would close their own ports.
 function setting($k,$d='',$reset=false){ static $s=null,$last=[]; if($reset) $s=null; if($s===null){ $s=[]; try{ foreach(db()->query('SELECT k,v FROM settings') as $r)$s[$r['k']]=$r['v']; $last=$s; }catch(Throwable $e){ $s=$last; } } return $s[$k]??$d; }
 function set_setting($k,$v){ db()->prepare('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([$k,(string)$v]); }
 function client_ip(){ $ra=(string)($_SERVER['REMOTE_ADDR']??''); $tp=array_filter(array_map('trim',explode(',',(string)setting('trusted_proxies','')))); if($ra===''||!$tp||!in_array($ra,$tp,true)) return $ra;

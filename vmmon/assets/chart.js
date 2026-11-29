@@ -4,7 +4,7 @@ const niceMax=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v))
 const fmtBps=v=>v>=1e9?(v/1e9).toFixed(v>=1e10?0:1)+' Gb/s':v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+' Mb/s':v>=1e3?(v/1e3).toFixed(0)+' kb/s':Math.round(v)+' b/s';
 const fmtPm=v=>(v>=10?Math.round(v):(+v).toFixed(1))+'/min';
 // pts: [{t,k,k_max}], series: [{k,c,n}], o: {w,h,interactive,auto,fmt}
-// Linjefärgerna följer temat: standardfärgerna byts mot temats accent/ok/varning/fel-färger (så att de syns även på ljusa teman).
+// The line colors follow the theme: the default colors are replaced by the theme's accent/ok/warning/error colors (so they are visible on light themes too).
 function themeSer(series){const cs=getComputedStyle(document.documentElement),m={'#60a5fa':'--acc','#34d399':'--ok','#fbbf24':'--warn','#f87171':'--bad'};return series.map(s=>{const v=m[String(s.c).toLowerCase()],c=v&&cs.getPropertyValue(v).trim();return c?Object.assign({},s,{c:c}):s})}
 function mountChart(el,pts,series,o){o=o||{};series=themeSer(series);el._m=[pts,series,o];el.setAttribute('data-mc','1');const W=o.fit?Math.max(320,el.clientWidth||640):(o.w||640),H=o.h||200,L=o.auto?56:30,R=8,Tp=8,B=20,iw=W-L-R,ih=H-Tp-B,fv=o.fmt||(v=>v+'%');
  if(!pts.length){el.innerHTML='<div class="mut" style="padding:24px 8px">'+T('Ingen data ännu – historiken fylls på medan servern övervakas.','No data yet – history builds up while the server is monitored.')+'</div>';return}

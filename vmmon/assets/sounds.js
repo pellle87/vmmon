@@ -1,6 +1,6 @@
-/* Larmljud (WebAudio, inga ljudfiler). VMSND.play(audioContext, id) spelar ett ljud. */
+/* Alert sounds (WebAudio, no sound files). VMSND.play(audioContext, id) plays a sound. */
 window.VMSND=(function(){
- // steg: [frekvens, start(s), längd(s), vågform, volym, slutfrekvens(valfri)]
+ // step: [frequency, start(s), length(s), waveform, volume, end frequency (optional)]
  var S={
   classic:[[880,0,.26,'sine',.25],[660,.3,.26,'sine',.25],[880,.6,.26,'sine',.25]],
   chime:[[1046,0,.55,'sine',.2],[1318,.18,.55,'sine',.2],[1568,.36,.9,'sine',.2]],
@@ -26,7 +26,7 @@ window.VMSND=(function(){
   return true;
  }
  var ctx=null;
- function preview(id){ // för Inställningar/Profil – anropas från ett klick
+ function preview(id){ // for Settings/Profile - called from a click
   try{ctx=ctx||new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended'){ctx.resume().then(function(){play(ctx,id)});return}play(ctx,id)}catch(e){}
  }
  return {play:play,preview:preview,ids:Object.keys(S)};

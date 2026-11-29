@@ -1,9 +1,9 @@
--- Uppgradering från förra versionen (behåller användare, servrar och kontroller)
+-- Upgrade from the previous version (keeps users, servers and checks)
 USE vmmon;
 ALTER TABLE users ADD lang CHAR(2) DEFAULT 'sv';
 ALTER TABLE servers ADD os ENUM('Linux','Windows') DEFAULT 'Linux', ADD os_info VARCHAR(200) NULL, ADD sort_order INT DEFAULT 0;
 ALTER TABLE server_checks ADD ignore_disks VARCHAR(255) DEFAULT '';
-DELETE FROM server_checks WHERE source='snmp'; -- SNMP-kontroller läggs om (nu en kontroll som hämtar allt)
+DELETE FROM server_checks WHERE source='snmp'; -- SNMP checks are redone (now a single check that fetches everything)
 DROP TABLE IF EXISTS metrics; DROP TABLE IF EXISTS alert_rules;
 CREATE TABLE check_log(id BIGINT AUTO_INCREMENT PRIMARY KEY, check_id INT NOT NULL, ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP, status TINYINT NOT NULL, value FLOAT NULL, INDEX(check_id,ts), FOREIGN KEY(check_id) REFERENCES server_checks(id) ON DELETE CASCADE);
 CREATE TABLE alert_rules(id INT AUTO_INCREMENT PRIMARY KEY, metric ENUM('cpu','mem','disk','check','offline') NOT NULL, threshold FLOAT DEFAULT 85, minutes INT DEFAULT 0, repeat_min INT DEFAULT 0, emails VARCHAR(500) NOT NULL);

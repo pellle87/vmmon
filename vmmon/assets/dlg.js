@@ -1,6 +1,6 @@
-/* Egna dialogrutor i stället för webbläsarens confirm()/alert(). Webbläsare kan blockera de inbyggda rutorna och de går inte att utforma.
-   confirm() kan inte väntas in synkront, så rutan visas och åtgärden (skicka formuläret / klicka igen) utförs om användaren bekräftar.
-   Fungerar för både inline-hanterare (onsubmit="return confirm(..)") och skript som anropar confirm(). */
+/* Own dialog boxes instead of the browser's confirm()/alert(). Browsers can block the built-in boxes and they cannot be styled.
+   confirm() cannot be waited for synchronously, so the box is shown and the action (submit the form / click again) is performed if the user confirms.
+   Works for both inline handlers (onsubmit="return confirm(..)") and scripts that call confirm(). */
 (function(){
  var EN=(document.documentElement.lang||'sv')!=='sv', nC=window.confirm, bypass=false, prevFocus=null, cur=null;
  var CSS='.dlg-o{position:fixed;inset:0;z-index:99999;background:rgba(5,8,14,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:dlgf .12s ease-out}@keyframes dlgf{from{opacity:0}to{opacity:1}}'

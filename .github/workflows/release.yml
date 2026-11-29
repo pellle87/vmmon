@@ -51,6 +51,8 @@ jobs:
           CFG=$(grep -o "VMMON_VERSION','[0-9.]*" vmmon/config.php | grep -o "[0-9.]*$")
           echo "VER=$CFG" >> "$GITHUB_ENV"
           echo "OWNER=$(echo "$GITHUB_REPOSITORY_OWNER" | tr A-Z a-z)" >> "$GITHUB_ENV"
+      - name: Check that config.php reads the container environment
+        run: grep -q VMMON_DB_HOST vmmon/config.php && grep -q VMMON_SECRET_KEY vmmon/config.php
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3

@@ -291,3 +291,5 @@ v3.45: Docker: new Dockerfile, docker-compose.yml (web, worker, recv, MariaDB) a
 v3.46: Docker: the image now has a HEALTHCHECK (web: the login page answers; worker, recv and zabbix: the heartbeat in the database is fresh), so docker ps shows healthy or unhealthy. No migration.
 
 v3.47: License: VM Monitor is now open source under the GNU Affero General Public License v3.0 (LICENSE is included in the zip and the Docker image). No migration.
+
+v3.48: Docker fix: config.php now really reads VMMON_DB_HOST/PORT/NAME/USER/PASS and VMMON_SECRET_KEY (the change announced in v3.45 was missing from the released files, so the container tried to connect to localhost). No migration.

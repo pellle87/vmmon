@@ -1,8 +1,10 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','3.47');
+defined('VMMON_VERSION')||define('VMMON_VERSION','3.48');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php'; // DB-uppgifter ligger i config.local.php så att config.php alltid kan ersättas
-defined('DB_DSN')||define('DB_DSN','mysql:host=localhost;dbname=vmmon;charset=utf8mb4'); defined('DB_USER')||define('DB_USER','vmmon'); defined('DB_PASS')||define('DB_PASS','byt-losenord');
+// Container/Docker: anslutningen anges med miljövariabler (VMMON_DB_HOST, _PORT, _NAME, _USER, _PASS) och krypteringsnyckeln med VMMON_SECRET_KEY. config.local.php har företräde.
+$vmH=getenv('VMMON_DB_HOST'); defined('DB_DSN')||define('DB_DSN',($vmH!==false&&$vmH!=='')?'mysql:host='.$vmH.';port='.((int)getenv('VMMON_DB_PORT')?:3306).';dbname='.(getenv('VMMON_DB_NAME')?:'vmmon').';charset=utf8mb4':'mysql:host=localhost;dbname=vmmon;charset=utf8mb4'); defined('DB_USER')||define('DB_USER',getenv('VMMON_DB_USER')?:'vmmon'); defined('DB_PASS')||define('DB_PASS',getenv('VMMON_DB_PASS')!==false?getenv('VMMON_DB_PASS'):'byt-losenord');
+if(!defined('SECRET_KEY')&&(string)getenv('VMMON_SECRET_KEY')!=='') define('SECRET_KEY',(string)getenv('VMMON_SECRET_KEY'));
 function is_https(){ if(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off') return true; $tp=array_filter(array_map('trim',explode(',',(string)setting('trusted_proxies','')))); return strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO']??''))==='https'&&in_array((string)($_SERVER['REMOTE_ADDR']??''),$tp,true); }
 function base_url(){ return (is_https()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').rtrim(str_replace('\\','/',dirname($_SERVER['SCRIPT_NAME']??'/')),'/').'/'; }
 if(PHP_SAPI!=='cli'){ $sh=max(0,(int)setting('session_hours',0)); if($sh>0){ $sl=$sh*3600; ini_set('session.gc_maxlifetime',(string)$sl); $sd=sys_get_temp_dir().'/vmmon_sessions'; if(!is_dir($sd)) @mkdir($sd,0700,true); if(is_dir($sd)&&is_writable($sd)) session_save_path($sd); session_set_cookie_params(['lifetime'=>$sl,'path'=>'/','secure'=>is_https(),'httponly'=>true,'samesite'=>'Lax']); } else session_set_cookie_params(['path'=>'/','secure'=>is_https(),'httponly'=>true,'samesite'=>'Lax']); header('X-Frame-Options: SAMEORIGIN'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: same-origin'); session_start(); } else $_SESSION=[];

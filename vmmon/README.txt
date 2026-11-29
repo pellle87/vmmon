@@ -303,3 +303,5 @@ v3.51: Storage: the SNMP selector in the Add/Edit form has a "TrueNAS API (no SN
 v3.52: The SNMP port field now comes after the SNMP version selector in the Add/Edit forms (Network, Storage, BMC, VMware hosts and the server SNMP check). No migration.
 
 v3.53: Servers: the Add form has an SNMP port field after the SNMP selector (shown when SNMP is chosen). No migration.
+
+v3.54: Add/Edit forms: the SNMP selector has the same order everywhere (No SNMP, SNMP v2c, SNMP v3, plus TrueNAS API on Storage), and the SNMP port field is hidden when No SNMP or TrueNAS API is chosen. No migration.

@@ -1,4 +1,5 @@
-<?php // Background process: runs checks, hosts and alerts regardless of whether anyone has the dashboard open.
+<?php
+// Background process: runs checks, hosts and alerts regardless of whether anyone has the dashboard open.
 // As a service (systemd/NSSM):  php worker.php        Via a scheduler (every minute):  php worker.php --for=55
 // Manual test:  php worker.php --once      Logs every cycle that did something:  php worker.php -v
 if(PHP_SAPI!=='cli') exit('Endast CLI');

@@ -1,4 +1,5 @@
-<?php // Listener for Zabbix agents in active mode. Runs as a service (vmmon-zabbix): php zbx-active.php
+<?php
+// Listener for Zabbix agents in active mode. Runs as a service (vmmon-zabbix): php zbx-active.php
 // The agent (ServerActive=) fetches its list of "active checks" and then sends values with "agent data". Protocol and storage are in zbx_active_lib.php.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__);

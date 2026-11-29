@@ -1,4 +1,5 @@
-<?php // Receiver for SNMP traps (UDP, default 162) and syslog (UDP, default 514). Runs as a service (vmmon-recv): php recv.php
+<?php
+// Receiver for SNMP traps (UDP, default 162) and syslog (UDP, default 514). Runs as a service (vmmon-recv): php recv.php
 // Events are saved in the table log_events and shown under History -> Trap / syslog. Alert rules can be triggered by them.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__);

@@ -1,4 +1,5 @@
-<?php // Background job: dumps the database and puts it, compressed (as database.sql), into an already created backup zip. Started by update.php: php dbbackup.php <zip>
+<?php
+// Background job: dumps the database and puts it, compressed (as database.sql), into an already created backup zip. Started by update.php: php dbbackup.php <zip>
 // Progress is written to <zip>.job so the update page can show it. The files in the backup are already in place when the job starts.
 if(PHP_SAPI!=='cli') exit('Endast CLI');
 chdir(__DIR__);

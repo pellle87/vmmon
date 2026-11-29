@@ -331,3 +331,4 @@ v3.71: Servers, Network, Storage, BMC and Virtualization: new selectable columns
 v3.72: All code comments translated to English (PHP, JS, CSS, SQL). No functional changes.
 v3.73: Proxmox Backup Server detection over SNMP enabled again (the code had been left inside a comment since v3.01).
 v3.74: All PHP, JS and CSS reformatted (indentation, one statement per line). Whitespace only, no functional changes; v3.73 is the last unformatted release.
+v3.75: PHP blocks inside the page templates and inline <script> JavaScript reformatted (whitespace only, no functional changes). HTML markup lines are unchanged.

@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -211,10 +212,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         exit;
     }
 }
-top(t('Historik – export','History – export'));?>
+top(t('Historik – export','History – export'));
+?>
 <h2><?= t('Historik','History') ?></h2>
 <?php hist_tabs('export'); ?>
-<form method="post" class="card hf" style="display:block;max-width:640px"><?php $P=fn($k,$d='')=>$_POST[$k]??$d; $sets=(array)($_POST['sets']??($_SERVER['REQUEST_METHOD']==='POST'?[]:['sum','log','evt','svc','srv'])); ?>
+<form method="post" class="card hf" style="display:block;max-width:640px"><?php
+$P=fn($k,$d='')=>$_POST[$k]??$d;
+$sets=(array)($_POST['sets']??($_SERVER['REQUEST_METHOD']==='POST'?[]:['sum','log','evt','svc','srv']));
+?>
  <input type="hidden" name="t" value="<?= h(csrf()) ?>">
  <p class="mut"><?= t('Exportera all statistik om larm, recover och events till Excel. Välj hur långt tillbaka och vilka delar som ska med.','Export all statistics on alerts, recoveries and events to Excel. Choose how far back and what to include.') ?></p>
  <label class="hl"><span><?= t('Hur långt tillbaka','How far back') ?></span><select name="p"><?php foreach(['1'=>t('Senaste dygnet','Last 24 hours'),'7'=>t('7 dagar','7 days'),'30'=>t('30 dagar','30 days'),'90'=>t('90 dagar','90 days'),'180'=>t('180 dagar','180 days'),'365'=>t('1 år','1 year'),'all'=>t('Allt som finns sparat','Everything stored')] as $k=>$n) echo '<option value="'.$k.'"'.($k===$P('p','30')?' selected':'').'>'.h($n).'</option>'; ?></select></label>
@@ -235,6 +240,16 @@ top(t('Historik – export','History – export'));?>
 <?php foreach($prev as $nm=>[$hd,$rows]): $n=count($rows); ?>
 <div class="card" style="margin-bottom:12px"><b><?= h($nm) ?></b> <span class="mut">– <?= sprintf(t('%d rader','%d rows'),$n) ?><?= $n>=$LIM?' '.t('(begränsat)','(capped)'):'' ?></span>
 <div class="tw" style="margin-top:8px"><table class="card"><tr><?php foreach($hd as $x) echo '<th>'.h($x).'</th>'; ?></tr>
-<?php foreach(array_slice($rows,0,15) as $r){ echo '<tr>'; foreach($hd as $i=>$_) echo '<td class="det">'.h(mb_strimwidth((string)($r[$i]??''),0,120,'…')).'</td>'; echo '</tr>'; } if(!$rows) echo '<tr><td class="mut" colspan="'.count($hd).'">'.t('Inga rader i valt spann.','No rows in the selected range.').'</td></tr>'; ?></table></div></div>
-<?php endforeach; endif; ?>
+<?php
+foreach(array_slice($rows,0,15) as $r){
+    echo '<tr>';
+    foreach($hd as $i=>$_) echo '<td class="det">'.h(mb_strimwidth((string)($r[$i]??''),0,120,'…')).'</td>';
+    echo '</tr>';
+}
+if(!$rows) echo '<tr><td class="mut" colspan="'.count($hd).'">'.t('Inga rader i valt spann.','No rows in the selected range.').'</td></tr>';
+?></table></div></div>
+<?php
+endforeach;
+endif;
+?>
 <?php bottom();

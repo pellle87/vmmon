@@ -1,4 +1,5 @@
-<?php // Database dump to an SQL file (used by the update page and the background job dbbackup.php). $prog($text) reports progress.
+<?php
+// Database dump to an SQL file (used by the update page and the background job dbbackup.php). $prog($text) reports progress.
 function vm_dump_db($file,$prog){
     $pdo=db();
     $h=@fopen($file,'wb');

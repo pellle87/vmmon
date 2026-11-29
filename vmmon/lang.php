@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 $l=($_GET['l']??'')==='en'?'en':'sv';
 $_SESSION['lang']=$l;
 setcookie('lang',$l,time()+31536000,'/');

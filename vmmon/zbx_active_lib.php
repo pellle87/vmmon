@@ -1,4 +1,5 @@
-<?php // Zabbix agent in active mode. The agent connects to VM Monitor (port 10051, ServerActive=) instead of VM Monitor connecting to the agent (port 10050).
+<?php
+// Zabbix agent in active mode. The agent connects to VM Monitor (port 10051, ServerActive=) instead of VM Monitor connecting to the agent (port 10050).
 // This is only the protocol part and the storage of values. The listener that accepts the connections is zbx-active.php, and zbx() in lib.php reads the values from here for servers in active mode.
 // All SQL here is deliberately simple (no MySQL-specific functions) so that the same code can be tested against SQLite.
 

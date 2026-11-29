@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 if(pw_login_off()){
     header('Location: login.php');
@@ -35,10 +36,14 @@ if($u&&$_SERVER['REQUEST_METHOD']==='POST'){
         exit;
     }
 }
-top(t('Nytt lösenord','New password'));?>
+top(t('Nytt lösenord','New password'));
+?>
 <form method="post" class="card login"><h2><?= t('Nytt lösenord','New password') ?></h2>
 <?php if(!$u): ?><p class="badt"><?= t('Länken är ogiltig eller har gått ut.','The link is invalid or has expired.') ?></p><p><a href="forgot.php"><?= t('Begär en ny länk','Request a new link') ?></a></p>
-<?php else: if($msg) echo '<p class="badt">'.h($msg).'</p>'; echo csrf_field(); ?><input type="hidden" name="t2" value="<?= h($tk) ?>">
+<?php
+else: if($msg) echo '<p class="badt">'.h($msg).'</p>';
+echo csrf_field();
+?><input type="hidden" name="t2" value="<?= h($tk) ?>">
 <input type="password" name="p1" placeholder="<?= t('Nytt lösenord (minst 8 tecken)','New password (min. 8 characters)') ?>" autocomplete="new-password" required autofocus><input type="password" name="p2" placeholder="<?= t('Upprepa lösenordet','Repeat password') ?>" autocomplete="new-password" required><button class="btn"><?= t('Spara lösenord','Save password') ?></button><?php endif; ?>
 </form>
 <?php bottom(); ?>

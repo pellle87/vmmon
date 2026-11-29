@@ -1,4 +1,5 @@
-<?php // MIB files: loads vendor MIBs (SMIv1/SMIv2) so that OIDs get names and integer values get text (e.g. 2 = down).
+<?php
+// MIB files: loads vendor MIBs (SMIv1/SMIv2) so that OIDs get names and integer values get text (e.g. 2 = down).
 // Uploaded files are parsed into definitions (table mib_files, JSON). After every change all names are resolved to numeric OIDs and saved in mib_names.
 function mib_roots(){
     return ['ccitt'=>'0','iso'=>'1','joint-iso-ccitt'=>'2','org'=>'1.3','dod'=>'1.3.6','internet'=>'1.3.6.1','directory'=>'1.3.6.1.1','mgmt'=>'1.3.6.1.2','mib-2'=>'1.3.6.1.2.1','transmission'=>'1.3.6.1.2.1.10','experimental'=>'1.3.6.1.3','private'=>'1.3.6.1.4','enterprises'=>'1.3.6.1.4.1','security'=>'1.3.6.1.5','snmpV2'=>'1.3.6.1.6','snmpDomains'=>'1.3.6.1.6.1','snmpProxys'=>'1.3.6.1.6.2','snmpModules'=>'1.3.6.1.6.3','snmpMIB'=>'1.3.6.1.6.3.1','snmpMIBObjects'=>'1.3.6.1.6.3.1.1','snmpTraps'=>'1.3.6.1.6.3.1.1.5','system'=>'1.3.6.1.2.1.1','interfaces'=>'1.3.6.1.2.1.2','ifMIB'=>'1.3.6.1.2.1.31','ifMIBObjects'=>'1.3.6.1.2.1.31.1','entityMIB'=>'1.3.6.1.2.1.47'];

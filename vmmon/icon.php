@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 session_write_close();

@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login(true);
 track_user();
@@ -81,14 +82,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     exit;
 }
 top(t('Användare','Users'));
-flash();?>
+flash();
+?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('users'); ?>
 <form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="add">
 <input name="u" placeholder="<?= t('Användarnamn','Username') ?>" required><input name="e" type="email" placeholder="<?= t('E-post (för glömt lösenord)','Email (for password reset)') ?>"><input name="p" type="password" placeholder="<?= t('Lösenord (min 8)','Password (min 8)') ?>" required minlength="8">
 <select name="r"><option value="user"><?= t('Användare (endast läsa)','User (view only)') ?></option><option value="admin">Admin</option></select><button class="btn"><?= t('Lägg till','Add') ?></button></form>
 <table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('E-post','Email') ?></th><th><?= t('Roll','Role') ?></th><th>Status</th><th>2FA</th><th><?= t('Senast inloggad','Last login') ?></th><th><?= t('Senast aktiv','Last active') ?></th><th></th></tr>
-<?php foreach(db()->query('SELECT *,IFNULL(logged_in=1 AND last_seen>NOW()-INTERVAL 5 MINUTE,0) AS online,(SELECT COUNT(*) FROM user_passkeys p WHERE p.user_id=users.id) AS pks,IFNULL(locked_until>NOW(),0) AS locked,TIMESTAMPDIFF(MINUTE,NOW(),locked_until)+1 AS lmin FROM users ORDER BY username') as $u): $lck=!empty($u['locked']); $on=(int)$u['online']===1; $dis=(int)$u['disabled']===1; $self=(int)$u['id']===(int)$_SESSION['u']['id']; ?>
+<?php
+foreach(db()->query('SELECT *,IFNULL(logged_in=1 AND last_seen>NOW()-INTERVAL 5 MINUTE,0) AS online,(SELECT COUNT(*) FROM user_passkeys p WHERE p.user_id=users.id) AS pks,IFNULL(locked_until>NOW(),0) AS locked,TIMESTAMPDIFF(MINUTE,NOW(),locked_until)+1 AS lmin FROM users ORDER BY username') as $u): $lck=!empty($u['locked']);
+$on=(int)$u['online']===1;
+$dis=(int)$u['disabled']===1;
+$self=(int)$u['id']===(int)$_SESSION['u']['id'];
+?>
 <tr class="<?= $dis?'dim':'' ?>"><td><?= h($u['username']) ?></td><td><?= h($u['email']) ?></td>
 <td><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="role"><input type="hidden" name="id" value="<?= $u['id'] ?>"><select name="r" onchange="this.form.submit()"<?= $self?' disabled title="'.h(t('Du kan inte ändra din egen roll','You cannot change your own role')).'"':'' ?>><option value="user"<?= $u['role']==='user'?' selected':'' ?>><?= t('Användare (endast läsa)','User (view only)') ?></option><option value="admin"<?= $u['role']==='admin'?' selected':'' ?>>Admin</option></select></form></td>
 <td class="<?= $lck?'badt':($dis?'':($on?'okt':'mut')) ?>"><?= $lck?'🔒 '.t('Låst','Locked').' ('.(int)$u['lmin'].' min)':($dis?'⏸ '.t('Inaktiverad','Disabled'):($on?'● '.t('Inloggad','Online'):'○ '.t('Ej inloggad','Offline'))) ?></td><td><?= (!empty($u['totp_enabled'])||(int)$u['pks']>0)?'<span class="okt">✔ '.implode(' + ',array_filter([!empty($u['totp_enabled'])?'TOTP':'',(int)$u['pks']>0?'Passkey ('.(int)$u['pks'].')':''])).'</span>':'<span class="mut">–</span>' ?></td><td><?= $u['last_login']?h($u['last_login']):t('aldrig','never') ?></td><td><?= $on?t('nu','now'):($u['last_seen']?h($u['last_seen']):'–') ?></td>

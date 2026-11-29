@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 // OAuth 2.0 / OpenID Connect (authorization code + PKCE). Works with e.g. Pocket ID, Authentik, Keycloak, Authelia, Zitadel, Google and others.
 function so_fail($m,$log=''){

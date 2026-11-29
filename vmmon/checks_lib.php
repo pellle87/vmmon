@@ -193,7 +193,8 @@ function checks_panel($srv){
     $pc=pbs_conn($id);
     $sinf=json_decode((string)($srv['info']??''),true)?:[];
     $ispbs=(($sinf['hv']['type']??'')==='pbs')||stripos((string)($srv['os_info']??''),'Proxmox Backup')!==false||(bool)array_filter($cs,fn($x)=>$x['source']==='pbs');
-    $defs=['tcp'=>(int)setting('int_tcp',30),'url'=>(int)setting('int_url',60),'snmp'=>(int)setting('int_snmp',60),'zabbix'=>(int)setting('int_zabbix',60),'docker'=>(int)setting('int_zabbix',60),'ha'=>(int)setting('int_zabbix',60)];?>
+    $defs=['tcp'=>(int)setting('int_tcp',30),'url'=>(int)setting('int_url',60),'snmp'=>(int)setting('int_snmp',60),'zabbix'=>(int)setting('int_zabbix',60),'docker'=>(int)setting('int_zabbix',60),'ha'=>(int)setting('int_zabbix',60)];
+?>
 <h3><?= $ed?t('Ändra kontroll: ','Edit check: ').h($ed['label']):t('Tjänster och kontroller','Services and checks') ?></h3>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit_check':'add_check' ?>"><?php if($ed) echo '<input type="hidden" name="cid" value="'.$ed['id'].'">'; ?>
 <select name="source" id="src"><?php foreach(['zabbix'=>'Zabbix-agent','snmp'=>'SNMP','tcp'=>'TCP','docker'=>'Docker API','ha'=>'Home Assistant']+($ispbs?['pbs'=>'PBS API']:[])+($istn?['tnapi'=>'TrueNAS API']:[])+($ed&&$ed['source']==='url'?['url'=>'URL']:[]) as $k=>$n) echo '<option value="'.$k.'"'.($k===$sel?' selected':'').'>'.$n.'</option>'; ?></select>
@@ -204,43 +205,126 @@ function checks_panel($srv){
 <input name="label" value="<?= $lab ?>" placeholder="<?= t('Namn på SNMP-check (valfritt)','SNMP check name (optional)') ?>"></span>
 <span class="fg" data-s="docker"><input name="d_target" size="22" value="<?= ev($ed,'docker','target') ?>" placeholder="<?= h(t('Port (2375) eller https:2376','Port (2375) or https:2376')) ?>" title="<?= h(t('Docker Engine API på serverns adress. Använd helst en skrivskyddad socket-proxy (tecnativa/docker-socket-proxy med CONTAINERS=1 och INFO=1). Exponera aldrig 2375 öppet. Alla containrar måste köra – dölj de som får vara stoppade med Dölj-knappen i containertabellen.','Docker Engine API on the server address. Preferably use a read-only socket proxy (tecnativa/docker-socket-proxy with CONTAINERS=1 and INFO=1). Never expose 2375 unprotected. All containers must run – hide the ones allowed to be stopped with the Hide button in the container table.')) ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="ha"><input name="h_target" size="18" value="<?= ev($ed,'ha','target') ?>" placeholder="<?= h(t('Port (8123) eller https:8123','Port (8123) or https:8123')) ?>" title="<?= h(t('Home Assistants adress är serverns IP. Ange porten, eller https:port om HTTPS används.','Home Assistant uses the server IP. Enter the port, or https:port if HTTPS is used.')) ?>"><input name="h_token" type="password" size="30" autocomplete="new-password" value="<?= $ed&&$ed['source']==='ha'?'********':'' ?>" onfocus="this.select()" placeholder="<?= h(t('Långlivad åtkomsttoken (Profil → Säkerhet)','Long-lived access token (Profile → Security)')) ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
-<span class="fg" data-s="ha"><span class="hao"><?php $hc0=$ed&&$ed['source']==='ha'?ha_conn($ed['param'])['o']:['sum','upd','un','att']; foreach(ha_opts() as $hk=>$hl) echo '<label class="chk"><input type="checkbox" name="ha_o[]" value="'.$hk.'"'.(in_array($hk,$hc0,true)?' checked':'').'> '.h($hl).'</label>'; ?></span></span>
+<span class="fg" data-s="ha"><span class="hao"><?php
+$hc0=$ed&&$ed['source']==='ha'?ha_conn($ed['param'])['o']:['sum','upd','un','att'];
+foreach(ha_opts() as $hk=>$hl) echo '<label class="chk"><input type="checkbox" name="ha_o[]" value="'.$hk.'"'.(in_array($hk,$hc0,true)?' checked':'').'> '.h($hl).'</label>';
+?></span></span>
 <span class="fg" data-s="pbs"><input name="p_param" size="22" value="<?= ev($ed,'pbs','param') ?>" placeholder="<?= h(t('Max ålder senaste backup, timmar (48)','Max age of latest backup, hours (48)')) ?>" title="<?= h(t('Kontrollen blir röd om en datastore saknar backup nyare än så här, eller om senaste körning av ett jobb misslyckades. Hämtar CPU, minne, datastores och jobb i ett anrop.','The check turns red if a datastore has no backup newer than this, or if the latest run of a job failed. Fetches CPU, memory, datastores and jobs in one call.')) ?>"><input name="pbs_token" size="26" value="<?= h($pc['token']??'') ?>" placeholder="<?= h(t('API-token: användare@pbs!tokennamn','API token: user@pbs!tokenname')) ?>" title="<?= h(t('Token behöver rollen Audit (Datastore.Audit och Sys.Audit). Gäller alla PBS-kontroller på servern.','The token needs the Audit role (Datastore.Audit and Sys.Audit). Applies to all PBS checks on this server.')) ?>"><input name="pbs_secret" type="password" size="16" autocomplete="new-password" placeholder="<?= h(!empty($pc['secret'])?t('Secret (sparad – tomt = behåll)','Secret (saved – empty = keep)'):'Secret') ?>"><input name="pbs_port" size="6" value="<?= h($pc['port']??'') ?>" placeholder="8007"><label class="chk"><input type="checkbox" name="pbs_verify" value="1"<?= !empty($pc['verify'])?' checked':'' ?>> <?= t('Verifiera certifikat','Verify certificate') ?></label><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="tnapi"><input type="password" name="tn_key" size="30" autocomplete="new-password" value="<?= !empty($tnc['key'])?'********':'' ?>" placeholder="<?= h(t('TrueNAS API-nyckel','TrueNAS API key')) ?>" title="<?= h(t('Skapa under användarikonen → API Keys i TrueNAS. Hämtar pool-/diskstatus, SMART och larm via REST API (CORE och SCALE).','Create under the user icon → API Keys in TrueNAS. Fetches pool/disk status, SMART and alerts via the REST API (CORE and SCALE).')) ?>"><input name="tn_port" size="5" style="width:80px" value="<?= h($tnc['port']??'') ?>" placeholder="443"><span class="chk-g"><label class="chk"><input type="checkbox" name="tn_verify" value="1"<?= !empty($tnc['verify'])?' checked':'' ?>> <?= t('Verifiera cert','Verify cert') ?></label></span></span>
-<span class="fg" data-s="tcp"><?= ksel('t_kind','',$cat['tcp'],$ed&&$sel==='tcp'?$ed['kind']:'') ?><input name="t_port" size="16" value="<?= ev($ed,'tcp','param') ?>" placeholder="<?= t('Port (valfritt)','Port (optional)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php $ms_n=(int)setting('thr_ms_n',200); $ms_w=max((int)setting('thr_ms_w',500),$ms_n+1); ?><button type="button" class="ib" data-i="<?= h(t("Mäter hur lång tid kontrollen tar att svara och sparar svarstiden för grafen. Kortet blir gult (varning) om svarstiden överstiger $ms_n ms och rött (kritisk) över $ms_w ms – gränserna ställs in under Inställningar > Allmänt (reglaget Svarstid). Gäller bara när kontrollen är uppe.","Measures how long the check takes to respond and stores it for the graph. The card turns yellow (warning) when the response time exceeds $ms_n ms and red (critical) above $ms_w ms – set the limits under Settings > General (the Response time slider). Only applies while the check is up.")) ?>" aria-label="info">i</button></span></span>
-<span class="fg" data-s="url"><?= ksel('u_kind','u_target',$cat['url'],$ed&&$sel==='url'?$ed['kind']:'') ?><input name="u_target" id="u_target" size="34" value="<?= ev($ed,'url','target') ?>"><input name="u_param" size="26" value="<?= ev($ed,'url','param') ?>" placeholder="<?= t('Sökt text (bara för ”innehåller text”)','Search text (only for “contains text”)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php $ms_n=(int)setting('thr_ms_n',200); $ms_w=max((int)setting('thr_ms_w',500),$ms_n+1); ?><button type="button" class="ib" data-i="<?= h(t("Mäter hur lång tid kontrollen tar att svara och sparar svarstiden för grafen. Kortet blir gult (varning) om svarstiden överstiger $ms_n ms och rött (kritisk) över $ms_w ms – gränserna ställs in under Inställningar > Allmänt (reglaget Svarstid). Gäller bara när kontrollen är uppe.","Measures how long the check takes to respond and stores it for the graph. The card turns yellow (warning) when the response time exceeds $ms_n ms and red (critical) above $ms_w ms – set the limits under Settings > General (the Response time slider). Only applies while the check is up.")) ?>" aria-label="info">i</button></span></span>
-<?php $icd=[]; foreach($cat as $isrc=>$iks) foreach($iks as $ik=>$_x) $icd[$isrc.':'.$ik]=icon_for($isrc,$ik,""); $icd['docker']=icon_url('std:docker'); $icd['snmp']=icon_url('std:snmp'); $icd['pbs']=icon_for('pbs','all',''); ?><span class="icp" data-def="<?= h(json_encode($icd)) ?>" data-cur="<?= h($ed['icon']??'') ?>" data-curu="<?= h(icon_url($ed['icon']??'')) ?>"><input type="hidden" name="icon" value="<?= h($ed['icon']??'') ?>"></span>
+<span class="fg" data-s="tcp"><?= ksel('t_kind','',$cat['tcp'],$ed&&$sel==='tcp'?$ed['kind']:'') ?><input name="t_port" size="16" value="<?= ev($ed,'tcp','param') ?>" placeholder="<?= t('Port (valfritt)','Port (optional)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php
+$ms_n=(int)setting('thr_ms_n',200);
+$ms_w=max((int)setting('thr_ms_w',500),$ms_n+1);
+?><button type="button" class="ib" data-i="<?= h(t("Mäter hur lång tid kontrollen tar att svara och sparar svarstiden för grafen. Kortet blir gult (varning) om svarstiden överstiger $ms_n ms och rött (kritisk) över $ms_w ms – gränserna ställs in under Inställningar > Allmänt (reglaget Svarstid). Gäller bara när kontrollen är uppe.","Measures how long the check takes to respond and stores it for the graph. The card turns yellow (warning) when the response time exceeds $ms_n ms and red (critical) above $ms_w ms – set the limits under Settings > General (the Response time slider). Only applies while the check is up.")) ?>" aria-label="info">i</button></span></span>
+<span class="fg" data-s="url"><?= ksel('u_kind','u_target',$cat['url'],$ed&&$sel==='url'?$ed['kind']:'') ?><input name="u_target" id="u_target" size="34" value="<?= ev($ed,'url','target') ?>"><input name="u_param" size="26" value="<?= ev($ed,'url','param') ?>" placeholder="<?= t('Sökt text (bara för ”innehåller text”)','Search text (only for “contains text”)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php
+$ms_n=(int)setting('thr_ms_n',200);
+$ms_w=max((int)setting('thr_ms_w',500),$ms_n+1);
+?><button type="button" class="ib" data-i="<?= h(t("Mäter hur lång tid kontrollen tar att svara och sparar svarstiden för grafen. Kortet blir gult (varning) om svarstiden överstiger $ms_n ms och rött (kritisk) över $ms_w ms – gränserna ställs in under Inställningar > Allmänt (reglaget Svarstid). Gäller bara när kontrollen är uppe.","Measures how long the check takes to respond and stores it for the graph. The card turns yellow (warning) when the response time exceeds $ms_n ms and red (critical) above $ms_w ms – set the limits under Settings > General (the Response time slider). Only applies while the check is up.")) ?>" aria-label="info">i</button></span></span>
+<?php
+$icd=[];
+foreach($cat as $isrc=>$iks) foreach($iks as $ik=>$_x) $icd[$isrc.':'.$ik]=icon_for($isrc,$ik,"");
+$icd['docker']=icon_url('std:docker');
+$icd['snmp']=icon_url('std:snmp');
+$icd['pbs']=icon_for('pbs','all','');
+?><span class="icp" data-def="<?= h(json_encode($icd)) ?>" data-cur="<?= h($ed['icon']??'') ?>" data-curu="<?= h(icon_url($ed['icon']??'')) ?>"><input type="hidden" name="icon" value="<?= h($ed['icon']??'') ?>"></span>
 <?= iv_field($ed?$ed['interval_sec']:null) ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Lägg till','Add') ?></button><?php if($ed) echo '<a class="btn danger" href="'.$self.'?id='.$id.'">'.t('Avbryt','Cancel').'</a>'; ?></form>
 <script src="assets/iconpick.js"></script>
-<script>(function(){var s=document.getElementById('src'),g=[].slice.call(document.querySelectorAll('.fg')),ks=[].slice.call(document.querySelectorAll('.ks'));
-function f(){g.forEach(function(x){var on=x.getAttribute('data-s')===s.value;x.style.display=on?'contents':'none';[].forEach.call(x.querySelectorAll('input,select'),function(i){i.disabled=!on;});});}
-function u(k){var t=document.getElementById(k.getAttribute('data-for'));if(t){var o=k.options[k.selectedIndex];t.placeholder=o.getAttribute('data-t')||(LANG==='en'?'No target needed (optional)':'Inget mål behövs (valfritt)');}}
-s.onchange=f;ks.forEach(function(k){k.onchange=function(){u(k)};u(k);});f();})();</script>
-<script>(function(){var s=document.getElementById('s_ver');if(!s)return;function f(){var t=s.value==='3';document.getElementById('sv2').style.display=t?'none':'contents';document.getElementById('sv3').style.display=t?'contents':'none'}s.onchange=f;f()})();</script><?php endif; ?>
+<script>
+(function () {
+    var s = document.getElementById('src'),
+        g = [].slice.call(document.querySelectorAll('.fg')),
+        ks = [].slice.call(document.querySelectorAll('.ks'));
+    function f() {
+        g.forEach(function (x) {
+            var on = x.getAttribute('data-s') === s.value;
+            x.style.display = on ? 'contents' : 'none';
+            [].forEach.call(x.querySelectorAll('input,select'), function (i) {
+                i.disabled = !on;
+            });
+        });
+    }
+    function u(k) {
+        var t = document.getElementById(k.getAttribute('data-for'));
+        if (t) {
+            var o = k.options[k.selectedIndex];
+            t.placeholder = o.getAttribute('data-t') || (LANG === 'en' ? 'No target needed (optional)' : 'Inget mål behövs (valfritt)');
+        }
+    }
+    s.onchange = f;
+    ks.forEach(function (k) {
+        k.onchange = function () {
+            u(k);
+        };
+        u(k);
+    });
+    f();
+})();
+</script>
+<script>
+(function () {
+    var s = document.getElementById('s_ver');
+    if (!s) return;
+    function f() {
+        var t = s.value === '3';
+        document.getElementById('sv2').style.display = t ? 'none' : 'contents';
+        document.getElementById('sv3').style.display = t ? 'contents' : 'none';
+    }
+    s.onchange = f;
+    f();
+})();
+</script><?php endif; ?>
 <table class="card" id="chk-tbl" data-sid="<?= $id ?>" data-t="<?= h(csrf()) ?>"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Typ','Type') ?></th><th><?= t('Intervall','Interval') ?></th><th><?= t('Status / felmeddelande','Status / error') ?></th><th>Uptime 24h</th><th>7 <?= t('d','d') ?></th><th>30 <?= t('d','d') ?></th><th><?= t('Totalt','Total') ?></th><th></th></tr>
-<?php ob_start(); ?><?php if(!empty($srv['hv_type'])||!empty($srv['nw_type'])):
- $isn=!empty($srv['nw_type']); $st=$isn?($srv['nw_status']??null):($srv['hv_status']??null); $er=$isn?($srv['nw_error']??''):($srv['hv_error']??''); $pl=$isn?($srv['nw_poll']??null):($srv['hv_poll']??null);
- $ht=['proxmox'=>['Proxmox API','Proxmox API'],'vmware'=>['VMware SNMP','SNMP'],'hyperv'=>['Hyper-V Zabbix-agent','Zabbix agent']];
- $nm=$isn?'SNMP':($ht[$srv['hv_type']][0]??'API'); $ty=$isn?'SNMP':($ht[$srv['hv_type']][1]??'api');
- $ivx=(int)setting($isn?'int_snmp':'int_hosts',60); if($isn){ $ivd=(int)((json_decode((string)($srv['nw_conn']??''),true)?:[])['iv']??0); if($ivd>=10) $ivx=$ivd; } ?>
+<?php ob_start(); ?><?php
+if(!empty($srv['hv_type'])||!empty($srv['nw_type'])):
+$isn=!empty($srv['nw_type']);
+$st=$isn?($srv['nw_status']??null):($srv['hv_status']??null);
+$er=$isn?($srv['nw_error']??''):($srv['hv_error']??'');
+$pl=$isn?($srv['nw_poll']??null):($srv['hv_poll']??null);
+$ht=['proxmox'=>['Proxmox API','Proxmox API'],'vmware'=>['VMware SNMP','SNMP'],'hyperv'=>['Hyper-V Zabbix-agent','Zabbix agent']];
+$nm=$isn?'SNMP':($ht[$srv['hv_type']][0]??'API');
+$ty=$isn?'SNMP':($ht[$srv['hv_type']][1]??'api');
+$ivx=(int)setting($isn?'int_snmp':'int_hosts',60);
+if($isn){
+    $ivd=(int)((json_decode((string)($srv['nw_conn']??''),true)?:[])['iv']??0);
+    if($ivd>=10) $ivx=$ivd;
+}
+?>
 <tr data-cid="h" class="<?= ($srv['enabled']??1)==0?'dim':($st==='up'?'rs-ok':($st==='down'?'rs-bad':'')) ?>"><td><?= chk_grip() ?><?= h($nm) ?><?= ($srv['enabled']??1)==0?' <small>('.t('inaktiverad','disabled').')</small>':'' ?> <small>(<?= t('värd','host') ?>)</small></td><td><?= h($ty) ?></td><td><?= fmt_iv($ivx) ?></td>
 <td class="det <?= $st==='up'?'okt':($st?'badt':'') ?>"><?= h($st?($st.($st==='down'&&$er?' – '.$er:'').($pl?' ('.$pl.')':'')):t('väntar på första kontrollen','waiting for first check')) ?></td>
 <?php foreach(api_uptime($srv) as $ux) echo '<td>'.$ux.'</td>'; ?>
-<td class="inline"><?php if(is_admin()): $en=($srv['enabled']??1)!=0; $hb=function($a,$txt,$cls,$conf='') use($id,$isn){ return '<form method="post" action="'.($isn?nw_page($srv['nw_role']??''):'hosts.php').'"'.($conf?' onsubmit="return confirm(\''.$conf.'\')"':'').'>'.csrf_field().'<input type="hidden" name="a" value="'.$a.'"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="back" value="detail"><button class="btn sm '.$cls.'">'.$txt.'</button></form>'; }; ?><?= fbtn('poll',0,t('Testa nu','Test now')) ?><?= $hb('toggle',$en?t('Inaktivera','Disable'):t('Aktivera','Enable'),$en?'warn':'go') ?><a class="btn sm" href="<?= $isn?nw_page($srv['nw_role']??''):'hosts.php' ?>?edit=<?= $id ?>"><?= t('Ändra','Edit') ?></a><?= $hb('toggle_dash',!empty($srv['dash_hidden'])?t('Visa på dash','Show on dash'):t('Dölj från dash','Hide on dash'),!empty($srv['dash_hidden'])?'':'danger') ?><?= $hb('del',t('Ta bort','Delete'),'danger',$isn?t('Ta bort enheten och all dess data?','Delete the device and all its data?'):t('Ta bort hosten och all dess data?','Delete the host and all its data?')) ?><?php endif; ?></td></tr>
+<td class="inline"><?php
+if(is_admin()): $en=($srv['enabled']??1)!=0;
+$hb=function($a,$txt,$cls,$conf='') use($id,$isn){
+    return '<form method="post" action="'.($isn?nw_page($srv['nw_role']??''):'hosts.php').'"'.($conf?' onsubmit="return confirm(\''.$conf.'\')"':'').'>'.csrf_field().'<input type="hidden" name="a" value="'.$a.'"><input type="hidden" name="id" value="'.$id.'"><input type="hidden" name="back" value="detail"><button class="btn sm '.$cls.'">'.$txt.'</button></form>';
+};
+?><?= fbtn('poll',0,t('Testa nu','Test now')) ?><?= $hb('toggle',$en?t('Inaktivera','Disable'):t('Aktivera','Enable'),$en?'warn':'go') ?><a class="btn sm" href="<?= $isn?nw_page($srv['nw_role']??''):'hosts.php' ?>?edit=<?= $id ?>"><?= t('Ändra','Edit') ?></a><?= $hb('toggle_dash',!empty($srv['dash_hidden'])?t('Visa på dash','Show on dash'):t('Dölj från dash','Hide on dash'),!empty($srv['dash_hidden'])?'':'danger') ?><?= $hb('del',t('Ta bort','Delete'),'danger',$isn?t('Ta bort enheten och all dess data?','Delete the device and all its data?'):t('Ta bort hosten och all dess data?','Delete the host and all its data?')) ?><?php endif; ?></td></tr>
 <?php endif; ?>
-<?php if($istn&&!empty($tnc['key'])): $nd=json_decode((string)($srv['nw_data']??''),true)?:[]; $ae=''; foreach($nd['health']??[] as $x) if(($x['k']??'')==='api') $ae=$x['txt']; $hasapi=!empty($nd['smart'])&&in_array('truenas-api',array_column($nd['smart'],'src'),true)||(!empty($nd['health'])&&!$ae&&(json_decode((string)$srv['nw_conn'],true)['snmp']??'')==='none'); $as=$ae?'down':($hasapi?'up':null); ?>
+<?php
+if($istn&&!empty($tnc['key'])): $nd=json_decode((string)($srv['nw_data']??''),true)?:[];
+$ae='';
+foreach($nd['health']??[] as $x) if(($x['k']??'')==='api') $ae=$x['txt'];
+$hasapi=!empty($nd['smart'])&&in_array('truenas-api',array_column($nd['smart'],'src'),true)||(!empty($nd['health'])&&!$ae&&(json_decode((string)$srv['nw_conn'],true)['snmp']??'')==='none');
+$as=$ae?'down':($hasapi?'up':null);
+?>
 <?php $toff=!empty($tnc['off']); ?><tr data-cid="tn" class="<?= $toff?'dim':($as==='up'?'rs-ok':($as==='down'?'rs-bad':'')) ?>"><td><?= chk_grip() ?>TrueNAS API<?= $toff?' <small>('.t('inaktiverad','disabled').')</small>':'' ?> <small>(<?= t('värd','host') ?>)</small></td><td>TrueNAS API</td><td><?= fmt_iv((int)setting('int_snmp',60)) ?></td><td class="det <?= $as==='up'?'okt':($as?'badt':'') ?>"><?= h($toff?t('inaktiverad','disabled'):($as?($as==='down'?'down – '.$ae:'up'):t('väntar på första kontrollen','waiting for first check'))) ?></td><?php foreach(api_uptime($srv,'TrueNAS API') as $ux) echo '<td>'.$ux.'</td>'; ?>
 <td class="inline"><?php if(is_admin()): ?><?= $toff?'':fbtn('test_tn',0,t('Testa nu','Test now')) ?><?= fbtn('toggle_tn',0,$toff?t('Aktivera','Enable'):t('Inaktivera','Disable'),$toff?'go':'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit_api=1"><?= t('Ändra','Edit') ?></a><?= fbtn('del_tn',0,t('Ta bort','Delete'),'danger',t('Ta bort TrueNAS API-nyckeln?','Remove the TrueNAS API key?')) ?><?php endif; ?></td></tr>
 <?php endif; ?>
-<?php foreach($cs as $c): $u=$up[$c['id']]??null; $tg=''; $iv=$c['interval_sec']?:max(10,$defs[$c['source']]);
- if($c['source']==='url'||($c['source']==='zabbix'&&!in_array($c['kind'],['disk','cpu','mem']))) $tg=$c['target'].($c['param']?" / {$c['param']}":''); elseif($c['source']==='tcp'&&$c['param']!=='') $tg=t('port ','port ').$c['param']; ?>
+<?php
+foreach($cs as $c): $u=$up[$c['id']]??null;
+$tg='';
+$iv=$c['interval_sec']?:max(10,$defs[$c['source']]);
+if($c['source']==='url'||($c['source']==='zabbix'&&!in_array($c['kind'],['disk','cpu','mem']))) $tg=$c['target'].($c['param']?" / {$c['param']}":'');
+elseif($c['source']==='tcp'&&$c['param']!=='') $tg=t('port ','port ').$c['param'];
+?>
 <?php $gm=in_array($c['source'],['tcp','url'],true); ?><tr class="<?= chk_row_cls($c).($gm?' svr':'') ?>" data-cid="<?= (int)$c['id'] ?>"<?= $gm?' data-id="'.(int)$c['id'].'"':'' ?>><td><?= chk_grip() ?><?php if($iu=icon_for($c['source'],$c['kind'],$c['icon']??'')) echo '<i class="ico sm" style="-webkit-mask-image:url('.h($iu).');mask-image:url('.h($iu).')"></i> '; ?><?= h($c['label']) ?><?= !empty($c['hidden'])?' <small>('.t('dold','hidden').')</small>':'' ?><?= ($c['enabled']??1)==0?' <small>('.t('inaktiverad','disabled').')</small>':'' ?></td><td><?= in_array($c['source'],['snmp','pbs'],true)?($c['source']==='snmp'?'SNMP':'PBS API'):($c['source']==='docker'?'Docker API':($c['source']==='ha'?'Home Assistant API':h($c['source']))).' · '.h($cat[$c['source']][$c['kind']][0]??$c['kind']) ?><?= $tg?'<br><small>'.h($tg).'</small>':'' ?><?= in_array($c['source'],['tcp','url'])?'<br><small>'.(!empty($c['mon_up'])?t('upp/ner','up/down'):'').(!empty($c['mon_up'])&&!empty($c['mon_ms'])?' + ':'').(!empty($c['mon_ms'])?t('svarstid','response time'):'').'</small>':'' ?></td>
 <td><?= fmt_iv($iv) ?><?= $c['interval_sec']?' <small>('.t('egen','custom').')</small>':'' ?></td>
 <td class="det <?= $c['last_status']==='up'?'okt':($c['last_status']?'badt':'') ?>"><?= h($c['last_status']?($c['last_status'].' – '.$c['last_detail']):t('väntar på första kontrollen','waiting for first check')) ?></td>
 <td><?= $u?pct($u['u1'],$u['t1']):'–' ?></td><td><?= $u?pct($u['u7'],$u['t7']):'–' ?></td><td><?= $u?pct($u['u30'],$u['t30']):'–' ?></td><td><?= $u?pct($u['ua'],$u['ta']):'–' ?></td>
 <td class="inline"><?php if(is_admin()): ?><?= fbtn('test_check',$c['id'],t('Testa nu','Test now')) ?><?= fbtn('toggle_enabled',$c['id'],($c['enabled']??1)==0?t('Aktivera','Enable'):t('Inaktivera','Disable'),($c['enabled']??1)==0?'go':'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit=<?= $c['id'] ?>"><?= t('Ändra','Edit') ?></a><?= fbtn('toggle_hide',$c['id'],!empty($c['hidden'])?t('Visa på dash','Show on dash'):t('Dölj från dash','Hide on dash'),!empty($c['hidden'])?'':'danger') ?><?= fbtn('del_check',$c['id'],t('Ta bort','Delete'),'danger',t('Ta bort kontrollen?','Delete this check?')) ?><?php endif; ?></td></tr>
-<?php endforeach; echo chk_sort_rows(ob_get_clean(),$cs,$srv); ?></table>
+<?php
+endforeach;
+echo chk_sort_rows(ob_get_clean(),$cs,$srv);
+?></table>
 <p class="mut"><?= t('Klicka på en TCP- eller URL-kontroll för att visa svarstid (ms) över tid.','Click a TCP or URL check to show response time (ms) over time.') ?></p>
 <script src="assets/msgraph.js"></script>
 <?php if(is_admin()) echo '<script src="assets/chkorder.js"></script>'; ?>

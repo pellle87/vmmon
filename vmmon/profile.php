@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -168,7 +169,8 @@ try{
 $enf=setting('enforce_2fa','0')==='1'&&!$tot&&!$pks;
 $left=$tot?count(json_decode((string)$me['totp_recovery'],true)?:[]):0;
 top(t('Min profil','My profile'));
-flash();?>
+flash();
+?>
 <h2><?= t('Min profil','My profile') ?> – <?= h($me['username']) ?></h2>
 <?php if($enf): ?><p class="card badt"><?= t('Administratören kräver tvåstegsverifiering. Ställ in TOTP eller lägg till en passkey nedan för att fortsätta använda systemet.','The administrator requires two-step verification. Set up TOTP or add a passkey below to keep using the system.') ?></p><?php endif; ?>
 <h3><?= t('Webbplatsinställningar','Site settings') ?></h3>
@@ -182,14 +184,36 @@ flash();?>
 <label class="f"><?= t('Färgtema (sparas för ditt konto)','Colour theme (saved for your account)') ?><select name="theme" onchange="this.form.submit()"><option value=""<?= empty($_SESSION['u']['theme'])?' selected':'' ?>><?= t('Standard','Default') ?></option><?php foreach(themes_list() as $tid=>$tm) echo '<option value="'.h($tid).'"'.(($_SESSION['u']['theme']??'')===$tid?' selected':'').'>'.h($tm['name']).($tm['builtin']?'':' ★').'</option>'; ?></select></label></form>
 </section>
 <section class="ps"><h4 class="sh"><?= t('Larmljud','Alert sound') ?></h4>
-<form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="sound"><?php $gs=snd_types(); $gcur=setting('sound_type','classic'); $us=(string)($_SESSION['u']['sound']??''); ?>
+<form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="sound"><?php
+$gs=snd_types();
+$gcur=setting('sound_type','classic');
+$us=(string)($_SESSION['u']['sound']??'');
+?>
 <label class="f"><?= t('Ljud när något blir kritisk på dashboarden','Sound when something becomes critical on the dashboard') ?><select name="sound" id="pfsnd"><option value=""<?= $us===''?' selected':'' ?>><?= t('Följ systeminställningen','Follow system setting') ?> (<?= h(setting('sound_alert','1')==='0'?t('av','off'):($gs[$gcur]??$gcur)) ?>)</option><option value="off"<?= $us==='off'?' selected':'' ?>><?= t('Av','Off') ?></option><?php foreach($gs as $k=>$n) echo '<option value="'.h($k).'"'.($us===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
 <div class="inline"><button class="btn">💾 <?= t('Spara','Save') ?></button><button type="button" class="btn" id="pfplay">🔔 <?= t('Spela upp','Preview') ?></button></div></form>
-<script src="assets/sounds.js"></script><script>(function(){var s=document.getElementById('pfsnd'),b=document.getElementById('pfplay'),g=<?= json_encode($gcur) ?>;b.onclick=function(){var v=s.value;if(v==='off')return;VMSND.preview(v===''?g:v)}})();</script>
+<script src="assets/sounds.js"></script><script>
+(function () {
+    var s = document.getElementById('pfsnd'),
+        b = document.getElementById('pfplay'),
+        g = <?= json_encode($gcur) ?>;
+    b.onclick = function () {
+        var v = s.value;
+        if (v === 'off') return;
+        VMSND.preview(v === '' ? g : v);
+    };
+})();
+</script>
 </section>
 <section class="ps ps-wide"><h4 class="sh"><?= t('Kopiera dashboard-layout','Copy dashboard layout') ?></h4>
 <form method="post" class="pf" onsubmit="return confirm(this.dataset.c)" data-c="<?= h(t('Din valda layout i den vyn ersätts helt. Fortsätta?','Your chosen layout in that view is replaced completely. Continue?')) ?>"><?= csrf_field() ?><input type="hidden" name="a" value="lay_copy">
-<?php $lus=db()->query('SELECT id,username FROM users ORDER BY username')->fetchAll(); $lo=function($n){ $o=''; for($i=1;$i<=3;$i++) $o.='<option value="'.$i.'">'.h(t('Layout','Layout')).' '.$i.'</option>'; return $o; }; ?>
+<?php
+$lus=db()->query('SELECT id,username FROM users ORDER BY username')->fetchAll();
+$lo=function($n){
+    $o='';
+    for($i=1;$i<=3;$i++) $o.='<option value="'.$i.'">'.h(t('Layout','Layout')).' '.$i.'</option>';
+    return $o;
+};
+?>
 <label class="f"><?= t('Från användare','From user') ?><select name="src_user"><?php foreach($lus as $u): ?><option value="<?= (int)$u['id'] ?>"<?= (int)$u['id']===$uid?' selected':'' ?>><?= h($u['username']) ?><?= (int)$u['id']===$uid?' ('.h(t('jag','me')).')':'' ?></option><?php endforeach; ?></select></label>
 <label class="f"><?= t('Vy','View') ?><select name="view"><option value="compact">Compact</option><option value="normal">Normal</option></select></label>
 <label class="f"><?= t('Deras layout','Their layout') ?><select name="src_lay"><?= $lo(0) ?></select></label>
@@ -229,7 +253,9 @@ flash();?>
 <div id="qr" class="qr"></div><p class="mut"><?= t('Går det inte att skanna? Ange nyckeln manuellt:','Cannot scan? Enter the key manually:') ?> <code><?= h(trim(chunk_split($pend,4,' '))) ?></code></p>
 <form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="totp_confirm"><label class="f"><?= t('2. Ange den 6-siffriga koden från appen','2. Enter the 6-digit code from the app') ?><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
 <div class="inline"><button class="btn"><?= t('Aktivera','Enable') ?></button><button class="btn sm" name="a" value="totp_cancel" formnovalidate><?= t('Avbryt','Cancel') ?></button></div></form></div>
-<script src="assets/qr.js"></script><script>document.getElementById('qr').innerHTML=qrSvg(<?= json_encode($uri) ?>,220)</script>
+<script src="assets/qr.js"></script><script>
+document.getElementById('qr').innerHTML = qrSvg(<?= json_encode($uri) ?>, 220);
+</script>
 <?php else: ?>
 <div class="pf"><p class="mut"><?= t('Skydda ditt konto med en engångskod från en autentiseringsapp vid inloggning. Du får återställningskoder som fungerar om du tappar bort din enhet.','Protect your account with a one-time code from an authenticator app when signing in. You get recovery codes that work if you lose your device.') ?></p>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="totp_start"><button class="btn"><?= t('Ställ in tvåstegsverifiering','Set up two-step verification') ?></button></form></div>

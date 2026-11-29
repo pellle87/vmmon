@@ -1,4 +1,5 @@
-<?php // Checks (Zabbix, SNMP, TCP, URL), alerts, SMTP. Polled via api/poll.php.
+<?php
+// Checks (Zabbix, SNMP, TCP, URL), alerts, SMTP. Polled via api/poll.php.
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }

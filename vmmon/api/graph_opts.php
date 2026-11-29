@@ -1,4 +1,5 @@
-<?php require '../config.php';
+<?php
+require '../config.php';
 need_login();
 session_write_close();
 header('Content-Type: application/json');

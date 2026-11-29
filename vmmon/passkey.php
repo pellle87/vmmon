@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');

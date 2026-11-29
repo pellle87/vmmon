@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 require_once 'discover_lib.php';
 need_login(true);
@@ -371,7 +372,8 @@ ob_start(function($b){
         return implode('',$p);
     });
 top(t('Inställningar','Settings'));
-flash();?>
+flash();
+?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs($v); ?>
 <?php if($v==='general'): $wa=time()-(int)setting('worker_beat',0); ?>
@@ -380,15 +382,26 @@ flash();?>
 <h3><?= t('Allmänna inställningar','General settings') ?></h3>
 <div class="card gs"><label class="f"><span><?= t('Språk för larmmail och felmeddelanden','Language for alert mails and error messages') ?><?= ib('Språket som används i larmmail och felmeddelanden som skickas av systemet.','The language used in alert mails and error messages sent by the system.') ?></span><?= opts('sys_lang',['sv'=>'Svenska','en'=>'English'],setting('sys_lang','sv')) ?></label>
 <?= f(t('Betrodda proxyservrar (IP, kommaseparerade)','Trusted proxies (IP, comma separated)'),'trusted_proxies','','text','placeholder="10.10.100.10" size="30"',ib('IP-adressen till din reverse proxy (t.ex. Nginx Proxy Manager). Då används besökarens riktiga IP i loggar och vid kontolåsning.','The IP of your reverse proxy (e.g. Nginx Proxy Manager). Logs and account lockouts then use the visitor\'s real IP.')) ?>
-<label class="chk"><input type="checkbox" name="use24h" value="1"<?= setting('use24h','1')==='0'?'':' checked' ?>> <?= t('Använd 24-timmarsklocka','Use 24h clock') ?></label><label class="f"><?= t('Tidszon','Time zone') ?><?= ib('Tidszonen för alla tider i systemet: webben, bakgrundsprocessen, mottagaren för trap/syslog och databasen. Tomt = webbserverns PHP-inställning.','The time zone for all times in the system: web, background worker, trap/syslog receiver and database. Empty = the web server PHP setting.') ?><select name="tz_pref"><option value=""><?= t('Serverns standard','Server default') ?> (<?= h(date_default_timezone_get()) ?>)</option><?php $tzc=(string)setting('tz_pref',''); foreach(timezone_identifiers_list() as $z) echo '<option'.($z===$tzc?' selected':'').'>'.h($z).'</option>'; ?></select></label>
+<label class="chk"><input type="checkbox" name="use24h" value="1"<?= setting('use24h','1')==='0'?'':' checked' ?>> <?= t('Använd 24-timmarsklocka','Use 24h clock') ?></label><label class="f"><?= t('Tidszon','Time zone') ?><?= ib('Tidszonen för alla tider i systemet: webben, bakgrundsprocessen, mottagaren för trap/syslog och databasen. Tomt = webbserverns PHP-inställning.','The time zone for all times in the system: web, background worker, trap/syslog receiver and database. Empty = the web server PHP setting.') ?><select name="tz_pref"><option value=""><?= t('Serverns standard','Server default') ?> (<?= h(date_default_timezone_get()) ?>)</option><?php
+$tzc=(string)setting('tz_pref','');
+foreach(timezone_identifiers_list() as $z) echo '<option'.($z===$tzc?' selected':'').'>'.h($z).'</option>';
+?></select></label>
 <label class="f"><?= t('Datumformat','Date format') ?><select name="date_fmt"><?php foreach(['Y-m-d'=>'2026-11-16 (ÅÅÅÅ-MM-DD)','d.m.Y'=>'16.11.2026 (DD.MM.ÅÅÅÅ)','d/m/Y'=>'16/11/2026 (DD/MM/ÅÅÅÅ)','m/d/Y'=>'11/16/2026 (MM/DD/ÅÅÅÅ)'] as $dv=>$dl) echo '<option value="'.$dv.'"'.(df_fmt()===$dv?' selected':'').'>'.h(lang()==='en'?str_replace(['ÅÅÅÅ','MM','DD'],['YYYY','MM','DD'],$dl):$dl).'</option>'; ?></select></label>
 <h4><?= t('Historik','History') ?></h4>
 <?= f(t('Spara loggar (dagar)','Keep logs (days)'),'log_retention_days','90','number','',ib('Hur många dagar loggarna sparas innan de rensas.','How many days logs are kept before they are purged.')) ?>
 <?= f(t('Spara historik: uptime, larm och belastningsgrafer (dagar)','Keep history: uptime, alerts and load graphs (days)'),'retention_days','30','number','',ib('Hur många dagar uptime-statistik, larmhistorik och belastningsgrafer sparas.','How many days uptime statistics, alert history and load graphs are kept.')) ?>
 <h4><?= t('Standardintervall för kontroller (minst 10 sekunder, högst 7 dagar)','Default check intervals (minimum 10 seconds, maximum 7 days)') ?></h4>
-<div class="inline gsi"><?php foreach([['TCP / ping','int_tcp',30],['URL','int_url',60],['SNMP','int_snmp',60],[t('SNMP: sällan ändrade data','SNMP: rarely changing data'),'int_slow',900],['Zabbix-agent','int_zabbix',60],[t('Virtualisering','Virtualization'),'int_hosts',60]] as [$il,$ik,$id0]) { $ii=['int_snmp'=>ib('Gäller all SNMP-pollning: servrar, nätverksenheter, lagring och BMC. Enskilda enheter kan ha eget intervall.','Applies to all SNMP polling: servers, network devices, storage and BMC. Individual devices can have their own interval.'),'int_slow'=>ib('Hur ofta uppgifter som sällan ändras läses om: modell, serienummer, plats och kontakt, samt diskarna på brandväggar och UniFi Cloud Key. CPU, minne, temperatur, fläktar och trafik läses vid varje SNMP-poll. Minst 60 sekunder; är SNMP-intervallet längre används det.','How often data that rarely changes is read again: model, serial number, location and contact, and the disks on firewalls and UniFi Cloud Keys. CPU, memory, temperature, fans and traffic are read on every SNMP poll. At least 60 seconds; if the SNMP interval is longer it is used instead.')][$ik]??''; echo '<label class="f"><span>'.$il.$ii.'</span>'.iv_field((int)setting($ik,$id0),$ik).'</label>'; } ?>
+<div class="inline gsi"><?php
+foreach([['TCP / ping','int_tcp',30],['URL','int_url',60],['SNMP','int_snmp',60],[t('SNMP: sällan ändrade data','SNMP: rarely changing data'),'int_slow',900],['Zabbix-agent','int_zabbix',60],[t('Virtualisering','Virtualization'),'int_hosts',60]] as [$il,$ik,$id0]) {
+    $ii=['int_snmp'=>ib('Gäller all SNMP-pollning: servrar, nätverksenheter, lagring och BMC. Enskilda enheter kan ha eget intervall.','Applies to all SNMP polling: servers, network devices, storage and BMC. Individual devices can have their own interval.'),'int_slow'=>ib('Hur ofta uppgifter som sällan ändras läses om: modell, serienummer, plats och kontakt, samt diskarna på brandväggar och UniFi Cloud Key. CPU, minne, temperatur, fläktar och trafik läses vid varje SNMP-poll. Minst 60 sekunder; är SNMP-intervallet längre används det.','How often data that rarely changes is read again: model, serial number, location and contact, and the disks on firewalls and UniFi Cloud Keys. CPU, memory, temperature, fans and traffic are read on every SNMP poll. At least 60 seconds; if the SNMP interval is longer it is used instead.')][$ik]??'';
+    echo '<label class="f"><span>'.$il.$ii.'</span>'.iv_field((int)setting($ik,$id0),$ik).'</label>';
+}
+?>
 </div>
-<?php $wn=setting('worker_n','auto'); $wi=json_decode((string)setting('worker_info',''),true); ?>
+<?php
+$wn=setting('worker_n','auto');
+$wi=json_decode((string)setting('worker_info',''),true);
+?>
 <label class="f"><span><?= t('Pollare (parallella processer)','Pollers (parallel processes)') ?><?= ib('Bakgrundsprocessen startar så många pollare automatiskt och startar om dem om de dör. Auto väljer efter antal kontroller och enheter (en pollare per ca 15 nätverksenheter eller 300 kontroller, högst 8). 1 = allt körs i en process. Ändringen slår igenom inom en halv minut.','The background process starts this many pollers automatically and restarts them if they die. Auto chooses by the number of checks and devices (one poller per ~15 network devices or 300 checks, max 8). 1 = everything runs in one process. Takes effect within half a minute.') ?></span><select name="worker_n"><?php foreach(['auto',1,2,3,4,6,8,12,16] as $o) echo '<option value="'.$o.'"'.((string)$wn===(string)$o?' selected':'').'>'.($o==='auto'?t('Auto','Auto'):$o).'</option>'; ?></select><?php if(!empty($wi['n'])&&time()-(int)($wi['ts']??0)<300) echo ' <span class="mut">'.t('Nu: ','Now: ').(int)$wi['n'].'</span>'; ?></label>
 <?= f(t('Ping: antal missade pingar i rad innan enheten blir röd','Ping: missed pings in a row before the device turns red'),'ping_fail_n','3','number','min="1" max="60"',ib('Vid en missad ping pingas enheten igen varje sekund (kräver bakgrundsprocessen). Först när så här många pingar i rad uteblivit markeras den som nere och larmar. 1 = direkt.','After a missed ping the device is pinged again every second (needs the background worker). Only after this many pings in a row without reply is it marked down and alerts. 1 = immediately.')) ?>
 </div>
@@ -402,28 +415,114 @@ flash();?>
 <label class="chk"><input type="checkbox" name="sound_alert" value="1"<?= setting('sound_alert','1')==='0'?'':' checked' ?>> <?= t('Spela en signal en gång när en server, tjänst eller enhet blir kritisk','Play a signal once when a server, service or device becomes critical') ?><?= ib('Webbläsare kräver ett klick på sidan innan ljud får spelas. Ljudet gäller alla användare och kan överstyras i Min profil.','Browsers require a click on the page before sound may play. The sound applies to all users and can be overridden in My profile.') ?></label>
 <label class="f" style="max-width:340px;margin-top:8px"><select name="sound_type" id="gsnd"><?php foreach(snd_types() as $k=>$n) echo '<option value="'.h($k).'"'.(setting('sound_type','classic')===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
 <p><button type="button" class="btn sm" id="gplay">🔔 <?= t('Spela upp','Preview') ?></button></p>
-<script src="assets/sounds.js"></script><script>(function(){var s=document.getElementById('gsnd'),b=document.getElementById('gplay');b.onclick=function(){VMSND.preview(s.value)}})();</script>
+<script src="assets/sounds.js"></script><script>
+(function () {
+    var s = document.getElementById('gsnd'),
+        b = document.getElementById('gplay');
+    b.onclick = function () {
+        VMSND.preview(s.value);
+    };
+})();
+</script>
 <hr style="border:0;border-top:1px solid var(--bd);margin:14px 0">
 <h4><?= t('Gränsvärden (CPU, minne, disk, svarstid, certifikat)','Thresholds (CPU, memory, disk, response time, certificate)') ?><?= ib('Dra i reglagen. Varning och Kritisk justeras automatiskt så nivåerna aldrig överlappar. Gäller färgerna och statusen på dashboarden.','Drag the sliders. Warning and Critical adjust automatically so the levels never overlap. Applies to colors and status on the dashboard.') ?></h4>
 <div class="gst">
-<div class="thr3"><?php foreach(['cpu'=>'CPU','mem'=>t('Minne','Memory'),'disk'=>'Disk','ms'=>t('Svarstid','Response time')] as $k=>$lbl): $ms=$k==='ms'; $mx=$ms?5000:100; $dn=$ms?200:75; $dw=$ms?500:85; $n=min($mx-2,max(1,(int)setting("thr_{$k}_n",$dn))); $w=min($mx-1,max($n+1,(int)setting("thr_{$k}_w",$dw))); $u=$ms?'ms':'%'; ?>
+<div class="thr3"><?php
+foreach(['cpu'=>'CPU','mem'=>t('Minne','Memory'),'disk'=>'Disk','ms'=>t('Svarstid','Response time')] as $k=>$lbl): $ms=$k==='ms';
+$mx=$ms?5000:100;
+$dn=$ms?200:75;
+$dw=$ms?500:85;
+$n=min($mx-2,max(1,(int)setting("thr_{$k}_n",$dn)));
+$w=min($mx-1,max($n+1,(int)setting("thr_{$k}_w",$dw)));
+$u=$ms?'ms':'%';
+?>
 <div class="thr" data-max="<?= $mx ?>" data-u="<?= $u ?>"><div class="thr-h"><b><?= $lbl ?></b> <span class="thr-t mut"></span></div><div class="thr-bar"><i class="g"></i><i class="y"></i><i class="r"></i></div>
 <label class="f"><?= t('Normal upp till','Normal up to') ?> (<?= $u ?>)<input type="range" min="1" max="<?= $mx-2 ?>" name="thr_<?= $k ?>_n" value="<?= $n ?>"></label>
 <label class="f"><?= t('Varning upp till','Warning up to') ?> (<?= $u ?>)<input type="range" min="2" max="<?= $mx-1 ?>" name="thr_<?= $k ?>_w" value="<?= $w ?>"></label></div>
 <?php endforeach; ?>
-<?php $cc=min(363,max(1,(int)setting('thr_cert_c',14))); $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30))); ?>
+<?php
+$cc=min(363,max(1,(int)setting('thr_cert_c',14)));
+$cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
+?>
 <div class="thr cert" data-max="365"><div class="thr-h"><b><?= t('Certifikat','Certificate') ?></b> <span class="thr-t mut"></span></div><div class="thr-bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
 <label class="f"><?= t('Kritisk under','Critical below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="1" max="363" name="thr_cert_c" value="<?= $cc ?>"></label>
 <label class="f"><?= t('Varning under','Warning below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="2" max="364" name="thr_cert_w" value="<?= $cw ?>"></label></div>
 </div></div>
-<script>(function(){var L=LANG==='en'?['Normal','Warning','Critical']:['Normal','Varning','Kritisk'];document.querySelectorAll('.thr:not(.cert)').forEach(function(b){var n=b.querySelector('[name$=_n]'),w=b.querySelector('[name$=_w]'),bar=b.querySelectorAll('.thr-bar i'),tx=b.querySelector('.thr-t');
-var M=+b.getAttribute('data-max'),U=b.getAttribute('data-u');
-function draw(){var a=+n.value,c=+w.value;bar[0].style.width=(a/M*100)+'%';bar[1].style.width=((c-a)/M*100)+'%';bar[2].style.width=((M-c)/M*100)+'%';tx.textContent=L[0]+' 0–'+a+U+'  ·  '+L[1]+' '+(a+1)+'–'+c+U+'  ·  '+L[2]+' >'+c+U}
-n.oninput=function(){if(+w.value<=+n.value)w.value=Math.min(M-1,+n.value+1);if(+n.value>=+w.value)n.value=+w.value-1;draw()};
-w.oninput=function(){if(+n.value>=+w.value)n.value=+w.value-1;draw()};draw()})})();</script>
-<script>(function(){var b=document.querySelector('.thr.cert');if(!b)return;var c=b.querySelector('[name=thr_cert_c]'),w=b.querySelector('[name=thr_cert_w]'),bar=b.querySelectorAll('.thr-bar i'),tx=b.querySelector('.thr-t'),M=365,en=LANG==='en',d=en?' d':' d';
-function draw(){var x=+c.value,y=+w.value;bar[0].style.width=(x/M*100)+'%';bar[1].style.width=((y-x)/M*100)+'%';bar[2].style.width=((M-y)/M*100)+'%';tx.textContent=(en?'Critical <':'Kritisk <')+x+d+'  ·  '+(en?'Warning ':'Varning ')+x+'–'+(y-1)+d+'  ·  '+(en?'Normal ≥':'Normal ≥')+y+d}
-c.oninput=function(){if(+w.value<=+c.value)w.value=Math.min(364,+c.value+1);if(+c.value>=+w.value)c.value=+w.value-1;draw()};w.oninput=function(){if(+c.value>=+w.value)c.value=+w.value-1;draw()};draw()})();</script>
+<script>
+(function () {
+    var L = LANG === 'en' ? ['Normal', 'Warning', 'Critical'] : ['Normal', 'Varning', 'Kritisk'];
+    document.querySelectorAll('.thr:not(.cert)').forEach(function (b) {
+        var n = b.querySelector('[name$=_n]'),
+            w = b.querySelector('[name$=_w]'),
+            bar = b.querySelectorAll('.thr-bar i'),
+            tx = b.querySelector('.thr-t');
+        var M = +b.getAttribute('data-max'),
+            U = b.getAttribute('data-u');
+        function draw() {
+            var a = +n.value,
+                c = +w.value;
+            bar[0].style.width = (a / M) * 100 + '%';
+            bar[1].style.width = ((c - a) / M) * 100 + '%';
+            bar[2].style.width = ((M - c) / M) * 100 + '%';
+            tx.textContent = L[0] + ' 0–' + a + U + '  ·  ' + L[1] + ' ' + (a + 1) + '–' + c + U + '  ·  ' + L[2] + ' >' + c + U;
+        }
+        n.oninput = function () {
+            if (+w.value <= +n.value) w.value = Math.min(M - 1, +n.value + 1);
+            if (+n.value >= +w.value) n.value = +w.value - 1;
+            draw();
+        };
+        w.oninput = function () {
+            if (+n.value >= +w.value) n.value = +w.value - 1;
+            draw();
+        };
+        draw();
+    });
+})();
+</script>
+<script>
+(function () {
+    var b = document.querySelector('.thr.cert');
+    if (!b) return;
+    var c = b.querySelector('[name=thr_cert_c]'),
+        w = b.querySelector('[name=thr_cert_w]'),
+        bar = b.querySelectorAll('.thr-bar i'),
+        tx = b.querySelector('.thr-t'),
+        M = 365,
+        en = LANG === 'en',
+        d = en ? ' d' : ' d';
+    function draw() {
+        var x = +c.value,
+            y = +w.value;
+        bar[0].style.width = (x / M) * 100 + '%';
+        bar[1].style.width = ((y - x) / M) * 100 + '%';
+        bar[2].style.width = ((M - y) / M) * 100 + '%';
+        tx.textContent =
+            (en ? 'Critical <' : 'Kritisk <') +
+            x +
+            d +
+            '  ·  ' +
+            (en ? 'Warning ' : 'Varning ') +
+            x +
+            '–' +
+            (y - 1) +
+            d +
+            '  ·  ' +
+            (en ? 'Normal ≥' : 'Normal ≥') +
+            y +
+            d;
+    }
+    c.oninput = function () {
+        if (+w.value <= +c.value) w.value = Math.min(364, +c.value + 1);
+        if (+c.value >= +w.value) c.value = +w.value - 1;
+        draw();
+    };
+    w.oninput = function () {
+        if (+c.value >= +w.value) c.value = +w.value - 1;
+        draw();
+    };
+    draw();
+})();
+</script>
 </div>
 <div class="card" style="margin-top:12px">
 <h4 style="margin-top:0"><?= t('Normal vy','Normal view') ?></h4>
@@ -448,11 +547,37 @@ c.oninput=function(){if(+w.value<=+c.value)w.value=Math.min(364,+c.value+1);if(+
 <?= f(t('Sessionslängd (timmar, 0 = tills webbläsaren stängs)','Session length (hours, 0 = until the browser is closed)'),'session_hours','0','number','min="0"',ib('Efter så här många timmar från inloggningen loggas användaren ut automatiskt, t.ex. 48. 0 betyder att sessionen gäller tills webbläsaren stängs.','After this many hours from sign-in the user is signed out automatically, e.g. 48. 0 means the session lasts until the browser is closed.')) ?>
 <?= f(t('Kom ihåg enhet vid TOTP (dagar, 0 = av)','Remember device for TOTP (days, 0 = off)'),'totp_remember_days','30','number','min="0"',ib('Användaren kan bocka i Kom ihåg mig när TOTP-koden anges, och slipper då ange koden på den enheten så här många dagar. 0 stänger av funktionen.','The user can tick Remember me when entering the TOTP code and then does not need to enter it on that device for this many days. 0 turns the feature off.')) ?>
 <label class="chk"><input type="checkbox" name="enforce_2fa" value="1"<?= setting('enforce_2fa','0')==='1'?' checked':'' ?>> <?= t('Kräv tvåstegsverifiering (TOTP eller passkey)','Enforce two-step verification (TOTP or passkey)') ?><?= ib('Alla konton måste ha TOTP eller en passkey. Användare utan någon av dem tvingas ställa in en när de loggar in nästa gång. Själva lösenordet räcker inte längre.','All accounts must have TOTP or a passkey. Users with neither are forced to set one up the next time they sign in. A password alone is no longer enough.') ?></label>
-<?php $pwOff=setting('pw_login_off','0')==='1'; $pwErr=$pwOff?'':pw_off_check((int)$_SESSION['u']['id']); $nopk=[]; try{ $nopk=db()->query("SELECT username FROM users WHERE IFNULL(disabled,0)=0 AND NOT EXISTS(SELECT 1 FROM user_passkeys p WHERE p.user_id=users.id) ORDER BY username")->fetchAll(PDO::FETCH_COLUMN); }catch(Throwable $e){} $nAll=(int)db()->query('SELECT COUNT(*) FROM users WHERE IFNULL(disabled,0)=0')->fetchColumn();
-$pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och lösenord.\n\nEfter att du sparat kan bara passkey'.(oidc_on()?' eller SSO':'').' användas för att logga in. Funktionen "Glömt lösenord" stängs också av.\n\nAnvändare utan passkey kan inte logga in förrän de har lagt till en (annars får de ingen åtkomst alls). Just nu saknar '.count($nopk).' av '.$nAll.' användare passkey'.($nopk?': '.implode(', ',array_slice($nopk,0,12)).(count($nopk)>12?' …':''):'').'.\n\nNödöppning om något går fel: lägg define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); i config.local.php, då fungerar lösenordsinloggning igen.\n\nVill du fortsätta?','You are about to DISABLE username and password login.\n\nAfter saving, only a passkey'.(oidc_on()?' or SSO':'').' can be used to sign in. The "Forgot password" function is also disabled.\n\nUsers without a passkey cannot sign in until they add one (otherwise they get no access at all). Right now '.count($nopk).' of '.$nAll.' users have no passkey'.($nopk?': '.implode(', ',array_slice($nopk,0,12)).(count($nopk)>12?' …':''):'').'.\n\nEmergency override if something goes wrong: add define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); to config.local.php and password login works again.\n\nDo you want to continue?'); ?>
+<?php
+$pwOff=setting('pw_login_off','0')==='1';
+$pwErr=$pwOff?'':pw_off_check((int)$_SESSION['u']['id']);
+$nopk=[];
+try{
+    $nopk=db()->query("SELECT username FROM users WHERE IFNULL(disabled,0)=0 AND NOT EXISTS(SELECT 1 FROM user_passkeys p WHERE p.user_id=users.id) ORDER BY username")->fetchAll(PDO::FETCH_COLUMN);
+}catch(Throwable $e){}
+$nAll=(int)db()->query('SELECT COUNT(*) FROM users WHERE IFNULL(disabled,0)=0')->fetchColumn();
+$pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och lösenord.\n\nEfter att du sparat kan bara passkey'.(oidc_on()?' eller SSO':'').' användas för att logga in. Funktionen "Glömt lösenord" stängs också av.\n\nAnvändare utan passkey kan inte logga in förrän de har lagt till en (annars får de ingen åtkomst alls). Just nu saknar '.count($nopk).' av '.$nAll.' användare passkey'.($nopk?': '.implode(', ',array_slice($nopk,0,12)).(count($nopk)>12?' …':''):'').'.\n\nNödöppning om något går fel: lägg define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); i config.local.php, då fungerar lösenordsinloggning igen.\n\nVill du fortsätta?','You are about to DISABLE username and password login.\n\nAfter saving, only a passkey'.(oidc_on()?' or SSO':'').' can be used to sign in. The "Forgot password" function is also disabled.\n\nUsers without a passkey cannot sign in until they add one (otherwise they get no access at all). Right now '.count($nopk).' of '.$nAll.' users have no passkey'.($nopk?': '.implode(', ',array_slice($nopk,0,12)).(count($nopk)>12?' …':''):'').'.\n\nEmergency override if something goes wrong: add define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); to config.local.php and password login works again.\n\nDo you want to continue?');
+?>
 <label class="chk"><input type="checkbox" name="pw_login_off" value="1" id="pwoff" data-was="<?= $pwOff?1:0 ?>" data-msg="<?= h($pwMsg) ?>"<?= $pwOff?' checked':'' ?><?= (!$pwOff&&$pwErr!=='')?' disabled':'' ?>> <?= t('Stäng av inloggning med användarnamn/lösenord (bara passkey eller SSO)','Disable username/password login (passkey or SSO only)') ?><?= ib('Alla måste då logga in med passkey (eller SSO om det är aktiverat). Kan bara slås på av en administratör som själv har en passkey, och bara om minst en administratör med passkey varit aktiv senaste dygnet. Nödöppning: define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); i config.local.php.','Everyone must then sign in with a passkey (or SSO if enabled). Can only be turned on by an administrator who has a passkey, and only if at least one administrator with a passkey was active in the last 24 hours. Emergency override: define(\'VMMON_FORCE_PASSWORD_LOGIN\', true); in config.local.php.') ?></label><input type="hidden" name="pw_off_confirm" id="pwoffc" value="">
-<?php if(!$pwOff&&$pwErr!=='') echo '<p class="mut badt" style="margin:0 0 8px">'.h($pwErr).'</p>'; if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) echo '<p class="mut warnt" style="margin:0 0 8px">'.t('Nödöppning aktiv: lösenordsinloggning tillåts trots inställningen (VMMON_FORCE_PASSWORD_LOGIN i config.local.php).','Emergency override active: password login is allowed despite this setting (VMMON_FORCE_PASSWORD_LOGIN in config.local.php).').'</p>'; ?>
-<script>(function(){var c=document.getElementById('pwoff');if(!c)return;var f=c.form;f.addEventListener('submit',function(e){if(c.checked&&c.dataset.was==='0'&&!c.disabled){if(!window.confirm(c.dataset.msg)){e.preventDefault();return}document.getElementById('pwoffc').value='1'}})})();</script>
+<?php
+if(!$pwOff&&$pwErr!=='') echo '<p class="mut badt" style="margin:0 0 8px">'.h($pwErr).'</p>';
+if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) echo '<p class="mut warnt" style="margin:0 0 8px">'.t('Nödöppning aktiv: lösenordsinloggning tillåts trots inställningen (VMMON_FORCE_PASSWORD_LOGIN i config.local.php).','Emergency override active: password login is allowed despite this setting (VMMON_FORCE_PASSWORD_LOGIN in config.local.php).').'</p>';
+?>
+<script>
+(function () {
+    var c = document.getElementById('pwoff');
+    if (!c) return;
+    var f = c.form;
+    f.addEventListener('submit', function (e) {
+        if (c.checked && c.dataset.was === '0' && !c.disabled) {
+            if (!window.confirm(c.dataset.msg)) {
+                e.preventDefault();
+                return;
+            }
+            document.getElementById('pwoffc').value = '1';
+        }
+    });
+})();
+</script>
 <h4><?= t('Kontolåsning','Account lockout') ?></h4>
 <div class="gsi gsn"><?= f(t('Max misslyckade försök','Max failed attempts'),'lock_attempts','5','number','',ib('Antal misslyckade inloggningar som tillåts inom tidsfönstret innan kontot låses.','Number of failed logins allowed within the time window before the account is locked.')) ?><?= f(t('Inom (minuter)','Within (minutes)'),'lock_window','5','number','',ib('Tidsfönstret som misslyckade försök räknas inom.','The time window in which failed attempts are counted.')) ?><?= f(t('Låstid (minuter)','Lock time (minutes)'),'lock_minutes','15','number','',ib('Hur länge kontot är låst. En administratör kan låsa upp det tidigare på Användare-sidan.','How long the account stays locked. An administrator can unlock it earlier on the Users page.')) ?></div>
 <h4><?= t('Single sign-on (OAuth / OpenID Connect)','Single sign-on (OAuth / OpenID Connect)') ?></h4>
@@ -469,7 +594,10 @@ $pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och löseno
 <p class="mut" style="margin:4px 0 8px"><?= t('Redirect-URI att ange hos leverantören:','Redirect URI to enter at the provider:') ?> <code><?= h(base_url().'oauth.php') ?></code></p>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
-<?php elseif($v==='icons'): $ix=icon_lib_index(true); $up=icon_uploaded(); ?>
+<?php
+elseif($v==='icons'): $ix=icon_lib_index(true);
+$up=icon_uploaded();
+?>
 <h3><?= t('Ikoner för tjänstekontroller','Icons for service checks') ?></h3>
 <div class="card"><p><?= t('Detta ersätter standardikonerna med MDI-/SI-ikoner.','This replaces the standard icons with MDI/SI icons.') ?></p>
 <p class="mut"><?= t('Standardikoner: ','Built-in icons: ') ?><b><?= count(icon_list_std()) ?></b> · Material Design Icons: <b><?= count($ix['mdi']??[]) ?></b> · Simple Icons: <b><?= count($ix['si']??[]) ?></b> · <?= t('egna','custom') ?>: <b><?= count($up) ?></b></p>
@@ -478,7 +606,10 @@ $pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och löseno
 <h3><?= t('Egna ikoner (SVG)','Custom icons (SVG)') ?></h3>
 <div class="card"><?php if(is_admin()): ?><form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="icon_upload"><input type="file" name="svg" accept=".svg,image/svg+xml" required><input name="name" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
 <p class="mut"><?= t('En enfärgad SVG fungerar bäst (max 150 kB, helst med viewBox). Färgen ersätts av statusfärgen, så flerfärgade SVG blir en siluett.','A single-colour SVG works best (max 150 kB, preferably with a viewBox). The colour is replaced by the status colour, so multi-colour SVGs become a silhouette.') ?></p><?php endif; ?>
-<div class="icu"><?php foreach($up as $r): ?><div><i class="ico" style="-webkit-mask-image:url(icon.php?id=<?= (int)$r['id'] ?>);mask-image:url(icon.php?id=<?= (int)$r['id'] ?>)"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><?= h($r['name']) ?></span><?php if(is_admin()): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="a" value="icon_del"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn sm danger">✕</button></form><?php endif; ?></div><?php endforeach; if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons yet.').'</span>'; ?></div></div>
+<div class="icu"><?php foreach($up as $r): ?><div><i class="ico" style="-webkit-mask-image:url(icon.php?id=<?= (int)$r['id'] ?>);mask-image:url(icon.php?id=<?= (int)$r['id'] ?>)"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><?= h($r['name']) ?></span><?php if(is_admin()): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="a" value="icon_del"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn sm danger">✕</button></form><?php endif; ?></div><?php
+endforeach;
+if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons yet.').'</span>';
+?></div></div>
 <?php elseif($v==='snmp'): ?>
 <h3>SNMP</h3>
 <div class="card gs">
@@ -497,55 +628,525 @@ $pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och löseno
 <button class="btn"><?= t('Spara','Save') ?></button></form>
 <div id="oidsec" style="width:100%">
 <h4><?= t('Egna OID:er','Custom OIDs') ?> <span class="mut ast" style="font-weight:400"></span></h4>
-<?php $SRVL=db()->query("SELECT id,name,CASE WHEN nw_type IS NOT NULL THEN 3 WHEN hv_type IS NOT NULL THEN 2 ELSE 1 END AS g FROM servers WHERE is_services=0 AND (nw_type IS NOT NULL OR hv_type IS NOT NULL OR id IN (SELECT server_id FROM server_checks WHERE source='snmp')) ORDER BY g,name")->fetchAll(); function oid_sel($idx,$sel,$L){ $o='<details class="msel"><summary class="msum"><span class="mst">'.t('Välj enhet(er)','Choose device(s)').($sel?' ('.count($sel).')':'').'</span></summary><div class="pick">'; $GN=[1=>t('Servrar','Servers'),2=>t('Virtualisering','Virtualization'),3=>t('Nätverk','Network')]; $lg=0; foreach($L as $s){ if($s['g']!=$lg){ $lg=$s['g']; $o.='<p class="pl hd">'.$GN[$lg].'</p>'; } $o.='<label class="pl"><input type="checkbox" name="oid_srv['.$idx.'][]" value="'.(int)$s['id'].'"'.(in_array((int)$s['id'],$sel,true)?' checked':'').'> '.h($s['name']).'</label>'; } if(!$L) $o.='<p class="mut">'.t('Inga enheter med SNMP.','No devices with SNMP.').'</p>'; return $o.'</div></details>'; } ?>
+<?php
+$SRVL=db()->query("SELECT id,name,CASE WHEN nw_type IS NOT NULL THEN 3 WHEN hv_type IS NOT NULL THEN 2 ELSE 1 END AS g FROM servers WHERE is_services=0 AND (nw_type IS NOT NULL OR hv_type IS NOT NULL OR id IN (SELECT server_id FROM server_checks WHERE source='snmp')) ORDER BY g,name")->fetchAll();
+function oid_sel($idx,$sel,$L){
+    $o='<details class="msel"><summary class="msum"><span class="mst">'.t('Välj enhet(er)','Choose device(s)').($sel?' ('.count($sel).')':'').'</span></summary><div class="pick">';
+    $GN=[1=>t('Servrar','Servers'),2=>t('Virtualisering','Virtualization'),3=>t('Nätverk','Network')];
+    $lg=0;
+    foreach($L as $s){
+        if($s['g']!=$lg){
+            $lg=$s['g'];
+            $o.='<p class="pl hd">'.$GN[$lg].'</p>';
+        }
+        $o.='<label class="pl"><input type="checkbox" name="oid_srv['.$idx.'][]" value="'.(int)$s['id'].'"'.(in_array((int)$s['id'],$sel,true)?' checked':'').'> '.h($s['name']).'</label>';
+    }
+    if(!$L) $o.='<p class="mut">'.t('Inga enheter med SNMP.','No devices with SNMP.').'</p>';
+    return $o.'</div></details>';
+}
+?>
 <div class="orow" id="oent"><input class="en" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><input class="eo" placeholder="1.3.6.1.2.1.1.5.0" size="42"><?= oid_sel('E',[],$SRVL) ?><button type="button" class="btn sm" id="oadd"><?= t('Lägg till OID','Add OID') ?></button></div>
-<div id="oids"><?php $oids=json_decode(setting('snmp_oids','[]'),true)?:[]; foreach($oids as $ix=>$o): ?><div class="orow" data-i="<?= $ix ?>"><input name="oid_name[<?= $ix ?>]" value="<?= h($o['name']??'') ?>" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><input name="oid_val[<?= $ix ?>]" value="<?= h($o['oid']??'') ?>" placeholder="1.3.6.1.2.1.1.5.0" size="42"><?= oid_sel($ix,array_map('intval',$o['servers']??[]),$SRVL) ?><button type="button" class="btn sm danger rm">✕</button></div><?php endforeach; ?></div></div>
-<script>(function(){var sec=document.getElementById('oidsec'),box=document.getElementById('oids'),en=LANG==='en',nx=box.children.length+100,TPL=<?= json_encode(oid_sel('__I__',[],$SRVL)) ?>,T=document.querySelector('input[name=t]').value,st=sec.querySelector('.ast'),tm=null,busy=false,again=false;
-function lab(d){var n=d.querySelectorAll('input[type=checkbox]:checked').length;d.querySelector('.mst').textContent=(en?'Choose device(s)':'Välj enhet(er)')+(n?' ('+n+')':'')}
-function save(){if(busy){again=true;return}busy=true;var b=new URLSearchParams();b.set('t',T);b.set('a','save_oids');b.set('ajax','1');[].forEach.call(box.querySelectorAll('input'),function(i){if(i.name&&(i.type!=='checkbox'||i.checked))b.append(i.name,i.value)});st.textContent=en?'Saving…':'Sparar…';
- return fetch('settings.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()}).then(function(r){return r.json()}).then(function(d){st.textContent=d.ok?(en?'Saved ✓':'Sparat ✓'):(en?'Not saved':'Inte sparat')}).catch(function(){st.textContent=en?'Not saved':'Inte sparat'}).then(function(){busy=false;if(again){again=false;save()}})}
-function later(){clearTimeout(tm);tm=setTimeout(save,350)}
-function row(nm,ov,ids){var i=nx++,d=document.createElement('div');d.className='orow';d.innerHTML='<input name="oid_name['+i+']" data-bwignore="true" autocomplete="off"><input name="oid_val['+i+']" size="42" data-bwignore="true" autocomplete="off">'+TPL.split('__I__').join(i)+'<button type="button" class="btn sm danger rm">✕</button>';d.querySelector('[name^=oid_name]').value=nm;d.querySelector('[name^=oid_val]').value=ov;[].forEach.call(d.querySelectorAll('input[type=checkbox]'),function(c){c.checked=ids.indexOf(c.value)>=0});box.appendChild(d);lab(d.querySelector('.msel'))}
-var ent=document.getElementById('oent');box.addEventListener('change',function(e){var m=e.target.closest('.msel');if(m)lab(m);later()});ent.addEventListener('change',function(e){var m=e.target.closest('.msel');if(m)lab(m)});[].forEach.call(sec.querySelectorAll('.msel'),lab);document.addEventListener('click',function(e){[].forEach.call(sec.querySelectorAll('.msel[open]'),function(m){if(!m.contains(e.target))m.removeAttribute('open')})});
-document.getElementById('oadd').onclick=function(){var o=ent.querySelector('.eo'),n=ent.querySelector('.en');if(!o.value.trim()){o.focus();return}var ids=[].map.call(ent.querySelectorAll('input[type=checkbox]:checked'),function(c){return c.value});row(n.value,o.value.trim(),ids);n.value='';o.value='';[].forEach.call(ent.querySelectorAll('input[type=checkbox]'),function(c){c.checked=false});lab(ent.querySelector('.msel'));clearTimeout(tm);save()};
-box.addEventListener('click',function(e){if(e.target.classList.contains('rm')){e.target.parentNode.remove();clearTimeout(tm);save()}});})();</script>
+<div id="oids"><?php
+$oids=json_decode(setting('snmp_oids','[]'),true)?:[];
+foreach($oids as $ix=>$o):
+?><div class="orow" data-i="<?= $ix ?>"><input name="oid_name[<?= $ix ?>]" value="<?= h($o['name']??'') ?>" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><input name="oid_val[<?= $ix ?>]" value="<?= h($o['oid']??'') ?>" placeholder="1.3.6.1.2.1.1.5.0" size="42"><?= oid_sel($ix,array_map('intval',$o['servers']??[]),$SRVL) ?><button type="button" class="btn sm danger rm">✕</button></div><?php endforeach; ?></div></div>
+<script>
+(function () {
+    var sec = document.getElementById('oidsec'),
+        box = document.getElementById('oids'),
+        en = LANG === 'en',
+        nx = box.children.length + 100,
+        TPL = <?= json_encode(oid_sel('__I__',[],$SRVL)) ?>,
+        T = document.querySelector('input[name=t]').value,
+        st = sec.querySelector('.ast'),
+        tm = null,
+        busy = false,
+        again = false;
+    function lab(d) {
+        var n = d.querySelectorAll('input[type=checkbox]:checked').length;
+        d.querySelector('.mst').textContent = (en ? 'Choose device(s)' : 'Välj enhet(er)') + (n ? ' (' + n + ')' : '');
+    }
+    function save() {
+        if (busy) {
+            again = true;
+            return;
+        }
+        busy = true;
+        var b = new URLSearchParams();
+        b.set('t', T);
+        b.set('a', 'save_oids');
+        b.set('ajax', '1');
+        [].forEach.call(box.querySelectorAll('input'), function (i) {
+            if (i.name && (i.type !== 'checkbox' || i.checked)) b.append(i.name, i.value);
+        });
+        st.textContent = en ? 'Saving…' : 'Sparar…';
+        return fetch('settings.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: b.toString()
+        })
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (d) {
+                st.textContent = d.ok ? (en ? 'Saved ✓' : 'Sparat ✓') : en ? 'Not saved' : 'Inte sparat';
+            })
+            .catch(function () {
+                st.textContent = en ? 'Not saved' : 'Inte sparat';
+            })
+            .then(function () {
+                busy = false;
+                if (again) {
+                    again = false;
+                    save();
+                }
+            });
+    }
+    function later() {
+        clearTimeout(tm);
+        tm = setTimeout(save, 350);
+    }
+    function row(nm, ov, ids) {
+        var i = nx++,
+            d = document.createElement('div');
+        d.className = 'orow';
+        d.innerHTML =
+            '<input name="oid_name[' +
+            i +
+            ']" data-bwignore="true" autocomplete="off"><input name="oid_val[' +
+            i +
+            ']" size="42" data-bwignore="true" autocomplete="off">' +
+            TPL.split('__I__').join(i) +
+            '<button type="button" class="btn sm danger rm">✕</button>';
+        d.querySelector('[name^=oid_name]').value = nm;
+        d.querySelector('[name^=oid_val]').value = ov;
+        [].forEach.call(d.querySelectorAll('input[type=checkbox]'), function (c) {
+            c.checked = ids.indexOf(c.value) >= 0;
+        });
+        box.appendChild(d);
+        lab(d.querySelector('.msel'));
+    }
+    var ent = document.getElementById('oent');
+    box.addEventListener('change', function (e) {
+        var m = e.target.closest('.msel');
+        if (m) lab(m);
+        later();
+    });
+    ent.addEventListener('change', function (e) {
+        var m = e.target.closest('.msel');
+        if (m) lab(m);
+    });
+    [].forEach.call(sec.querySelectorAll('.msel'), lab);
+    document.addEventListener('click', function (e) {
+        [].forEach.call(sec.querySelectorAll('.msel[open]'), function (m) {
+            if (!m.contains(e.target)) m.removeAttribute('open');
+        });
+    });
+    document.getElementById('oadd').onclick = function () {
+        var o = ent.querySelector('.eo'),
+            n = ent.querySelector('.en');
+        if (!o.value.trim()) {
+            o.focus();
+            return;
+        }
+        var ids = [].map.call(ent.querySelectorAll('input[type=checkbox]:checked'), function (c) {
+            return c.value;
+        });
+        row(n.value, o.value.trim(), ids);
+        n.value = '';
+        o.value = '';
+        [].forEach.call(ent.querySelectorAll('input[type=checkbox]'), function (c) {
+            c.checked = false;
+        });
+        lab(ent.querySelector('.msel'));
+        clearTimeout(tm);
+        save();
+    };
+    box.addEventListener('click', function (e) {
+        if (e.target.classList.contains('rm')) {
+            e.target.parentNode.remove();
+            clearTimeout(tm);
+            save();
+        }
+    });
+})();
+</script>
 <div id="discsec" style="width:100%">
 <h4><?= t('Autodiscover','Autodiscover') ?> <span class="mut ast" style="font-weight:400"></span></h4>
 <div class="orow" id="dent"><input class="en" placeholder="10.10.10.0/24" size="20" data-bwignore="true" autocomplete="off"><input class="ec" type="password" placeholder="<?= h(t('Community (standard)','Community (default)')) ?>" size="20" autocomplete="new-password" data-bwignore="true"><button type="button" class="btn sm" id="dadd"><?= t('Lägg till nät','Add network') ?></button></div>
-<div id="drows"><?php $dr=disc_rows(); foreach($dr as $ix=>$d): ?><div class="orow drow"><input type="hidden" name="disc_id[<?= $ix ?>]" value="<?= h($d['id']) ?>"><input name="disc_net[<?= $ix ?>]" value="<?= h($d['net']) ?>" placeholder="10.10.10.0/24" size="20"><input name="disc_comm[<?= $ix ?>]" type="password" value="<?= !empty($d['comm'])?'********':'' ?>" placeholder="<?= h(t('Community (standard)','Community (default)')) ?>" size="20" autocomplete="new-password" onfocus="this.select()"><button type="button" class="btn sm dscan"><?= t('Skanna','Scan') ?></button><button type="button" class="btn sm danger drm">✕</button></div><?php endforeach; ?></div>
+<div id="drows"><?php
+$dr=disc_rows();
+foreach($dr as $ix=>$d):
+?><div class="orow drow"><input type="hidden" name="disc_id[<?= $ix ?>]" value="<?= h($d['id']) ?>"><input name="disc_net[<?= $ix ?>]" value="<?= h($d['net']) ?>" placeholder="10.10.10.0/24" size="20"><input name="disc_comm[<?= $ix ?>]" type="password" value="<?= !empty($d['comm'])?'********':'' ?>" placeholder="<?= h(t('Community (standard)','Community (default)')) ?>" size="20" autocomplete="new-password" onfocus="this.select()"><button type="button" class="btn sm dscan"><?= t('Skanna','Scan') ?></button><button type="button" class="btn sm danger drm">✕</button></div><?php endforeach; ?></div>
 <label class="chk"><input type="checkbox" id="dping" checked> <?= t('Pinga först och skanna bara de som svarar (kryssa ur om enheterna blockerar ping)','Ping first and scan only the ones that reply (untick if the devices block ping)') ?></label>
 <div id="dres" style="margin-top:12px"></div>
-<script>(function(){var sec=document.getElementById('discsec'),st=sec.querySelector('.ast'),tm=null,busy2=false,cancel=false,again=false,box=document.getElementById('drows'),res=document.getElementById('dres'),en=LANG==='en',T=document.querySelector('input[name=t]').value,nx=box.children.length+100,KINDS=<?= json_encode(disc_kinds(),JSON_UNESCAPED_UNICODE) ?>,busy=false;
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function post(o){var b=new URLSearchParams();for(var k in o){if(Array.isArray(o[k]))o[k].forEach(function(v){b.append(k+'[]',v)});else b.set(k,o[k])}b.set('t',T);return fetch('api/discover.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()}).then(function(r){return r.json()})}
-function rowHtml(i){return '<input type="hidden" name="disc_id['+i+']" value=""><input name="disc_net['+i+']" placeholder="10.10.10.0/24" size="20"><input name="disc_comm['+i+']" type="password" size="20" autocomplete="new-password" placeholder="'+(en?'Community (default)':'Community (standard)')+'"><button type="button" class="btn sm dscan">'+(en?'Scan':'Skanna')+'</button><button type="button" class="btn sm danger drm">✕</button>'}
-function dsave(){if(busy2){again=true;return}busy2=true;var b=new URLSearchParams();b.set('t',T);b.set('a','save_disc');b.set('ajax','1');[].forEach.call(box.querySelectorAll('input'),function(i){if(i.name)b.append(i.name,i.value)});st.textContent=en?'Saving…':'Sparar…';
- return fetch('settings.php',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b.toString()}).then(function(r){return r.json()}).then(function(d){if(d.ok){st.textContent=d.bad?(en?'Saved – a network has an invalid format':'Sparat – ett nät har fel format'):(en?'Saved ✓':'Sparat ✓');var m=d.map||{};[].forEach.call(box.querySelectorAll('.drow'),function(r){var n=r.querySelector('[name^=disc_net]'),ix=n.name.replace(/\D/g,''),id=m[ix];if(id){r.querySelector('[name^=disc_id]').value=id;var c=r.querySelector('[name^=disc_comm]');if(c.value&&c.value!=='********')c.value='********'}})}else st.textContent=en?'Not saved':'Inte sparat'}).catch(function(){st.textContent=en?'Not saved':'Inte sparat'}).then(function(){busy2=false;if(again){again=false;dsave()}})}
-box.addEventListener('change',function(){clearTimeout(tm);tm=setTimeout(dsave,350)});
-document.getElementById('dadd').onclick=function(){var e=document.getElementById('dent'),n=e.querySelector('.en'),c=e.querySelector('.ec');if(!n.value.trim()){n.focus();return}var d=document.createElement('div');d.className='orow drow';d.innerHTML=rowHtml(nx++);d.querySelector('[name^=disc_net]').value=n.value.trim();d.querySelector('[name^=disc_comm]').value=c.value;box.appendChild(d);n.value='';c.value='';clearTimeout(tm);dsave()};
-box.addEventListener('click',function(e){var r=e.target.closest('.drow');if(!r)return;if(e.target.classList.contains('drm')){r.remove();clearTimeout(tm);dsave()}if(e.target.classList.contains('dscan'))scan(r)});
-function scan(r){if(busy)return;var net=r.querySelector('[name^=disc_net]').value.trim(),comm=r.querySelector('[name^=disc_comm]').value,id=r.querySelector('[name^=disc_id]').value;if(!net){res.innerHTML='<p class="mut">'+(en?'Enter a network first, for example 10.10.10.0/24.':'Ange ett nät först, till exempel 10.10.10.0/24.')+'</p>';return}
- busy=true;cancel=false;res.innerHTML='<p class="mut"><span id="dprog">'+(en?'Preparing…':'Förbereder…')+'</span> <button type="button" class="btn sm" id="dcancel">'+(en?'Cancel':'Avbryt')+'</button></p>';document.getElementById('dcancel').onclick=function(){cancel=true;this.disabled=true};post({a:'expand',net:net}).then(function(d){if(cancel){busy=false;res.innerHTML='';return}if(!d.ok){res.innerHTML='<p class="badt">'+esc(d.error)+'</p>';busy=false;return}
-  var ips=d.ips,chunks=[],found=[],done=0,fail=null,alive=0,pg=document.getElementById('dping').checked?1:0;for(var i=0;i<ips.length;i+=16)chunks.push(ips.slice(i,i+16));var q=chunks.slice(),pr=document.getElementById('dprog');
-  function upd(){pr.textContent=(en?'Scanning ':'Skannar ')+d.net+' … '+Math.min(done,ips.length)+'/'+ips.length+(pg?' ('+alive+(en?' replied to ping, ':' svarade på ping, ')+found.length+(en?' answered SNMP)':' svarade på SNMP)'):' ('+found.length+(en?' found)':' hittade)'))}upd();
-  function worker(){var c=q.shift();if(!c||fail||cancel)return Promise.resolve();return post({a:'scan',ips:c,comm:comm,id:id,ping:pg}).then(function(x){if(!x.ok)fail=x.error;else{found=found.concat(x.found);alive+=x.alive}done+=c.length;upd();return worker()}).catch(function(){fail=en?'Request failed':'Anropet misslyckades'})}
-  Promise.all([worker(),worker()]).then(function(){busy=false;if(cancel){res.innerHTML='<p class="mut">'+(en?'Scan cancelled.':'Skanningen avbröts.')+'</p>';return}if(fail){res.innerHTML='<p class="badt">'+esc(fail)+'</p>';return}show(found,d.net,comm,id)})})}
-function show(f,net,comm,id){f.sort(function(a,b){return a.ip.split('.').reduce(function(s,x){return s*256+ +x},0)-b.ip.split('.').reduce(function(s,x){return s*256+ +x},0)});
- if(!f.length){res.innerHTML='<p class="mut">'+(en?'No devices answered SNMP in ':'Inga enheter svarade på SNMP i ')+esc(net)+'.</p>';return}
- var h='<p><b>'+f.length+'</b> '+(en?'devices answered in ':'enheter svarade i ')+esc(net)+'.</p><table class="card"><tr><th></th><th>IP</th><th>'+(en?'Name':'Namn')+'</th><th>'+(en?'Description':'Beskrivning')+'</th><th>'+(en?'Add as':'Lägg till som')+'</th></tr>';
- f.forEach(function(x,i){var o='';for(var k in KINDS)o+='<option value="'+k+'"'+(k===x.guess.kind?' selected':'')+'>'+esc(KINDS[k])+'</option>';h+='<tr data-i="'+i+'"'+(x.exists?' class="dim"':'')+'><td><input type="checkbox" class="dsel"'+(x.exists?' disabled':' checked')+'></td><td>'+esc(x.ip)+'</td><td><input class="dnm" value="'+esc(x.name||x.ip)+'" size="22"'+(x.exists?' disabled':'')+'></td><td class="det" title="'+esc(x.descr)+'">'+esc(x.descr.slice(0,70))+'</td><td>'+(x.exists?'<small>'+(en?'already added':'redan tillagd')+'</small>':'<select class="dkind">'+o+'</select>')+'</td></tr>'});
- h+='</table><button type="button" class="btn" id="dgo">'+(en?'Add selected':'Lägg till valda')+'</button> <button type="button" class="btn" id="dclose">'+(en?'Cancel':'Avbryt')+'</button> <span id="dmsg" class="mut"></span>';res.innerHTML=h;document.getElementById('dclose').onclick=function(){res.innerHTML=''};
- document.getElementById('dgo').onclick=function(){var items=[];res.querySelectorAll('tr[data-i]').forEach(function(tr){var c=tr.querySelector('.dsel');if(!c||c.disabled||!c.checked)return;var x=f[+tr.getAttribute('data-i')];items.push({ip:x.ip,name:tr.querySelector('.dnm').value,kind:tr.querySelector('.dkind').value,descr:x.descr,oid:x.oid})});
-  if(!items.length)return;this.disabled=true;post({a:'add',items:JSON.stringify(items),comm:comm,id:id}).then(function(r){document.getElementById('dgo').disabled=false;var m=document.getElementById('dmsg');if(!r.ok){m.textContent=r.error;return}m.className=r.errors.length?'badt':'okt';m.textContent=r.added+(en?' device(s) added. ':' enhet(er) tillagda. ')+r.errors.join('; ');items.forEach(function(it){res.querySelectorAll('tr[data-i]').forEach(function(tr){if(f[+tr.getAttribute('data-i')].ip===it.ip){tr.classList.add('dim');tr.querySelectorAll('input,select').forEach(function(i){i.disabled=true})}})})})}}
-})();</script>
+<script>
+(function () {
+    var sec = document.getElementById('discsec'),
+        st = sec.querySelector('.ast'),
+        tm = null,
+        busy2 = false,
+        cancel = false,
+        again = false,
+        box = document.getElementById('drows'),
+        res = document.getElementById('dres'),
+        en = LANG === 'en',
+        T = document.querySelector('input[name=t]').value,
+        nx = box.children.length + 100,
+        KINDS = <?= json_encode(disc_kinds(),JSON_UNESCAPED_UNICODE) ?>,
+        busy = false;
+    function esc(s) {
+        return String(s).replace(/[&<>"]/g, function (c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+        });
+    }
+    function post(o) {
+        var b = new URLSearchParams();
+        for (var k in o) {
+            if (Array.isArray(o[k]))
+                o[k].forEach(function (v) {
+                    b.append(k + '[]', v);
+                });
+            else b.set(k, o[k]);
+        }
+        b.set('t', T);
+        return fetch('api/discover.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: b.toString()
+        }).then(function (r) {
+            return r.json();
+        });
+    }
+    function rowHtml(i) {
+        return (
+            '<input type="hidden" name="disc_id[' +
+            i +
+            ']" value=""><input name="disc_net[' +
+            i +
+            ']" placeholder="10.10.10.0/24" size="20"><input name="disc_comm[' +
+            i +
+            ']" type="password" size="20" autocomplete="new-password" placeholder="' +
+            (en ? 'Community (default)' : 'Community (standard)') +
+            '"><button type="button" class="btn sm dscan">' +
+            (en ? 'Scan' : 'Skanna') +
+            '</button><button type="button" class="btn sm danger drm">✕</button>'
+        );
+    }
+    function dsave() {
+        if (busy2) {
+            again = true;
+            return;
+        }
+        busy2 = true;
+        var b = new URLSearchParams();
+        b.set('t', T);
+        b.set('a', 'save_disc');
+        b.set('ajax', '1');
+        [].forEach.call(box.querySelectorAll('input'), function (i) {
+            if (i.name) b.append(i.name, i.value);
+        });
+        st.textContent = en ? 'Saving…' : 'Sparar…';
+        return fetch('settings.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: b.toString()
+        })
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (d) {
+                if (d.ok) {
+                    st.textContent = d.bad
+                        ? en
+                            ? 'Saved – a network has an invalid format'
+                            : 'Sparat – ett nät har fel format'
+                        : en
+                          ? 'Saved ✓'
+                          : 'Sparat ✓';
+                    var m = d.map || {};
+                    [].forEach.call(box.querySelectorAll('.drow'), function (r) {
+                        var n = r.querySelector('[name^=disc_net]'),
+                            ix = n.name.replace(/\D/g, ''),
+                            id = m[ix];
+                        if (id) {
+                            r.querySelector('[name^=disc_id]').value = id;
+                            var c = r.querySelector('[name^=disc_comm]');
+                            if (c.value && c.value !== '********') c.value = '********';
+                        }
+                    });
+                } else st.textContent = en ? 'Not saved' : 'Inte sparat';
+            })
+            .catch(function () {
+                st.textContent = en ? 'Not saved' : 'Inte sparat';
+            })
+            .then(function () {
+                busy2 = false;
+                if (again) {
+                    again = false;
+                    dsave();
+                }
+            });
+    }
+    box.addEventListener('change', function () {
+        clearTimeout(tm);
+        tm = setTimeout(dsave, 350);
+    });
+    document.getElementById('dadd').onclick = function () {
+        var e = document.getElementById('dent'),
+            n = e.querySelector('.en'),
+            c = e.querySelector('.ec');
+        if (!n.value.trim()) {
+            n.focus();
+            return;
+        }
+        var d = document.createElement('div');
+        d.className = 'orow drow';
+        d.innerHTML = rowHtml(nx++);
+        d.querySelector('[name^=disc_net]').value = n.value.trim();
+        d.querySelector('[name^=disc_comm]').value = c.value;
+        box.appendChild(d);
+        n.value = '';
+        c.value = '';
+        clearTimeout(tm);
+        dsave();
+    };
+    box.addEventListener('click', function (e) {
+        var r = e.target.closest('.drow');
+        if (!r) return;
+        if (e.target.classList.contains('drm')) {
+            r.remove();
+            clearTimeout(tm);
+            dsave();
+        }
+        if (e.target.classList.contains('dscan')) scan(r);
+    });
+    function scan(r) {
+        if (busy) return;
+        var net = r.querySelector('[name^=disc_net]').value.trim(),
+            comm = r.querySelector('[name^=disc_comm]').value,
+            id = r.querySelector('[name^=disc_id]').value;
+        if (!net) {
+            res.innerHTML =
+                '<p class="mut">' +
+                (en ? 'Enter a network first, for example 10.10.10.0/24.' : 'Ange ett nät först, till exempel 10.10.10.0/24.') +
+                '</p>';
+            return;
+        }
+        busy = true;
+        cancel = false;
+        res.innerHTML =
+            '<p class="mut"><span id="dprog">' +
+            (en ? 'Preparing…' : 'Förbereder…') +
+            '</span> <button type="button" class="btn sm" id="dcancel">' +
+            (en ? 'Cancel' : 'Avbryt') +
+            '</button></p>';
+        document.getElementById('dcancel').onclick = function () {
+            cancel = true;
+            this.disabled = true;
+        };
+        post({ a: 'expand', net: net }).then(function (d) {
+            if (cancel) {
+                busy = false;
+                res.innerHTML = '';
+                return;
+            }
+            if (!d.ok) {
+                res.innerHTML = '<p class="badt">' + esc(d.error) + '</p>';
+                busy = false;
+                return;
+            }
+            var ips = d.ips,
+                chunks = [],
+                found = [],
+                done = 0,
+                fail = null,
+                alive = 0,
+                pg = document.getElementById('dping').checked ? 1 : 0;
+            for (var i = 0; i < ips.length; i += 16) chunks.push(ips.slice(i, i + 16));
+            var q = chunks.slice(),
+                pr = document.getElementById('dprog');
+            function upd() {
+                pr.textContent =
+                    (en ? 'Scanning ' : 'Skannar ') +
+                    d.net +
+                    ' … ' +
+                    Math.min(done, ips.length) +
+                    '/' +
+                    ips.length +
+                    (pg
+                        ? ' (' +
+                          alive +
+                          (en ? ' replied to ping, ' : ' svarade på ping, ') +
+                          found.length +
+                          (en ? ' answered SNMP)' : ' svarade på SNMP)')
+                        : ' (' + found.length + (en ? ' found)' : ' hittade)'));
+            }
+            upd();
+            function worker() {
+                var c = q.shift();
+                if (!c || fail || cancel) return Promise.resolve();
+                return post({ a: 'scan', ips: c, comm: comm, id: id, ping: pg })
+                    .then(function (x) {
+                        if (!x.ok) fail = x.error;
+                        else {
+                            found = found.concat(x.found);
+                            alive += x.alive;
+                        }
+                        done += c.length;
+                        upd();
+                        return worker();
+                    })
+                    .catch(function () {
+                        fail = en ? 'Request failed' : 'Anropet misslyckades';
+                    });
+            }
+            Promise.all([worker(), worker()]).then(function () {
+                busy = false;
+                if (cancel) {
+                    res.innerHTML = '<p class="mut">' + (en ? 'Scan cancelled.' : 'Skanningen avbröts.') + '</p>';
+                    return;
+                }
+                if (fail) {
+                    res.innerHTML = '<p class="badt">' + esc(fail) + '</p>';
+                    return;
+                }
+                show(found, d.net, comm, id);
+            });
+        });
+    }
+    function show(f, net, comm, id) {
+        f.sort(function (a, b) {
+            return (
+                a.ip.split('.').reduce(function (s, x) {
+                    return s * 256 + +x;
+                }, 0) -
+                b.ip.split('.').reduce(function (s, x) {
+                    return s * 256 + +x;
+                }, 0)
+            );
+        });
+        if (!f.length) {
+            res.innerHTML =
+                '<p class="mut">' + (en ? 'No devices answered SNMP in ' : 'Inga enheter svarade på SNMP i ') + esc(net) + '.</p>';
+            return;
+        }
+        var h =
+            '<p><b>' +
+            f.length +
+            '</b> ' +
+            (en ? 'devices answered in ' : 'enheter svarade i ') +
+            esc(net) +
+            '.</p><table class="card"><tr><th></th><th>IP</th><th>' +
+            (en ? 'Name' : 'Namn') +
+            '</th><th>' +
+            (en ? 'Description' : 'Beskrivning') +
+            '</th><th>' +
+            (en ? 'Add as' : 'Lägg till som') +
+            '</th></tr>';
+        f.forEach(function (x, i) {
+            var o = '';
+            for (var k in KINDS)
+                o += '<option value="' + k + '"' + (k === x.guess.kind ? ' selected' : '') + '>' + esc(KINDS[k]) + '</option>';
+            h +=
+                '<tr data-i="' +
+                i +
+                '"' +
+                (x.exists ? ' class="dim"' : '') +
+                '><td><input type="checkbox" class="dsel"' +
+                (x.exists ? ' disabled' : ' checked') +
+                '></td><td>' +
+                esc(x.ip) +
+                '</td><td><input class="dnm" value="' +
+                esc(x.name || x.ip) +
+                '" size="22"' +
+                (x.exists ? ' disabled' : '') +
+                '></td><td class="det" title="' +
+                esc(x.descr) +
+                '">' +
+                esc(x.descr.slice(0, 70)) +
+                '</td><td>' +
+                (x.exists
+                    ? '<small>' + (en ? 'already added' : 'redan tillagd') + '</small>'
+                    : '<select class="dkind">' + o + '</select>') +
+                '</td></tr>';
+        });
+        h +=
+            '</table><button type="button" class="btn" id="dgo">' +
+            (en ? 'Add selected' : 'Lägg till valda') +
+            '</button> <button type="button" class="btn" id="dclose">' +
+            (en ? 'Cancel' : 'Avbryt') +
+            '</button> <span id="dmsg" class="mut"></span>';
+        res.innerHTML = h;
+        document.getElementById('dclose').onclick = function () {
+            res.innerHTML = '';
+        };
+        document.getElementById('dgo').onclick = function () {
+            var items = [];
+            res.querySelectorAll('tr[data-i]').forEach(function (tr) {
+                var c = tr.querySelector('.dsel');
+                if (!c || c.disabled || !c.checked) return;
+                var x = f[+tr.getAttribute('data-i')];
+                items.push({
+                    ip: x.ip,
+                    name: tr.querySelector('.dnm').value,
+                    kind: tr.querySelector('.dkind').value,
+                    descr: x.descr,
+                    oid: x.oid
+                });
+            });
+            if (!items.length) return;
+            this.disabled = true;
+            post({ a: 'add', items: JSON.stringify(items), comm: comm, id: id }).then(function (r) {
+                document.getElementById('dgo').disabled = false;
+                var m = document.getElementById('dmsg');
+                if (!r.ok) {
+                    m.textContent = r.error;
+                    return;
+                }
+                m.className = r.errors.length ? 'badt' : 'okt';
+                m.textContent = r.added + (en ? ' device(s) added. ' : ' enhet(er) tillagda. ') + r.errors.join('; ');
+                items.forEach(function (it) {
+                    res.querySelectorAll('tr[data-i]').forEach(function (tr) {
+                        if (f[+tr.getAttribute('data-i')].ip === it.ip) {
+                            tr.classList.add('dim');
+                            tr.querySelectorAll('input,select').forEach(function (i) {
+                                i.disabled = true;
+                            });
+                        }
+                    });
+                });
+            });
+        };
+    }
+})();
+</script>
 </div>
 </div>
-<?php elseif($v==='zabbix'): $zon=setting('zbx_active_on','0')==='1'; $zport=(int)setting('zbx_active_port',10051); $zbeat=time()-(int)setting('zbx_active_beat',0); $ztok=secret('zbx_active_token'); $zsrv=[]; $zerr='';
- try{ foreach(db()->query('SELECT s.id,s.name,s.host,s.zbx_host,(SELECT MAX(a.ts) FROM zbx_active a WHERE a.server_id=s.id) lastts,(SELECT COUNT(*) FROM zbx_active a WHERE a.server_id=s.id AND a.ts IS NOT NULL) n,(SELECT COUNT(*) FROM zbx_active a WHERE a.server_id=s.id) nk FROM servers s WHERE s.zbx_active=1 ORDER BY s.name') as $r) $zsrv[]=$r; }catch(Throwable $e){ $zerr=t('Kör sql/3.17.sql (Uppdatera-fliken) först.','Run sql/3.17.sql (Update tab) first.'); }
- $zhost=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP'; ?>
+<?php
+elseif($v==='zabbix'): $zon=setting('zbx_active_on','0')==='1';
+$zport=(int)setting('zbx_active_port',10051);
+$zbeat=time()-(int)setting('zbx_active_beat',0);
+$ztok=secret('zbx_active_token');
+$zsrv=[];
+$zerr='';
+try{
+    foreach(db()->query('SELECT s.id,s.name,s.host,s.zbx_host,(SELECT MAX(a.ts) FROM zbx_active a WHERE a.server_id=s.id) lastts,(SELECT COUNT(*) FROM zbx_active a WHERE a.server_id=s.id AND a.ts IS NOT NULL) n,(SELECT COUNT(*) FROM zbx_active a WHERE a.server_id=s.id) nk FROM servers s WHERE s.zbx_active=1 ORDER BY s.name') as $r) $zsrv[]=$r;
+}catch(Throwable $e){
+    $zerr=t('Kör sql/3.17.sql (Uppdatera-fliken) först.','Run sql/3.17.sql (Update tab) first.');
+}
+$zhost=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP';
+?>
 <h3>Zabbix agent – active</h3>
 <?php if($zerr): ?><p class="card badt"><?= h($zerr) ?></p><?php endif; ?>
-<p data-live class="card <?= ($zon&&$zbeat<60)?'okt':($zon?'badt':'') ?>"><?php if(!$zon) echo '○ '.t('Lyssnaren är avstängd.','The listener is switched off.'); elseif($zbeat<60) echo '● '.t('Lyssnaren körs (senast för '.$zbeat.' s sedan).','The listener is running (last seen '.$zbeat.' s ago).'); else echo '○ '.t('Lyssnaren svarar inte. Starta tjänsten: sudo systemctl enable --now vmmon-zabbix','The listener is not responding. Start the service: sudo systemctl enable --now vmmon-zabbix'); ?></p>
+<p data-live class="card <?= ($zon&&$zbeat<60)?'okt':($zon?'badt':'') ?>"><?php
+if(!$zon) echo '○ '.t('Lyssnaren är avstängd.','The listener is switched off.');
+elseif($zbeat<60) echo '● '.t('Lyssnaren körs (senast för '.$zbeat.' s sedan).','The listener is running (last seen '.$zbeat.' s ago).');
+else echo '○ '.t('Lyssnaren svarar inte. Starta tjänsten: sudo systemctl enable --now vmmon-zabbix','The listener is not responding. Start the service: sudo systemctl enable --now vmmon-zabbix');
+?></p>
 <form method="post" class="card" style="display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end"><?= csrf_field() ?><input type="hidden" name="a" value="save_zbx">
 <div style="flex:1 0 100%;display:flex;gap:8px;align-items:center"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="zbx_active_on" value="1"<?= $zon?' checked':'' ?> style="width:auto;margin:0"> <?= t('Ta emot data från Zabbix-agenter i active-läge','Accept data from Zabbix agents in active mode') ?></label><?= ib('I active-läge ansluter agenten till VM Monitor (port '.$zport.') i stället för tvärtom. Då behöver ingen port öppnas mot agenten, vilket passar servrar bakom NAT eller brandvägg. Passive (port 10050) fungerar som förut, och du väljer läge per server under Servrar → redigera.','In active mode the agent connects to VM Monitor (port '.$zport.') instead of the other way round. No port has to be opened towards the agent, which suits servers behind NAT or a firewall. Passive (port 10050) works as before, and you choose the mode per server under Servers → edit.') ?></div>
 <label class="f" style="width:110px"><?= t('Port','Port') ?><input name="zbx_active_port" type="number" min="1" max="65535" value="<?= $zport ?>"></label>
@@ -564,8 +1165,21 @@ HostMetadata=<?= h($ztok) ?></pre>
 <h3><?= t('Servrar i active-läge','Servers in active mode') ?></h3>
 <?php if(!$zsrv): ?><p class="mut"><?= t('Ingen server använder active-läge ännu.','No server uses active mode yet.') ?></p><?php else: ?>
 <table class="card"><tr><th><?= t('Server','Server') ?></th><th>IP</th><th>Hostname</th><th><?= t('Senaste kontakt','Last contact') ?></th><th><?= t('Senaste värde','Last value') ?></th><th><?= t('Nycklar med data / begärda','Keys with data / requested') ?></th></tr>
-<?php foreach($zsrv as $r): $ag=$r['lastts']?time()-(int)$r['lastts']:null; ?><tr><td><a href="server.php?id=<?= (int)$r['id'] ?>"><?= h($r['name']) ?></a></td><td><?= h($r['host']) ?></td><td><code><?= h($r['zbx_host']?:$r['name']) ?></code></td><?php $sn=json_decode((string)setting('zbx_seen_'.(int)$r['id'],''),true)?:null; $cg=$sn?time()-(int)$sn['ts']:null; ?><td class="<?= $cg!==null&&$cg<300?'okt':'badt' ?>"><?= $cg===null?t('ingen kontakt ännu','no contact yet'):t($cg.' s sedan',$cg.' s ago').' · '.h($sn['req'].($sn['info']?' ('.$sn['info'].')':'')) ?></td><td class="<?= $ag!==null&&$ag<300?'okt':'badt' ?>"><?= $ag===null?t('inget ännu','nothing yet'):t($ag.' s sedan',$ag.' s ago') ?></td><td><?= (int)$r['n'].' / '.(int)$r['nk'] ?></td></tr><?php endforeach; ?></table><?php endif; ?>
-<?php elseif($v==='traps'): require_once __DIR__.'/recv_lib.php'; $ron=time()-(int)setting('recv_beat',0)<40; $ri=json_decode((string)setting('recv_info',''),true)?:[]; $tp=(int)setting('trap_port',162); $sp=(int)setting('syslog_port',514); $v3=json_decode(secret('trap_v3'),true)?:[]; $rh=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP'; $SVN=sev_names(); $cn=$ri['cnt']??[]; ?>
+<?php foreach($zsrv as $r): $ag=$r['lastts']?time()-(int)$r['lastts']:null; ?><tr><td><a href="server.php?id=<?= (int)$r['id'] ?>"><?= h($r['name']) ?></a></td><td><?= h($r['host']) ?></td><td><code><?= h($r['zbx_host']?:$r['name']) ?></code></td><?php
+$sn=json_decode((string)setting('zbx_seen_'.(int)$r['id'],''),true)?:null;
+$cg=$sn?time()-(int)$sn['ts']:null;
+?><td class="<?= $cg!==null&&$cg<300?'okt':'badt' ?>"><?= $cg===null?t('ingen kontakt ännu','no contact yet'):t($cg.' s sedan',$cg.' s ago').' · '.h($sn['req'].($sn['info']?' ('.$sn['info'].')':'')) ?></td><td class="<?= $ag!==null&&$ag<300?'okt':'badt' ?>"><?= $ag===null?t('inget ännu','nothing yet'):t($ag.' s sedan',$ag.' s ago') ?></td><td><?= (int)$r['n'].' / '.(int)$r['nk'] ?></td></tr><?php endforeach; ?></table><?php endif; ?>
+<?php
+elseif($v==='traps'): require_once __DIR__.'/recv_lib.php';
+$ron=time()-(int)setting('recv_beat',0)<40;
+$ri=json_decode((string)setting('recv_info',''),true)?:[];
+$tp=(int)setting('trap_port',162);
+$sp=(int)setting('syslog_port',514);
+$v3=json_decode(secret('trap_v3'),true)?:[];
+$rh=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP';
+$SVN=sev_names();
+$cn=$ri['cnt']??[];
+?>
 <h3>SNMP traps + syslog</h3>
 <?php if(!extension_loaded('openssl')): ?><p class="card badt"><?= t('PHP-tillägget openssl saknas, så SNMPv3-traps med kryptering kan inte tas emot.','The PHP openssl extension is missing, so encrypted SNMPv3 traps cannot be received.') ?></p><?php endif; ?>
 <p data-live class="card <?= $ron?'okt':'badt' ?>"><?php if($ron): ?>● <?= t('Mottagaren körs','The receiver is running') ?> (<?= ($ri['trap']??0)?'trap UDP '.(int)$ri['trap']:t('trap avstängd','traps off') ?>, <?= ($ri['syslog']??0)?'syslog UDP '.(int)$ri['syslog']:t('syslog avstängd','syslog off') ?><?= !empty($ri['tcp'])?', syslog TCP '.(int)$ri['tcp'].' ('.(int)($ri['tcpc']??0).' '.t('anslutningar','connections').')':'' ?>)<?php if($cn): ?> – <?= (int)($cn['trap']??0) ?> traps, <?= (int)($cn['syslog']??0) ?> syslog <?= t('sedan start','since start') ?><?= !empty($cn['drop'])?', '.(int)$cn['drop'].' '.t('släppta (för många)','dropped (too many)'):'' ?><?= !empty($cn['ignored'])?', '.(int)$cn['ignored'].' '.t('filtrerade','filtered'):'' ?><?= !empty($cn['bad'])?', '.(int)$cn['bad'].' '.t('ej godkända','rejected'):'' ?><?php endif; ?><?php if(!empty($ri['err'])): ?><br><span class="badt"><?= h($ri['err']) ?></span><?php endif; ?>
@@ -590,8 +1204,27 @@ HostMetadata=<?= h($ztok) ?></pre>
 <p class="mut"><?= t('Rader utan användarnamn sparas inte. Endast SHA/MD5 med AES-128 eller DES stöds; AES-192/256 stöds inte.','Rows without a user name are not saved. Only SHA/MD5 with AES-128 or DES is supported; AES-192/256 is not.') ?></p>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
 <h3><?= t('Lagring','Storage') ?></h3>
-<?php $lst=null; $lc=json_decode((string)setting('log_stat_cache',''),true); if(is_array($lc)&&time()-(int)($lc['t']??0)<120&&isset($lc['v'])&&!isset($_GET['fresh'])) $lst=$lc['v']; else try{ $pi=log_part_info(); $ti=db()->query("SELECT TABLE_ROWS r,DATA_LENGTH d,INDEX_LENGTH i FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='log_events'")->fetch(); $old=db()->query('SELECT ts FROM log_events ORDER BY id LIMIT 1')->fetchColumn(); $d1=(int)db()->query('SELECT COUNT(*) FROM log_events WHERE ts>=NOW()-INTERVAL 1 DAY')->fetchColumn(); $lst=['pi'=>$pi,'ti'=>$ti,'old'=>$old,'d1'=>$d1]; set_setting('log_stat_cache',json_encode(['t'=>time(),'v'=>$lst])); }catch(Throwable $e){ $lst=null; } ?>
-<?php if(!$lst||!$lst['ti']): ?><p class="mut"><?= t('Ingen lagringsstatistik ännu (tabellen log_events saknas eller är tom).','No storage statistics yet (the log_events table is missing or empty).') ?></p><?php else: $mb=($lst['ti']['d']+$lst['ti']['i'])/1048576; $days=$lst['old']?max(1,(time()-strtotime($lst['old']))/86400):1; $kp=(int)setting('log_keep',30); $perday=$mb/$days; ?>
+<?php
+$lst=null;
+$lc=json_decode((string)setting('log_stat_cache',''),true);
+if(is_array($lc)&&time()-(int)($lc['t']??0)<120&&isset($lc['v'])&&!isset($_GET['fresh'])) $lst=$lc['v'];
+else try{
+    $pi=log_part_info();
+    $ti=db()->query("SELECT TABLE_ROWS r,DATA_LENGTH d,INDEX_LENGTH i FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='log_events'")->fetch();
+    $old=db()->query('SELECT ts FROM log_events ORDER BY id LIMIT 1')->fetchColumn();
+    $d1=(int)db()->query('SELECT COUNT(*) FROM log_events WHERE ts>=NOW()-INTERVAL 1 DAY')->fetchColumn();
+    $lst=['pi'=>$pi,'ti'=>$ti,'old'=>$old,'d1'=>$d1];
+    set_setting('log_stat_cache',json_encode(['t'=>time(),'v'=>$lst]));
+}catch(Throwable $e){
+    $lst=null;
+}
+?>
+<?php if(!$lst||!$lst['ti']): ?><p class="mut"><?= t('Ingen lagringsstatistik ännu (tabellen log_events saknas eller är tom).','No storage statistics yet (the log_events table is missing or empty).') ?></p><?php
+else: $mb=($lst['ti']['d']+$lst['ti']['i'])/1048576;
+$days=$lst['old']?max(1,(time()-strtotime($lst['old']))/86400):1;
+$kp=(int)setting('log_keep',30);
+$perday=$mb/$days;
+?>
 <table class="card" style="max-width:640px"><tr><td><?= t('Antal händelser (ungefär)','Events (approx.)') ?></td><td><?= number_format((int)$lst['ti']['r'],0,',',' ') ?></td></tr>
 <tr><td><?= t('Storlek (data + index)','Size (data + index)') ?></td><td><?= $mb>=1024?round($mb/1024,2).' GB':round($mb).' MB' ?></td></tr>
 <tr><td><?= t('Äldsta händelse','Oldest event') ?></td><td><?= h((string)$lst['old']) ?> (<?= round($days,1) ?> <?= t('dygn','days') ?>)</td></tr>
@@ -599,12 +1232,63 @@ HostMetadata=<?= h($ztok) ?></pre>
 <tr><td><?= t('Beräknad storlek vid ','Estimated size at ') ?><?= $kp ?> <?= t('dagar','days') ?></td><td><?= $days<2?t('för tidigt att beräkna (behöver minst ett par dygn data)','too early to estimate (needs at least a couple of days of data)'):(($perday*$kp)>=1024?round($perday*$kp/1024,1).' GB':round($perday*$kp).' MB') ?></td></tr>
 <tr><td><?= t('Partitioner per dygn','Daily partitions') ?></td><td class="<?= $lst['pi']?'okt':'badt' ?>"><?= $lst['pi']?count($lst['pi']['parts']).' '.t('st','pcs'):t('Nej – kör den senaste SQL-filen (Uppdatera-fliken) så blir tabellen partitionerad. Tills dess raderas gamla rader i omgångar, vilket är långsammare.','No – run the latest SQL file (Update tab) to partition the table. Until then old rows are deleted in batches, which is slower.') ?></td></tr></table>
 <p class="mut"><?= t('Tips för stora volymer (MariaDB/MySQL, i serverns konfiguration): sätt innodb_buffer_pool_size till så mycket minne du kan avvara, innodb_flush_log_at_trx_commit=2 ger snabbare skrivning (men du kan förlora den sista sekunden vid strömavbrott) och lägg databasen på snabb disk. Höj även net.core.rmem_max (till exempel 16777216) så att mottagaren kan ha en stor mottagningsbuffert och inte tappar rader vid toppar.','Tips for large volumes (MariaDB/MySQL, in the server configuration): set innodb_buffer_pool_size to as much memory as you can spare, innodb_flush_log_at_trx_commit=2 gives faster writes (but you may lose the last second on a power failure) and put the database on fast disk. Also raise net.core.rmem_max (for example 16777216) so the receiver can use a large receive buffer and does not lose lines during bursts.') ?></p><?php endif; ?>
-<?php elseif($v==='mibs'): $mf=[]; $mn=0; $mq=trim((string)($_GET['q']??'')); $mr=[]; try{ $mf=db()->query('SELECT id,module,fname,n,uploaded FROM mib_files ORDER BY module')->fetchAll();
-  if($mq!==''){ if(preg_match('/^\.?\d+(\.\d+)*$/',$mq)){ $o=ltrim($mq,'.'); $st=db()->prepare('SELECT * FROM mib_names WHERE oid=? OR oid LIKE ? ORDER BY oid LIMIT 100'); $st->execute([$o,$o.'.%']); } else { $st=db()->prepare('SELECT * FROM mib_names WHERE name LIKE ? ORDER BY name LIMIT 100'); $st->execute(['%'.addcslashes($mq,'%_\\').'%']); } $mr=$st->fetchAll(); } }catch(Throwable $e){ echo '<p class="card badt">'.t('Tabellerna för MIB saknas – kör senaste SQL-filen under Uppdatera.','The MIB tables are missing – run the latest SQL file on the Update tab.').'</p>'; }
-  $have=[]; foreach($mf as $x) $have[$x['module']]=1; $miss=[]; $std=['SNMPv2-SMI','SNMPv2-TC','SNMPv2-CONF','SNMPv2-MIB','RFC1155-SMI','RFC-1212','RFC-1215','RFC1065-SMI','RFC1213-MIB','RFC-1213','RFC1315-MIB'];
-  $mk=md5(setting('mib_ver','0').'|'.implode(',',array_column($mf,'id'))); $mc=json_decode((string)setting('mib_miss_cache',''),true); $nc=json_decode((string)setting('mib_n_cache',''),true); if(is_array($nc)&&($nc['k']??'')===$mk) $mn=(int)$nc['n']; else { try{ $mn=(int)db()->query('SELECT COUNT(*) FROM mib_names')->fetchColumn(); set_setting('mib_n_cache',json_encode(['k'=>$mk,'n'=>$mn])); }catch(Throwable $e){} }
-  if(is_array($mc)&&($mc['k']??'')===$mk) $miss=(array)($mc['v']??[]); else { try{ $imps=[]; try{ foreach(db()->query("SELECT JSON_EXTRACT(defs,'$.imports') imp FROM mib_files") as $x){ $j=json_decode((string)$x['imp'],true); $imps[]=is_array($j)?$j:[]; } }catch(Throwable $e){ $imps=[]; foreach(db()->query('SELECT defs FROM mib_files') as $x){ $j=json_decode((string)$x['defs'],true); $imps[]=$j['imports']??[]; } }
-   foreach($imps as $l) foreach($l as $im) if(!isset($have[$im])&&!in_array($im,$std,true)) $miss[$im]=($miss[$im]??0)+1; arsort($miss); set_setting('mib_miss_cache',json_encode(['k'=>$mk,'v'=>$miss])); }catch(Throwable $e){} } ?>
+<?php
+elseif($v==='mibs'): $mf=[];
+$mn=0;
+$mq=trim((string)($_GET['q']??''));
+$mr=[];
+try{
+    $mf=db()->query('SELECT id,module,fname,n,uploaded FROM mib_files ORDER BY module')->fetchAll();
+    if($mq!==''){
+        if(preg_match('/^\.?\d+(\.\d+)*$/',$mq)){
+            $o=ltrim($mq,'.');
+            $st=db()->prepare('SELECT * FROM mib_names WHERE oid=? OR oid LIKE ? ORDER BY oid LIMIT 100');
+            $st->execute([$o,$o.'.%']);
+        } else {
+            $st=db()->prepare('SELECT * FROM mib_names WHERE name LIKE ? ORDER BY name LIMIT 100');
+            $st->execute(['%'.addcslashes($mq,'%_\\').'%']);
+        }
+        $mr=$st->fetchAll();
+    }
+}catch(Throwable $e){
+    echo '<p class="card badt">'.t('Tabellerna för MIB saknas – kör senaste SQL-filen under Uppdatera.','The MIB tables are missing – run the latest SQL file on the Update tab.').'</p>';
+}
+$have=[];
+foreach($mf as $x) $have[$x['module']]=1;
+$miss=[];
+$std=['SNMPv2-SMI','SNMPv2-TC','SNMPv2-CONF','SNMPv2-MIB','RFC1155-SMI','RFC-1212','RFC-1215','RFC1065-SMI','RFC1213-MIB','RFC-1213','RFC1315-MIB'];
+$mk=md5(setting('mib_ver','0').'|'.implode(',',array_column($mf,'id')));
+$mc=json_decode((string)setting('mib_miss_cache',''),true);
+$nc=json_decode((string)setting('mib_n_cache',''),true);
+if(is_array($nc)&&($nc['k']??'')===$mk) $mn=(int)$nc['n'];
+else {
+    try{
+        $mn=(int)db()->query('SELECT COUNT(*) FROM mib_names')->fetchColumn();
+        set_setting('mib_n_cache',json_encode(['k'=>$mk,'n'=>$mn]));
+    }catch(Throwable $e){}
+}
+if(is_array($mc)&&($mc['k']??'')===$mk) $miss=(array)($mc['v']??[]);
+else {
+    try{
+        $imps=[];
+        try{
+            foreach(db()->query("SELECT JSON_EXTRACT(defs,'$.imports') imp FROM mib_files") as $x){
+                $j=json_decode((string)$x['imp'],true);
+                $imps[]=is_array($j)?$j:[];
+            }
+        }catch(Throwable $e){
+            $imps=[];
+            foreach(db()->query('SELECT defs FROM mib_files') as $x){
+                $j=json_decode((string)$x['defs'],true);
+                $imps[]=$j['imports']??[];
+            }
+        }
+        foreach($imps as $l) foreach($l as $im) if(!isset($have[$im])&&!in_array($im,$std,true)) $miss[$im]=($miss[$im]??0)+1;
+        arsort($miss);
+        set_setting('mib_miss_cache',json_encode(['k'=>$mk,'v'=>$miss]));
+    }catch(Throwable $e){}
+}
+?>
 <h3><?= t('MIB-filer','MIB files') ?></h3>
 <p class="card"><?= t('Ladda upp tillverkarens MIB-filer (.mib, .my, .txt eller en .zip med flera). Många MIB:ar bygger på andra: ladda upp även de som listas som saknade.','Upload the vendor MIB files (.mib, .my, .txt or a .zip with many). Many MIBs depend on others: also upload the ones listed as missing.') ?><br><span class="mut"><?= $mn ?> <?= t('namn kända','names known') ?> · <?= t('max uppladdning','upload limit') ?> <?= h(ini_get('upload_max_filesize')) ?> / <?= h(ini_get('post_max_size')) ?></span></p>
 <?php if(!$mf&&setting('mib_seeded','')!=='1'): ?><p class="card warnt"><?= t('Inga MIB-filer inlästa än. De medföljande läses in automatiskt av bakgrundsprocessen, eller klicka här:','No MIB files loaded yet. The bundled ones are loaded automatically by the background service, or click here:') ?></p><?php endif; ?>
@@ -614,10 +1298,23 @@ HostMetadata=<?= h($ztok) ?></pre>
 <h3><?= t('Sök namn / OID','Look up name / OID') ?></h3>
 <form method="get" class="card inline"><input type="hidden" name="v" value="mibs"><input name="q" value="<?= h($mq) ?>" placeholder="ifOperStatus / 1.3.6.1.4.1.11…" size="40"> <button class="btn"><?= t('Sök','Search') ?></button> <span class="mut"><?= t('Hitta numeriskt OID för egna SNMP-värden (Inställningar → SNMP).','Find the numeric OID for custom SNMP values (Settings → SNMP).') ?></span></form>
 <?php if($mq!==''): ?><div class="tw"><table class="card"><tr><th>OID</th><th><?= t('Namn','Name') ?></th><th>MIB</th><th><?= t('Typ','Type') ?></th><th><?= t('Värden','Values') ?></th></tr>
-<?php foreach($mr as $x): $en=$x['enums']?json_decode($x['enums'],true):[]; $et=[]; foreach((array)$en as $k=>$nm) $et[]=$nm.'='.$k; ?><tr><td><code><?= h($x['oid']) ?></code></td><td><?= h($x['name']) ?></td><td><?= h($x['module']) ?></td><td><?= ['n'=>t('Notifiering','Notification'),'o'=>t('Objekt','Object'),'i'=>t('Nod','Node')][$x['kind']]??'' ?></td><td><?= h(implode(', ',$et)) ?></td></tr><?php endforeach; if(!$mr): ?><tr><td colspan="5"><?= t('Inga träffar.','No matches.') ?></td></tr><?php endif; ?></table></div><?php endif; ?>
+<?php
+foreach($mr as $x): $en=$x['enums']?json_decode($x['enums'],true):[];
+$et=[];
+foreach((array)$en as $k=>$nm) $et[]=$nm.'='.$k;
+?><tr><td><code><?= h($x['oid']) ?></code></td><td><?= h($x['name']) ?></td><td><?= h($x['module']) ?></td><td><?= ['n'=>t('Notifiering','Notification'),'o'=>t('Objekt','Object'),'i'=>t('Nod','Node')][$x['kind']]??'' ?></td><td><?= h(implode(', ',$et)) ?></td></tr><?php
+endforeach;
+if(!$mr):
+?><tr><td colspan="5"><?= t('Inga träffar.','No matches.') ?></td></tr><?php endif; ?></table></div><?php endif; ?>
 <?php if($mf): ?><details<?= $mq===''?'':'' ?>><summary><b><?= t('Uppladdade MIB-filer','Uploaded MIB files') ?> (<?= count($mf) ?>)</b></summary><div class="tw"><table class="card"><tr><th>Module</th><th><?= t('Fil','File') ?></th><th><?= t('Definitioner','Definitions') ?></th><th><?= t('Uppladdad','Uploaded') ?></th><th></th></tr>
 <?php foreach($mf as $x): ?><tr><td><?= h($x['module']) ?></td><td><?= h($x['fname']) ?></td><td><?= (int)$x['n'] ?></td><td><?= h($x['uploaded']) ?></td><td><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_del"><input type="hidden" name="id" value="<?= (int)$x['id'] ?>"><button class="btn sm" onclick="return confirm('<?= h(t('Ta bort denna MIB?','Remove this MIB?')) ?>')"><?= t('Ta bort','Remove') ?></button></form></td></tr><?php endforeach; ?></table></div></details><?php endif; ?>
-<?php elseif($v==='api'): require_once 'api_lib.php'; $ok=api_tokens_ok(); $bu=base_url().'api/v1.php'; $nt=$_SESSION['api_new']??''; unset($_SESSION['api_new']); ?>
+<?php
+elseif($v==='api'): require_once 'api_lib.php';
+$ok=api_tokens_ok();
+$bu=base_url().'api/v1.php';
+$nt=$_SESSION['api_new']??'';
+unset($_SESSION['api_new']);
+?>
 <h3>API</h3>
 <p class="mut"><?= t('Skrivskyddat REST/JSON-API','Read-only REST/JSON API') ?></p>
 <?php if(!$ok): ?><p class="card badt"><?= t('Tabellen api_tokens saknas – kör sql/3.17.sql (Uppdatera-fliken) först.','The api_tokens table is missing – run sql/3.17.sql (Update tab) first.') ?></p><?php else: ?>
@@ -676,8 +1373,39 @@ curl -H "Authorization: Bearer TOKEN" "<?= h($bu) ?>?r=series&amp;metric=cpu&amp
 <div class="inline" style="margin-top:10px"><?= f(t('API-användare / konto (Basic auth, valfritt)','API user / account (Basic auth, optional)'),'sms_user','') ?><?= sf(t('API-lösenord / token','API password / token'),'sms_pass') ?>
 <?= f(t('Header-namn (valfritt)','Header name (optional)'),'sms_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'sms_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_ts" class="btn sm"><?= t('Skicka test-SMS','Send test SMS') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
-<script>(function(){var p=document.getElementById('smsp');if(!p)return;var P={'46elks':{u:'https://api.46elks.com/a1/sms',m:'POST',f:'form',b:'from={from}&to={to}&message={message}'},twilio:{u:'https://api.twilio.com/2010-04-01/Accounts/DITT_ACCOUNT_SID/Messages.json',m:'POST',f:'form',b:'From={from}&To={to}&Body={message}'},generic:{u:'https://api.exempel.se/sms',m:'POST',f:'json',b:'{"from":"{from}","to":"{to}","text":"{message}"}'}};
-p.onchange=function(){var x=P[p.value];if(!x)return;var q=function(n){return document.querySelector('[name='+n+']')};q('sms_url').value=x.u;q('sms_method').value=x.m;q('sms_format').value=x.f;q('sms_body').value=x.b;if(p.value!=='generic')alert(LANG==='en'?'Enter API username/password (46elks) or Account SID + Auth Token (Twilio) in the API user/password fields, and the sender and recipients (E.164, +46…).':'Fyll i API-användare/lösenord (46elks) eller Account SID + Auth Token (Twilio) i fälten för API-användare/lösenord, samt avsändare och mottagare (E.164, +46…).')}})();</script></div>
+<script>
+(function () {
+    var p = document.getElementById('smsp');
+    if (!p) return;
+    var P = {
+        '46elks': { u: 'https://api.46elks.com/a1/sms', m: 'POST', f: 'form', b: 'from={from}&to={to}&message={message}' },
+        twilio: {
+            u: 'https://api.twilio.com/2010-04-01/Accounts/DITT_ACCOUNT_SID/Messages.json',
+            m: 'POST',
+            f: 'form',
+            b: 'From={from}&To={to}&Body={message}'
+        },
+        generic: { u: 'https://api.exempel.se/sms', m: 'POST', f: 'json', b: '{"from":"{from}","to":"{to}","text":"{message}"}' }
+    };
+    p.onchange = function () {
+        var x = P[p.value];
+        if (!x) return;
+        var q = function (n) {
+            return document.querySelector('[name=' + n + ']');
+        };
+        q('sms_url').value = x.u;
+        q('sms_method').value = x.m;
+        q('sms_format').value = x.f;
+        q('sms_body').value = x.b;
+        if (p.value !== 'generic')
+            alert(
+                LANG === 'en'
+                    ? 'Enter API username/password (46elks) or Account SID + Auth Token (Twilio) in the API user/password fields, and the sender and recipients (E.164, +46…).'
+                    : 'Fyll i API-användare/lösenord (46elks) eller Account SID + Auth Token (Twilio) i fälten för API-användare/lösenord, samt avsändare och mottagare (E.164, +46…).'
+            );
+    };
+})();
+</script></div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
 <form id="f_tm" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test"></form>
 <form id="f_tt" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_tg"></form>
@@ -685,6 +1413,36 @@ p.onchange=function(){var x=P[p.value];if(!x)return;var q=function(n){return doc
 <form id="f_tsg" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_signal"></form>
 <form id="f_ts" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_sms"></form>
 <?php endif; ?>
-<script>document.querySelectorAll('form input:not([type=hidden]):not([type=checkbox]),form select').forEach(function(i){i.setAttribute('data-bwignore','true');i.setAttribute('data-1p-ignore','');i.setAttribute('data-lpignore','true');i.setAttribute('data-form-type','other');if(i.type==='password'||!i.autocomplete)i.setAttribute('autocomplete',i.type==='password'?'new-password':'off')})</script>
-<script>(function(){var L=document.querySelectorAll('[data-live]');if(!L.length||!window.fetch||!window.DOMParser)return;setInterval(function(){if(document.hidden)return;fetch(location.href,{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){if(!t)return;var d=new DOMParser().parseFromString(t,'text/html').querySelectorAll('[data-live]');if(d.length!==L.length)return;[].forEach.call(L,function(e,i){if(e.innerHTML!==d[i].innerHTML)e.innerHTML=d[i].innerHTML;if(e.className!==d[i].className)e.className=d[i].className})}).catch(function(){})},10000)})();</script>
+<script>
+document.querySelectorAll('form input:not([type=hidden]):not([type=checkbox]),form select').forEach(function (i) {
+    i.setAttribute('data-bwignore', 'true');
+    i.setAttribute('data-1p-ignore', '');
+    i.setAttribute('data-lpignore', 'true');
+    i.setAttribute('data-form-type', 'other');
+    if (i.type === 'password' || !i.autocomplete) i.setAttribute('autocomplete', i.type === 'password' ? 'new-password' : 'off');
+});
+</script>
+<script>
+(function () {
+    var L = document.querySelectorAll('[data-live]');
+    if (!L.length || !window.fetch || !window.DOMParser) return;
+    setInterval(function () {
+        if (document.hidden) return;
+        fetch(location.href, { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (r) {
+                return r.ok ? r.text() : '';
+            })
+            .then(function (t) {
+                if (!t) return;
+                var d = new DOMParser().parseFromString(t, 'text/html').querySelectorAll('[data-live]');
+                if (d.length !== L.length) return;
+                [].forEach.call(L, function (e, i) {
+                    if (e.innerHTML !== d[i].innerHTML) e.innerHTML = d[i].innerHTML;
+                    if (e.className !== d[i].className) e.className = d[i].className;
+                });
+            })
+            .catch(function () {});
+    }, 10000);
+})();
+</script>
 <?php bottom();

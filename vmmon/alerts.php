@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -267,7 +268,8 @@ function pbox($id,$for,$name,$emode,$list){
 $gp=setting('alerts_paused_until','');
 $gpaused=$gp!==''&&(bool)db()->query('SELECT '.db()->quote($gp).'>NOW()')->fetchColumn();
 top(t('Larm','Alert'));
-flash();?>
+flash();
+?>
 <h2><?= t('Larm','Alert') ?></h2>
 <?php alert_tabs('rules'); ?>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?>
@@ -281,47 +283,130 @@ flash();?>
 <div class="card" id="rpanel" style="display:<?= $ed?'block':'none' ?>"><h3 style="margin-top:0"><?= $ed?t('Ändra larmregel','Edit alert rule'):t('Ny larmregel','New alert rule') ?></h3>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save"><input type="hidden" name="rid" value="<?= $ed['id']??0 ?>">
 <label class="f" style="max-width:420px;margin-bottom:12px"><?= t('Namn (valfritt – annars skapas det av regeln)','Name (optional – otherwise generated from the rule)') ?><input name="rname" maxlength="100" value="<?= h($ed['name']??'') ?>" placeholder="<?= h(t('t.ex. Brute force mot RDP','e.g. RDP brute force')) ?>"></label>
-<div class="row2"><label class="f"><b>1.</b> <?= t('Vad ska larma?','What should trigger the alert?') ?><select name="metric" id="rtype"><?php foreach($grp as $gl=>$ms){ echo '<optgroup label="'.h($gl).'">'; foreach($ms as $k) echo '<option value="'.$k.'"'.(($ed['metric']??'cpu')===$k?' selected':'').'>'.h($M[$k]).'</option>'; echo '</optgroup>'; } ?></select></label>
+<div class="row2"><label class="f"><b>1.</b> <?= t('Vad ska larma?','What should trigger the alert?') ?><select name="metric" id="rtype"><?php
+foreach($grp as $gl=>$ms){
+    echo '<optgroup label="'.h($gl).'">';
+    foreach($ms as $k) echo '<option value="'.$k.'"'.(($ed['metric']??'cpu')===$k?' selected':'').'>'.h($M[$k]).'</option>';
+    echo '</optgroup>';
+}
+?></select></label>
 <label class="f" data-for="log_event cpu mem swap hw_temp hw_fan disk check_ms ha_unavail nw_temp st_temp bmc_temp smart_temp net_err net_drop net_crc net_util hv_cpu hv_mem hv_storage hv_vm_cpu hv_vm_mem"><span id="thl"></span><input name="threshold" type="number" min="0" step="any" value="<?= h($ed['threshold']??85) ?>" style="width:140px"></label></div>
 <div class="row2"><b>2.</b> <span class="mut"><?= t('Vad ska regeln gälla?','What should the rule apply to?') ?></span></div>
-<?php $GHTML=''; if($DGL){ $GHTML=''; foreach($DGL as $g) $GHTML.='<label class="pl"><input type="checkbox" name="tg[]" value="'.(int)$g['id'].'"'.(in_array((int)$g['id'],$tg['g'],true)?' checked':'').'> 🗂️ '.h($g['name']).'</label>'; }
- $ICO=['srv'=>'💻','hv'=>'🖥️','nw'=>'🔌','st'=>'🗄️','bmc'=>'🎛️','svc'=>'🌐'];
- $TYN=['srv'=>t('Servrar','Servers'),'hv'=>t('Virtualisering','Virtualization'),'nw'=>t('Nätverk','Network'),'st'=>t('Lagring','Storage'),'bmc'=>'BMC'];
- $dlist=function($cats,$ha=false,$fw=false) use($servers,$ST,$tg,$haIds,$ICO,$TYN){ $o=''; foreach($cats as $cc){ $b=''; $arr=array_filter($servers,fn($s)=>dev_cat($s)===$cc&&!($fw&&$cc==='nw'&&!in_array($s['nw_role']??'',['firewall','cloudkey'],true))); usort($arr,fn($a,$c)=>strcasecmp((string)$ST[$a['id']],(string)$ST[$c['id']])); foreach($arr as $s){ $b.='<label class="pl"'.($ha&&(strpos((string)$s['info'],'"ha":{')!==false||in_array($s['id'],$haIds??[]))?' data-ha="1"':'').'><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.$ICO[$cc].' '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>'; } if($b!=='') $o.=(count($cats)>1?'<div class="zkh">'.$ICO[$cc].' '.h($TYN[$cc]).'</div>':'').$b; } return $o; };
- $none=fn($sv)=>'<span class="mut">'.t('Inga '.$sv[0].' ännu.','No '.$sv[1].' yet.').'</span>';
- echo '<div class="pickbox" id="p_sys" data-for="sys_worker sys_zbx sys_recv"><span class="mut">'.t('Gäller VM Monitor själv, ingen enhet att välja. Ange ”hur länge” nedan: larmet skickas när tjänsten har varit borta så länge. Regeln kontrolleras av workern, av Zabbix-lyssnaren och av öppna webbläsare, så att en stoppad worker kan upptäckas av de andra.','Applies to VM Monitor itself, there is no device to choose. Set “for how long” below: the alert is sent once the service has been gone that long. The rule is checked by the worker, the Zabbix listener and open browsers, so a stopped worker can be noticed by the others.').'</span></div>';
- echo pbox('p_log','log_event','',$emode,$dlist(['srv','hv','nw','st','bmc'])?:$none(['enheter','devices']));
- echo pbox('p_off','offline','',$emode,$dlist(['srv'])?:$none(['servrar','servers']));
- echo pbox('p_cpu','cpu mem users','',$emode,$dlist(['srv','hv','nw','st'])?:$none(['servrar eller enheter','servers or devices']));
- echo pbox('p_hw','swap hw_temp hw_fan','',$emode,$dlist(['srv','hv'])?:$none(['servrar eller hosts','servers or hosts']));
- echo pbox('p_disk','disk','',$emode,$dlist(['srv','hv','nw','st'],false,true)?:$none(['servrar, hosts eller lagringsenheter','servers, hosts or storage devices']));
- echo pbox('p_smart','smart smart_temp','',$emode,$dlist(['srv','hv','st'])?:$none(['servrar, hosts eller lagringsenheter','servers, hosts or storage devices']));
- echo pbox('p_snmp','src_snmp','',$emode,$dlist(['srv','hv','nw','st','bmc'])?:$none(['enheter','devices']));
- echo pbox('p_srv','src_zabbix zbx src_pbs ha_state ha_supported ha_updates ha_unavail','',$emode,$dlist(['srv','hv'],true)?:$none(['servrar','servers']));
- $cl=''; $srvs=$servers; $ord=array_flip(['srv','hv','nw','st','bmc','svc']); usort($srvs,fn($a,$b)=>(($ord[dev_cat($a)]??9)<=>($ord[dev_cat($b)]??9))?:strcasecmp((string)$ST[$a['id']],(string)$ST[$b['id']])); foreach($srvs as $s){ $its=array_filter($checks,fn($c)=>$c['server_id']==$s['id']); if(!$its) continue; $svc=(int)$s['is_services']===1; $ic=$ICO[dev_cat($s)];
-  $cl.='<label class="pl hd"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.$ic.' '.h($svc?t('Fristående tjänster','Standalone services'):$ST[$s['id']]).' <small>('.t('alla tjänster, även nya','all services, including new ones').')</small></label>';
-  foreach($its as $c) $cl.='<label class="pl in"><input type="checkbox" name="tc[]" value="'.$c['id'].'"'.(in_array((int)$c['id'],$tg['c'],true)?' checked':'').'> '.$ic.' '.h($CK[$c['id']]).'</label>'; }
- echo pbox('p_chk','check check_ms','mode_chk',$emode,$cl?:'<span class="mut">'.t('Inga tjänster ännu.','No services yet.').'</span>');
- $il=''; $by=[]; foreach($nifs as $i) $by[$i['server_id']][]=$i; $NWI=[]; foreach($servers as $s) $NWI[$s['id']]=$ICO[dev_cat($s)];
- $ord=array_flip(['srv','hv','nw','st','bmc']); uksort($by,function($a,$b) use($servers,$ST,$ord){ $ca=$cb=9; foreach($servers as $s){ if($s['id']==$a)$ca=$ord[dev_cat($s)]??9; if($s['id']==$b)$cb=$ord[dev_cat($s)]??9; } return $ca<=>$cb?:strcasecmp((string)($ST[$a]??''),(string)($ST[$b]??'')); });
- foreach($by as $sid=>$arr){ $ico=$NWI[$sid]??'💻'; $open=false; foreach($arr as $i) if(in_array($i['server_id'].':'.$i['if_index'],$tg['i'],true)) $open=true;
-  $il.='<div class="ifh"><label class="pl hd"><input type="checkbox" name="ts[]" value="'.$sid.'"'.(in_array((int)$sid,$tg['s'],true)?' checked':'').'> '.$ico.' '.h($ST[$sid]??$sid).' <small>('.t('alla interface','all interfaces').')</small></label><button type="button" class="btn sm ift">'.($open?'▾ ':'▸ ').t('Välj interface','Pick interfaces').' ('.count($arr).')</button></div><div class="ifg"'.($open?'':' style="display:none"').'>';
-  foreach($arr as $i){ $k=$i['server_id'].':'.$i['if_index']; $il.='<label class="pl in"><input type="checkbox" name="ti[]" value="'.$k.'"'.(in_array($k,$tg['i'],true)?' checked':'').'> '.h($i['name']).' <small>'.((int)$i['speed_mbps']>=1000?round($i['speed_mbps']/1000,1).' Gb/s':((int)$i['speed_mbps']>0?$i['speed_mbps'].' Mb/s':'')).' · '.((int)$i['oper']===1?'up':'down').'</small></label>'; } $il.='</div>'; }
- echo pbox('p_net','net_err net_drop net_crc net_down net_util','',$emode,($il?'<div class="mut" style="margin-bottom:4px">'.t('Bocka i enhet(er) – då visas deras interface. Inget interface valt = alla interface på enheten; välj enskilda interface för att begränsa.','Tick device(s) – their interfaces are then shown. No interface ticked = all interfaces on the device; tick individual interfaces to limit the rule.').'</div>':'').$il?:'<span class="mut">'.t('Inga interface hittade ännu (kräver en SNMP-check).','No interfaces found yet (requires an SNMP check).').'</span>');
- $hl=''; foreach($servers as $s){ if(!$s['hv_type']) continue; $hl.='<label class="pl"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> 🖥️ '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>'; }
- $dl=['nw'=>'','st'=>'','bmc'=>'']; foreach($servers as $s){ $dc=dev_cat($s); if(!isset($dl[$dc])) continue; $dl[$dc].='<label class="pl"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.($dc==='st'?'🗄️':($dc==='bmc'?'🎛️':'🔌')).' '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>'; }
- echo pbox('p_nw','nw_ping nw_down nw_temp nw_psu nw_fan nw_hw nw_health','mode_nw',$emode,$dl['nw']?:'<span class="mut">'.t('Inga nätverksenheter ännu (Nätverk i menyn).','No network devices yet (Network in the menu).').'</span>');
- echo pbox('p_st','st_ping st_down st_temp st_psu st_fan st_hw st_health','mode_st',$emode,$dl['st']?:'<span class="mut">'.t('Inga lagringsenheter ännu (Lagring i menyn).','No storage devices yet (Storage in the menu).').'</span>');
- echo pbox('p_bmc','bmc_ping bmc_down bmc_temp bmc_psu bmc_fan bmc_hw bmc_health','mode_bmc',$emode,$dl['bmc']?:'<span class="mut">'.t('Inga BMC-enheter ännu (BMC i menyn).','No BMC devices yet (BMC in the menu).').'</span>');
- echo pbox('p_hv','hv_ping hv_down hv_cpu hv_mem hv_storage','mode_hv',$emode,$hl?:'<span class="mut">'.t('Inga hosts ännu (Virtualisering i menyn).','No hosts yet (Virtualization in the menu).').'</span>');
- $vl=''; foreach($servers as $s){ if(!$s['hv_type']) continue; $vv=json_decode((string)$s['hv_data'],true)['vms']??[]; if(!$vv) continue;
-  $vl.='<label class="pl hd"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> 🖥️ '.h($ST[$s['id']]).' <small>('.t('alla VM:ar, även nya','all VMs, including new ones').')</small></label>';
-  foreach($vv as $v){ $k=$s['id'].':'.$v['k']; $vl.='<label class="pl in"><input type="checkbox" name="tv[]" value="'.h($k).'"'.(in_array($k,$tg['v'],true)?' checked':'').'> '.h($v['n']).' <small>'.h($v['state']??'').'</small></label>'; } }
- echo pbox('p_vm','hv_vm_down hv_vm_cpu hv_vm_mem','mode_vm',$emode,$vl?:'<span class="mut">'.t('Inga VM:ar hittade ännu.','No VMs found yet.').'</span>'); ?>
+<?php
+$GHTML='';
+if($DGL){
+    $GHTML='';
+    foreach($DGL as $g) $GHTML.='<label class="pl"><input type="checkbox" name="tg[]" value="'.(int)$g['id'].'"'.(in_array((int)$g['id'],$tg['g'],true)?' checked':'').'> 🗂️ '.h($g['name']).'</label>';
+}
+$ICO=['srv'=>'💻','hv'=>'🖥️','nw'=>'🔌','st'=>'🗄️','bmc'=>'🎛️','svc'=>'🌐'];
+$TYN=['srv'=>t('Servrar','Servers'),'hv'=>t('Virtualisering','Virtualization'),'nw'=>t('Nätverk','Network'),'st'=>t('Lagring','Storage'),'bmc'=>'BMC'];
+$dlist=function($cats,$ha=false,$fw=false) use($servers,$ST,$tg,$haIds,$ICO,$TYN){
+    $o='';
+    foreach($cats as $cc){
+        $b='';
+        $arr=array_filter($servers,fn($s)=>dev_cat($s)===$cc&&!($fw&&$cc==='nw'&&!in_array($s['nw_role']??'',['firewall','cloudkey'],true)));
+        usort($arr,fn($a,$c)=>strcasecmp((string)$ST[$a['id']],(string)$ST[$c['id']]));
+        foreach($arr as $s){
+            $b.='<label class="pl"'.($ha&&(strpos((string)$s['info'],'"ha":{')!==false||in_array($s['id'],$haIds??[]))?' data-ha="1"':'').'><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.$ICO[$cc].' '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>';
+        }
+        if($b!=='') $o.=(count($cats)>1?'<div class="zkh">'.$ICO[$cc].' '.h($TYN[$cc]).'</div>':'').$b;
+    }
+    return $o;
+};
+$none=fn($sv)=>'<span class="mut">'.t('Inga '.$sv[0].' ännu.','No '.$sv[1].' yet.').'</span>';
+echo '<div class="pickbox" id="p_sys" data-for="sys_worker sys_zbx sys_recv"><span class="mut">'.t('Gäller VM Monitor själv, ingen enhet att välja. Ange ”hur länge” nedan: larmet skickas när tjänsten har varit borta så länge. Regeln kontrolleras av workern, av Zabbix-lyssnaren och av öppna webbläsare, så att en stoppad worker kan upptäckas av de andra.','Applies to VM Monitor itself, there is no device to choose. Set “for how long” below: the alert is sent once the service has been gone that long. The rule is checked by the worker, the Zabbix listener and open browsers, so a stopped worker can be noticed by the others.').'</span></div>';
+echo pbox('p_log','log_event','',$emode,$dlist(['srv','hv','nw','st','bmc'])?:$none(['enheter','devices']));
+echo pbox('p_off','offline','',$emode,$dlist(['srv'])?:$none(['servrar','servers']));
+echo pbox('p_cpu','cpu mem users','',$emode,$dlist(['srv','hv','nw','st'])?:$none(['servrar eller enheter','servers or devices']));
+echo pbox('p_hw','swap hw_temp hw_fan','',$emode,$dlist(['srv','hv'])?:$none(['servrar eller hosts','servers or hosts']));
+echo pbox('p_disk','disk','',$emode,$dlist(['srv','hv','nw','st'],false,true)?:$none(['servrar, hosts eller lagringsenheter','servers, hosts or storage devices']));
+echo pbox('p_smart','smart smart_temp','',$emode,$dlist(['srv','hv','st'])?:$none(['servrar, hosts eller lagringsenheter','servers, hosts or storage devices']));
+echo pbox('p_snmp','src_snmp','',$emode,$dlist(['srv','hv','nw','st','bmc'])?:$none(['enheter','devices']));
+echo pbox('p_srv','src_zabbix zbx src_pbs ha_state ha_supported ha_updates ha_unavail','',$emode,$dlist(['srv','hv'],true)?:$none(['servrar','servers']));
+$cl='';
+$srvs=$servers;
+$ord=array_flip(['srv','hv','nw','st','bmc','svc']);
+usort($srvs,fn($a,$b)=>(($ord[dev_cat($a)]??9)<=>($ord[dev_cat($b)]??9))?:strcasecmp((string)$ST[$a['id']],(string)$ST[$b['id']]));
+foreach($srvs as $s){
+    $its=array_filter($checks,fn($c)=>$c['server_id']==$s['id']);
+    if(!$its) continue;
+    $svc=(int)$s['is_services']===1;
+    $ic=$ICO[dev_cat($s)];
+    $cl.='<label class="pl hd"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.$ic.' '.h($svc?t('Fristående tjänster','Standalone services'):$ST[$s['id']]).' <small>('.t('alla tjänster, även nya','all services, including new ones').')</small></label>';
+    foreach($its as $c) $cl.='<label class="pl in"><input type="checkbox" name="tc[]" value="'.$c['id'].'"'.(in_array((int)$c['id'],$tg['c'],true)?' checked':'').'> '.$ic.' '.h($CK[$c['id']]).'</label>';
+}
+echo pbox('p_chk','check check_ms','mode_chk',$emode,$cl?:'<span class="mut">'.t('Inga tjänster ännu.','No services yet.').'</span>');
+$il='';
+$by=[];
+foreach($nifs as $i) $by[$i['server_id']][]=$i;
+$NWI=[];
+foreach($servers as $s) $NWI[$s['id']]=$ICO[dev_cat($s)];
+$ord=array_flip(['srv','hv','nw','st','bmc']);
+uksort($by,function($a,$b) use($servers,$ST,$ord){
+    $ca=$cb=9;
+        foreach($servers as $s){
+            if($s['id']==$a)$ca=$ord[dev_cat($s)]??9;
+            if($s['id']==$b)$cb=$ord[dev_cat($s)]??9;
+        }
+        return $ca<=>$cb?:strcasecmp((string)($ST[$a]??''),(string)($ST[$b]??''));
+    });
+foreach($by as $sid=>$arr){
+    $ico=$NWI[$sid]??'💻';
+    $open=false;
+    foreach($arr as $i) if(in_array($i['server_id'].':'.$i['if_index'],$tg['i'],true)) $open=true;
+    $il.='<div class="ifh"><label class="pl hd"><input type="checkbox" name="ts[]" value="'.$sid.'"'.(in_array((int)$sid,$tg['s'],true)?' checked':'').'> '.$ico.' '.h($ST[$sid]??$sid).' <small>('.t('alla interface','all interfaces').')</small></label><button type="button" class="btn sm ift">'.($open?'▾ ':'▸ ').t('Välj interface','Pick interfaces').' ('.count($arr).')</button></div><div class="ifg"'.($open?'':' style="display:none"').'>';
+    foreach($arr as $i){
+        $k=$i['server_id'].':'.$i['if_index'];
+        $il.='<label class="pl in"><input type="checkbox" name="ti[]" value="'.$k.'"'.(in_array($k,$tg['i'],true)?' checked':'').'> '.h($i['name']).' <small>'.((int)$i['speed_mbps']>=1000?round($i['speed_mbps']/1000,1).' Gb/s':((int)$i['speed_mbps']>0?$i['speed_mbps'].' Mb/s':'')).' · '.((int)$i['oper']===1?'up':'down').'</small></label>';
+    }
+    $il.='</div>';
+}
+echo pbox('p_net','net_err net_drop net_crc net_down net_util','',$emode,($il?'<div class="mut" style="margin-bottom:4px">'.t('Bocka i enhet(er) – då visas deras interface. Inget interface valt = alla interface på enheten; välj enskilda interface för att begränsa.','Tick device(s) – their interfaces are then shown. No interface ticked = all interfaces on the device; tick individual interfaces to limit the rule.').'</div>':'').$il?:'<span class="mut">'.t('Inga interface hittade ännu (kräver en SNMP-check).','No interfaces found yet (requires an SNMP check).').'</span>');
+$hl='';
+foreach($servers as $s){
+    if(!$s['hv_type']) continue;
+    $hl.='<label class="pl"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> 🖥️ '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>';
+}
+$dl=['nw'=>'','st'=>'','bmc'=>''];
+foreach($servers as $s){
+    $dc=dev_cat($s);
+    if(!isset($dl[$dc])) continue;
+    $dl[$dc].='<label class="pl"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> '.($dc==='st'?'🗄️':($dc==='bmc'?'🎛️':'🔌')).' '.h($ST[$s['id']]).' <small>'.h($s['host']).'</small></label>';
+}
+echo pbox('p_nw','nw_ping nw_down nw_temp nw_psu nw_fan nw_hw nw_health','mode_nw',$emode,$dl['nw']?:'<span class="mut">'.t('Inga nätverksenheter ännu (Nätverk i menyn).','No network devices yet (Network in the menu).').'</span>');
+echo pbox('p_st','st_ping st_down st_temp st_psu st_fan st_hw st_health','mode_st',$emode,$dl['st']?:'<span class="mut">'.t('Inga lagringsenheter ännu (Lagring i menyn).','No storage devices yet (Storage in the menu).').'</span>');
+echo pbox('p_bmc','bmc_ping bmc_down bmc_temp bmc_psu bmc_fan bmc_hw bmc_health','mode_bmc',$emode,$dl['bmc']?:'<span class="mut">'.t('Inga BMC-enheter ännu (BMC i menyn).','No BMC devices yet (BMC in the menu).').'</span>');
+echo pbox('p_hv','hv_ping hv_down hv_cpu hv_mem hv_storage','mode_hv',$emode,$hl?:'<span class="mut">'.t('Inga hosts ännu (Virtualisering i menyn).','No hosts yet (Virtualization in the menu).').'</span>');
+$vl='';
+foreach($servers as $s){
+    if(!$s['hv_type']) continue;
+    $vv=json_decode((string)$s['hv_data'],true)['vms']??[];
+    if(!$vv) continue;
+    $vl.='<label class="pl hd"><input type="checkbox" name="ts[]" value="'.$s['id'].'"'.(in_array((int)$s['id'],$tg['s'],true)?' checked':'').'> 🖥️ '.h($ST[$s['id']]).' <small>('.t('alla VM:ar, även nya','all VMs, including new ones').')</small></label>';
+    foreach($vv as $v){
+        $k=$s['id'].':'.$v['k'];
+        $vl.='<label class="pl in"><input type="checkbox" name="tv[]" value="'.h($k).'"'.(in_array($k,$tg['v'],true)?' checked':'').'> '.h($v['n']).' <small>'.h($v['state']??'').'</small></label>';
+    }
+}
+echo pbox('p_vm','hv_vm_down hv_vm_cpu hv_vm_mem','mode_vm',$emode,$vl?:'<span class="mut">'.t('Inga VM:ar hittade ännu.','No VMs found yet.').'</span>');
+?>
 
-<?php $zsel=array_filter(array_map('trim',explode(',',(string)($ed['kinds']??'')))); $zg=[]; foreach((catalog(true)['zabbix']??[]) as $zk=>$zv) $zg[$zv[4]??''][$zk]=$zv[0];
- echo '<div class="zkbox" data-for="zbx"><div class="mut" style="margin:6px 0 4px">'.t('Vilka Zabbix-kontroller ska larma? (inget valt = alla Zabbix-kontroller)','Which Zabbix checks should alert? (none selected = all Zabbix checks)').'</div><div class="zk">'; foreach($zg as $gn=>$its){ echo '<div class="zkh">'.h($gn).'</div>'; foreach($its as $k=>$n) echo '<label class="pl"><input type="checkbox" name="kinds[]" value="'.h($k).'"'.(in_array($k,$zsel,true)?' checked':'').'> '.h($n).'</label>'; } echo '</div></div>'; ?>
-<?php require_once __DIR__.'/recv_lib.php'; $lc=log_rule_cfg($ed?:[]); $SV=sev_names(); ?>
+<?php
+$zsel=array_filter(array_map('trim',explode(',',(string)($ed['kinds']??''))));
+$zg=[];
+foreach((catalog(true)['zabbix']??[]) as $zk=>$zv) $zg[$zv[4]??''][$zk]=$zv[0];
+echo '<div class="zkbox" data-for="zbx"><div class="mut" style="margin:6px 0 4px">'.t('Vilka Zabbix-kontroller ska larma? (inget valt = alla Zabbix-kontroller)','Which Zabbix checks should alert? (none selected = all Zabbix checks)').'</div><div class="zk">';
+foreach($zg as $gn=>$its){
+    echo '<div class="zkh">'.h($gn).'</div>';
+    foreach($its as $k=>$n) echo '<label class="pl"><input type="checkbox" name="kinds[]" value="'.h($k).'"'.(in_array($k,$zsel,true)?' checked':'').'> '.h($n).'</label>';
+}
+echo '</div></div>';
+?>
+<?php
+require_once __DIR__.'/recv_lib.php';
+$lc=log_rule_cfg($ed?:[]);
+$SV=sev_names();
+?>
 <div class="lgbox row2" data-for="log_event"><label class="f"><?= t('Källa','Source') ?><select name="lg_src"><option value="any"<?= $lc['src']==='any'?' selected':'' ?>><?= t('Trap och syslog','Traps and syslog') ?></option><option value="trap"<?= $lc['src']==='trap'?' selected':'' ?>>SNMP trap</option><option value="syslog"<?= $lc['src']==='syslog'?' selected':'' ?>>Syslog</option></select></label>
 <label class="f"><?= t('Minst så allvarlig som','At least as severe as') ?><select name="lg_sev"><?php foreach($SV as $k=>$n) echo '<option value="'.$k.'"'.($lc['sev']===$k?' selected':'').'>'.$k.' – '.h($n).'</option>'; ?></select></label>
 <label class="f"><?= t('Text innehåller (valfri, eller /regex/)','Text contains (optional, or /regex/)') ?><input name="lg_pat" value="<?= h($lc['pat']) ?>" maxlength="200" style="width:260px" placeholder="<?= h(t('t.ex. linkDown eller /fail(ed|ure)/i','e.g. linkDown or /fail(ed|ure)/i')) ?>"></label>
@@ -336,69 +421,574 @@ flash();?>
 <label class="f"><?= t('Gruppera på','Group by') ?><select name="lg_grp" id="lg_grp"><option value=""><?= t('Ingen (alla händelser tillsammans)','None (all events together)') ?></option><option value="src"<?= $lc['grp']==='src'?' selected':'' ?>><?= t('Samma käll-IP','Same source IP') ?></option><option value="dst"<?= $lc['grp']==='dst'?' selected':'' ?>><?= t('Samma mål-IP','Same destination IP') ?></option></select></label>
 <label class="f"><?= t('Räkna','Count') ?><select name="lg_cnt" id="lg_cnt"><option value="ev"><?= t('Antal händelser','Number of events') ?></option><option value="dport"<?= $lc['cnt']==='dport'?' selected':'' ?>><?= t('Olika målportar (portscan)','Distinct destination ports (port scan)') ?></option><option value="dst"<?= $lc['cnt']==='dst'?' selected':'' ?>><?= t('Olika mål-IP (nätverksscan)','Distinct destination IPs (network scan)') ?></option><option value="src"<?= $lc['cnt']==='src'?' selected':'' ?>><?= t('Olika käll-IP (distribuerad attack)','Distinct source IPs (distributed attack)') ?></option></select></label>
 <label class="f"><?= t('Färdig mall','Template') ?><select id="lg_tpl"><option value=""><?= t('– välj för att fylla i fälten –','– pick to fill in the fields –') ?></option><option value="blk"><?= t('Många blockeringar från samma IP','Many blocks from the same IP') ?></option><option value="scan"><?= t('Portscan (många olika portar från samma IP)','Port scan (many ports from the same IP)') ?></option><option value="brute"><?= t('Brute force mot SSH/RDP','Brute force on SSH/RDP') ?></option><option value="down"><?= t('Interface/länk nere','Interface/link down') ?></option><option value="auth"><?= t('Misslyckade inloggningar','Failed logins') ?></option><option value="cfg"><?= t('Konfigurationsändring på switch/router (trap eller syslog)','Configuration change on a switch/router (trap or syslog)') ?></option><option value="login"><?= t('Lyckad inloggning (t.ex. manager på HP-switch)','Successful login (e.g. manager on an HP switch)') ?></option><option value="wfail"><?= t('Windows: misslyckade inloggningar (4625)','Windows: failed logons (4625)') ?></option><option value="wadmin"><?= t('Windows: medlem tillagd i säkerhetsgrupp (4728/4732/4756)','Windows: member added to a security group (4728/4732/4756)') ?></option><option value="wuser"><?= t('Windows: användarkonto skapat (4720)','Windows: user account created (4720)') ?></option><option value="wclear"><?= t('Windows: granskningsloggen rensad (1102)','Windows: audit log cleared (1102)') ?></option><option value="wrdp"><?= t('Windows: RDP-inloggning (1149 / 4624 typ 10 / session logon)','Windows: RDP logon (1149 / 4624 type 10 / session logon)') ?></option><option value="wsvc"><?= t('Windows: tjänst stoppad (7036)','Windows: service stopped (7036)') ?></option></select></label>
-<script>(function(){var s=document.getElementById('lg_tpl');if(!s)return;var T={blk:{src:'syslog',fa:'block',grp:'src',cnt:'ev',win:5,thr:50,pat:'',fdp:''},scan:{src:'syslog',fa:'block',grp:'src',cnt:'dport',win:5,thr:20,pat:'',fdp:''},brute:{src:'syslog',fa:'block',grp:'src',cnt:'ev',win:10,thr:20,pat:'',fdp:'22,3389'},down:{src:'any',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/linkDown|link.{0,12}down|interface.{0,30}down/i',fdp:''},auth:{src:'syslog',fa:'',grp:'',cnt:'ev',win:10,thr:5,pat:'/(fail|invalid|incorrect|denied).{0,40}(login|password|auth|user)|authentication failure/i',fdp:''},cfg:{src:'any',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/hpSwitchRunningConfigChange|hpSwitchStartupConfigChange|entConfigChange|ccmCLIRunningConfigChanged|CONFIG_I|configured from|config(uration)? (was )?(changed|saved|modified)|startup-config|running-config|write memory/i',fdp:''},login:{src:'any',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/logged in|login (succeeded|successful)|accepted (password|publickey)|LOGIN_SUCCESS|session opened|mgr.{0,20}login/i',fdp:''},wfail:{src:'syslog',fa:'',grp:'',cnt:'ev',win:10,thr:5,pat:'/\\b4625\\b|account failed to log on|logon failure/i',fdp:''},wadmin:{src:'syslog',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/\\b(4728|4732|4756)\\b|member was added to a security-enabled/i',fdp:''},wuser:{src:'syslog',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/\\b4720\\b|user account was created/i',fdp:''},wclear:{src:'syslog',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/\\b1102\\b|audit log was cleared|log file was cleared/i',fdp:''},wrdp:{src:'syslog',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/\\b1149\\b|Remote Desktop Services: Session (logon|reconnection)|Logon Type:?\\s*10|LogonType=10/i',fdp:''},wsvc:{src:'syslog',fa:'',grp:'',cnt:'ev',win:5,thr:1,pat:'/\\b7036\\b.{0,80}stopped|entered the stopped state/i',fdp:''}};
-s.onchange=function(){var x=T[s.value];if(!x)return;var f=s.form,set=function(n,v){var e=f.elements[n];if(e)e.value=v};set('lg_src',x.src);set('lg_fa',x.fa);set('lg_grp',x.grp);set('lg_cnt',x.cnt);set('lg_win',x.win);set('threshold',x.thr);set('lg_pat',x.pat);set('lg_fdp',x.fdp);if(f.elements.lg_fs)f.elements.lg_fs.value='';if(f.elements.lg_sev)f.elements.lg_sev.value='7';s.value=''}})();</script>
+<script>
+(function () {
+    var s = document.getElementById('lg_tpl');
+    if (!s) return;
+    var T = {
+        blk: { src: 'syslog', fa: 'block', grp: 'src', cnt: 'ev', win: 5, thr: 50, pat: '', fdp: '' },
+        scan: { src: 'syslog', fa: 'block', grp: 'src', cnt: 'dport', win: 5, thr: 20, pat: '', fdp: '' },
+        brute: { src: 'syslog', fa: 'block', grp: 'src', cnt: 'ev', win: 10, thr: 20, pat: '', fdp: '22,3389' },
+        down: { src: 'any', fa: '', grp: '', cnt: 'ev', win: 5, thr: 1, pat: '/linkDown|link.{0,12}down|interface.{0,30}down/i', fdp: '' },
+        auth: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 10,
+            thr: 5,
+            pat: '/(fail|invalid|incorrect|denied).{0,40}(login|password|auth|user)|authentication failure/i',
+            fdp: ''
+        },
+        cfg: {
+            src: 'any',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/hpSwitchRunningConfigChange|hpSwitchStartupConfigChange|entConfigChange|ccmCLIRunningConfigChanged|CONFIG_I|configured from|config(uration)? (was )?(changed|saved|modified)|startup-config|running-config|write memory/i',
+            fdp: ''
+        },
+        login: {
+            src: 'any',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/logged in|login (succeeded|successful)|accepted (password|publickey)|LOGIN_SUCCESS|session opened|mgr.{0,20}login/i',
+            fdp: ''
+        },
+        wfail: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 10,
+            thr: 5,
+            pat: '/\\b4625\\b|account failed to log on|logon failure/i',
+            fdp: ''
+        },
+        wadmin: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/\\b(4728|4732|4756)\\b|member was added to a security-enabled/i',
+            fdp: ''
+        },
+        wuser: { src: 'syslog', fa: '', grp: '', cnt: 'ev', win: 5, thr: 1, pat: '/\\b4720\\b|user account was created/i', fdp: '' },
+        wclear: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/\\b1102\\b|audit log was cleared|log file was cleared/i',
+            fdp: ''
+        },
+        wrdp: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/\\b1149\\b|Remote Desktop Services: Session (logon|reconnection)|Logon Type:?\\s*10|LogonType=10/i',
+            fdp: ''
+        },
+        wsvc: {
+            src: 'syslog',
+            fa: '',
+            grp: '',
+            cnt: 'ev',
+            win: 5,
+            thr: 1,
+            pat: '/\\b7036\\b.{0,80}stopped|entered the stopped state/i',
+            fdp: ''
+        }
+    };
+    s.onchange = function () {
+        var x = T[s.value];
+        if (!x) return;
+        var f = s.form,
+            set = function (n, v) {
+                var e = f.elements[n];
+                if (e) e.value = v;
+            };
+        set('lg_src', x.src);
+        set('lg_fa', x.fa);
+        set('lg_grp', x.grp);
+        set('lg_cnt', x.cnt);
+        set('lg_win', x.win);
+        set('threshold', x.thr);
+        set('lg_pat', x.pat);
+        set('lg_fdp', x.fdp);
+        if (f.elements.lg_fs) f.elements.lg_fs.value = '';
+        if (f.elements.lg_sev) f.elements.lg_sev.value = '7';
+        s.value = '';
+    };
+})();
+</script>
 <p class="mut" style="flex:1 0 100%;margin:0"><?= t('Larmar när minst så många händelser (se Gräns ovan) som matchar kommit in för enheten inom tidsfönstret. Larmet återställs när inga matchande händelser finns kvar i fönstret. Händelser från okända avsändare (ingen enhet kopplad) kan inte larma.','Alerts when at least that many events (see Threshold above) matching the filter have arrived for the device within the time window. The alert clears when no matching events remain in the window. Events from unknown senders (no device linked) cannot alert.') ?></p></div>
 <div class="row2"><b>3.</b>
 <label class="f" id="minl"><?= t('Larmet ska ha pågått i (min) innan notis','Problem must last (min) before notifying') ?><input name="minutes" type="number" min="0" value="<?= h($ed['minutes']??5) ?>" style="width:130px"></label>
 <label class="f"><?= t('Upprepa notis var (min, 0 = bara en gång)','Repeat every (min, 0 = once)') ?><input name="repeat_min" type="number" min="0" value="<?= h($ed['repeat_min']??0) ?>" style="width:130px"></label>
-<div class="f"><?= t('Skicka via','Send via') ?><div class="chk"><?php $NC=notify_cfg(); $any=false; foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Telegram',0],'wh'=>['notify_wh','Webhook',0],'sms'=>['notify_sms','SMS',0],'signal'=>['notify_signal','Signal',0]] as $nk=>[$col,$lab,$def]){ $on=(bool)($ed[$col]??($NC[$nk]?$def:0)); if(!$NC[$nk]&&!$on) continue; $any=true; echo '<label><input type="checkbox" name="n_'.$nk.'" value="1"'.($on?' checked':'').'> '.h($lab).(!$NC[$nk]?' <small class="mut">('.t('inte konfigurerad','not configured').')</small>':'').'</label>'; } if(!$any) echo '<span class="mut">'.t('Inga notifieringskanaler är konfigurerade – ställ in dem under Inställningar > Notifieringar.','No notification channels are configured – set them up under Settings > Notifications.').'</span>'; ?></div></div></div>
-<?php $s247=(int)($ed['s_247']??1); $sdays=(string)($ed['s_days']??'12345'); if($s247) $sdays=(string)($ed['s_days']??'12345'); $sfrom=substr((string)($ed['s_from']??'08:00:00'),0,5); $sto=substr((string)($ed['s_to']??'17:00:00'),0,5); if($s247&&!$ed){ $sdays='12345'; $sfrom='08:00'; $sto='17:00'; } elseif($s247){ $sdays=($sdays==='1234567'?'12345':$sdays); if($sfrom==='00:00'&&$sto==='23:59'){ $sfrom='08:00'; $sto='17:00'; } }
- $dn=[1=>t('Mån','Mon'),2=>t('Tis','Tue'),3=>t('Ons','Wed'),4=>t('Tors','Thu'),5=>t('Fre','Fri'),6=>t('Lör','Sat'),7=>t('Sön','Sun')]; ?>
+<div class="f"><?= t('Skicka via','Send via') ?><div class="chk"><?php
+$NC=notify_cfg();
+$any=false;
+foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Telegram',0],'wh'=>['notify_wh','Webhook',0],'sms'=>['notify_sms','SMS',0],'signal'=>['notify_signal','Signal',0]] as $nk=>[$col,$lab,$def]){
+    $on=(bool)($ed[$col]??($NC[$nk]?$def:0));
+    if(!$NC[$nk]&&!$on) continue;
+    $any=true;
+    echo '<label><input type="checkbox" name="n_'.$nk.'" value="1"'.($on?' checked':'').'> '.h($lab).(!$NC[$nk]?' <small class="mut">('.t('inte konfigurerad','not configured').')</small>':'').'</label>';
+}
+if(!$any) echo '<span class="mut">'.t('Inga notifieringskanaler är konfigurerade – ställ in dem under Inställningar > Notifieringar.','No notification channels are configured – set them up under Settings > Notifications.').'</span>';
+?></div></div></div>
+<?php
+$s247=(int)($ed['s_247']??1);
+$sdays=(string)($ed['s_days']??'12345');
+if($s247) $sdays=(string)($ed['s_days']??'12345');
+$sfrom=substr((string)($ed['s_from']??'08:00:00'),0,5);
+$sto=substr((string)($ed['s_to']??'17:00:00'),0,5);
+if($s247&&!$ed){
+    $sdays='12345';
+    $sfrom='08:00';
+    $sto='17:00';
+} elseif($s247){
+    $sdays=($sdays==='1234567'?'12345':$sdays);
+    if($sfrom==='00:00'&&$sto==='23:59'){
+        $sfrom='08:00';
+        $sto='17:00';
+    }
+}
+$dn=[1=>t('Mån','Mon'),2=>t('Tis','Tue'),3=>t('Ons','Wed'),4=>t('Tors','Thu'),5=>t('Fre','Fri'),6=>t('Lör','Sat'),7=>t('Sön','Sun')];
+?>
 <div class="row2"><b>4.</b> <span class="mut"><?= t('När ska larmet gälla?','When should the alert be active?') ?></span></div>
 <div class="sched"><label class="chk"><input type="checkbox" name="s_247" id="s247" value="1"<?= $s247?' checked':'' ?>> <b>24/7</b> <small class="mut"><?= t('– larma dygnet runt, alla dagar','– alert around the clock, every day') ?></small></label>
 <div class="schg" id="schg"><div class="days"><?php foreach($dn as $k=>$n) echo '<label class="chk"><input type="checkbox" name="days[]" value="'.$k.'"'.(strpos($sdays,(string)$k)!==false?' checked':'').'> '.h($n).'</label>'; ?><button type="button" class="btn sm" id="wkd"><?= t('Mån–Fre','Mon–Fri') ?></button></div>
 <div class="tms"><label class="f"><?= t('Från','From') ?><input type="time" name="s_from" value="<?= h($sfrom) ?>"></label><label class="f"><?= t('Till','To') ?><input type="time" name="s_to" value="<?= h($sto) ?>"></label><small class="mut"><?= t('Är "Till" tidigare än "Från" gäller intervallet över midnatt.','If "To" is earlier than "From" the window runs past midnight.') ?></small></div></div></div>
-<?php tpl_seed(); $TPL=[]; try{ $TPL=db()->query('SELECT id,name FROM alert_templates ORDER BY name')->fetchAll(); }catch(Throwable $e){} if($TPL): ?><label class="f" style="max-width:280px;margin:14px 0 6px"><?= t('Larmmall (utseende på notisen)','Alert template (how the notification looks)') ?><select name="tpl" style="width:100%"><option value="0"><?= t('Standard (inbyggd text)','Default (built-in text)') ?></option><?php foreach($TPL as $tp) echo '<option value="'.(int)$tp['id'].'"'.((int)($ed['template_id']??0)===(int)$tp['id']?' selected':'').'>'.h($tp['name']).'</option>'; ?></select></label><?php endif; ?>
+<?php
+tpl_seed();
+$TPL=[];
+try{
+    $TPL=db()->query('SELECT id,name FROM alert_templates ORDER BY name')->fetchAll();
+}catch(Throwable $e){}
+if($TPL):
+?><label class="f" style="max-width:280px;margin:14px 0 6px"><?= t('Larmmall (utseende på notisen)','Alert template (how the notification looks)') ?><select name="tpl" style="width:100%"><option value="0"><?= t('Standard (inbyggd text)','Default (built-in text)') ?></option><?php foreach($TPL as $tp) echo '<option value="'.(int)$tp['id'].'"'.((int)($ed['template_id']??0)===(int)$tp['id']?' selected':'').'>'.h($tp['name']).'</option>'; ?></select></label><?php endif; ?>
 <?php if($RG): ?><label class="f" style="max-width:280px;margin:14px 0 16px"><?= t('Grupp','Group') ?><select name="rgroup" style="width:100%"><option value="0"><?= t('Ingen grupp','No group') ?></option><?php foreach($RG as $gi=>$gn) echo '<option value="'.$gi.'"'.((int)($ed['group_id']??0)===$gi?' selected':'').'>'.h($gn).'</option>'; ?></select></label><?php endif; ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Skapa larmregel','Create alert rule') ?></button> <a class="btn danger" href="alerts.php" id="cancelr"><?= t('Avbryt','Cancel') ?></a></form></div>
-<script>(function(){var sel=document.getElementById('rtype'),TL={cpu:'%',mem:'%',swap:'%',hw_temp:'°C',hw_fan:'RPM',disk:'%',net_util:'%',net_err:'/min',net_drop:'/min',net_crc:'/min',hv_cpu:'%',hv_mem:'%',hv_storage:'%',hv_vm_cpu:'%',hv_vm_mem:'%',nw_temp:'°C',st_temp:'°C',bmc_temp:'°C',smart_temp:'°C',check_ms:'ms',ha_unavail:'st',log_event:'×'},sv=LANG==='en';
-function show(){var t=sel.value;var isha=t.indexOf('ha_')===0;document.querySelectorAll('#p_srv label.pl').forEach(function(l){var hide=isha&&!l.dataset.ha;l.style.display=hide?'none':'';if(hide){var c=l.querySelector('input');if(c)c.checked=false}});document.querySelectorAll('#rpanel [data-for]').forEach(function(x){var on=x.getAttribute('data-for').split(' ').indexOf(t)>=0;x.style.display=on?'':'none';[].forEach.call(x.querySelectorAll('input,select'),function(i){i.disabled=!on})});document.querySelectorAll('.pickbox').forEach(function(b){if(b._u&&b.style.display!=='none')b._u()});var ml=document.getElementById('minl'),lgo=t==='log_event';if(ml){ml.style.display=lgo?'none':'';[].forEach.call(ml.querySelectorAll('input'),function(i){i.disabled=lgo})}var thi=document.querySelector('input[name=threshold]');if(lgo&&thi&&thi.value==='85')thi.value='1';document.getElementById('thl').textContent=(sv?'Threshold':'Gräns')+' ('+(TL[t]||'')+')';}
-document.querySelectorAll('.ift').forEach(function(b){b.onclick=function(){var g=b.parentNode.nextElementSibling,o=g.style.display==='none';g.style.display=o?'':'none';b.textContent=(o?'▾ ':'▸ ')+b.textContent.slice(2)}});
-document.querySelectorAll('.ifh input[type=checkbox]').forEach(function(c){c.onchange=function(){var b=c.closest('.ifh').querySelector('.ift'),g=c.closest('.ifh').nextElementSibling;if(c.checked&&g.style.display==='none')b.click()}});
-document.querySelectorAll('.pickbox').forEach(function(b){var r=b.querySelectorAll('input[type=radio]'),l=b.querySelector('.pick'),g=b.querySelector('.pickg');function u(){l.style.display=r[1].checked?'':'none';[].forEach.call(l.querySelectorAll('input'),function(i){i.disabled=!r[1].checked});if(g){g.style.display=r[2].checked?'':'none';[].forEach.call(g.querySelectorAll('input'),function(i){i.disabled=!r[2].checked})}}[].forEach.call(r,function(x){x.onchange=u});b._u=u});
-if(<?= setting('use24h','1')==='0'?'false':'true' ?>)document.querySelectorAll('.tms input[type=time]').forEach(function(ti){var hid=document.createElement('input');hid.type='hidden';hid.name=ti.name;ti.removeAttribute('name');var v=(ti.value||'00:00').split(':'),hs=document.createElement('select'),ms=document.createElement('select');for(var i=0;i<24;i++)hs.add(new Option(('0'+i).slice(-2),('0'+i).slice(-2)));for(var j=0;j<60;j++)ms.add(new Option(('0'+j).slice(-2),('0'+j).slice(-2)));hs.value=v[0];ms.value=v[1];function up(){hid.value=hs.value+':'+ms.value}up();hs.onchange=ms.onchange=up;ti.style.display='none';ti.parentNode.insertBefore(hid,ti);ti.parentNode.insertBefore(hs,ti);ti.parentNode.insertBefore(ms,ti);hs.style.cssText=ms.style.cssText='width:auto;display:inline-block';});
-var c247=document.getElementById('s247'),sg=document.getElementById('schg');function sch(){var on=c247.checked;sg.classList.toggle('off',on);[].forEach.call(sg.querySelectorAll('input,button,select'),function(i){i.disabled=on})}c247.onchange=sch;sch();document.getElementById('wkd').onclick=function(){sg.querySelectorAll('input[name="days[]"]').forEach(function(i){i.checked=+i.value<=5})};
-sel.onchange=show;show();document.getElementById('addbtn').onclick=function(){var p=document.getElementById('rpanel');p.style.display=p.style.display==='none'?'block':'none'};
-document.getElementById('cancelr').onclick=function(e){if(!location.search){e.preventDefault();document.getElementById('rpanel').style.display='none'}}})();</script>
+<script>
+(function () {
+    var sel = document.getElementById('rtype'),
+        TL = {
+            cpu: '%',
+            mem: '%',
+            swap: '%',
+            hw_temp: '°C',
+            hw_fan: 'RPM',
+            disk: '%',
+            net_util: '%',
+            net_err: '/min',
+            net_drop: '/min',
+            net_crc: '/min',
+            hv_cpu: '%',
+            hv_mem: '%',
+            hv_storage: '%',
+            hv_vm_cpu: '%',
+            hv_vm_mem: '%',
+            nw_temp: '°C',
+            st_temp: '°C',
+            bmc_temp: '°C',
+            smart_temp: '°C',
+            check_ms: 'ms',
+            ha_unavail: 'st',
+            log_event: '×'
+        },
+        sv = LANG === 'en';
+    function show() {
+        var t = sel.value;
+        var isha = t.indexOf('ha_') === 0;
+        document.querySelectorAll('#p_srv label.pl').forEach(function (l) {
+            var hide = isha && !l.dataset.ha;
+            l.style.display = hide ? 'none' : '';
+            if (hide) {
+                var c = l.querySelector('input');
+                if (c) c.checked = false;
+            }
+        });
+        document.querySelectorAll('#rpanel [data-for]').forEach(function (x) {
+            var on = x.getAttribute('data-for').split(' ').indexOf(t) >= 0;
+            x.style.display = on ? '' : 'none';
+            [].forEach.call(x.querySelectorAll('input,select'), function (i) {
+                i.disabled = !on;
+            });
+        });
+        document.querySelectorAll('.pickbox').forEach(function (b) {
+            if (b._u && b.style.display !== 'none') b._u();
+        });
+        var ml = document.getElementById('minl'),
+            lgo = t === 'log_event';
+        if (ml) {
+            ml.style.display = lgo ? 'none' : '';
+            [].forEach.call(ml.querySelectorAll('input'), function (i) {
+                i.disabled = lgo;
+            });
+        }
+        var thi = document.querySelector('input[name=threshold]');
+        if (lgo && thi && thi.value === '85') thi.value = '1';
+        document.getElementById('thl').textContent = (sv ? 'Threshold' : 'Gräns') + ' (' + (TL[t] || '') + ')';
+    }
+    document.querySelectorAll('.ift').forEach(function (b) {
+        b.onclick = function () {
+            var g = b.parentNode.nextElementSibling,
+                o = g.style.display === 'none';
+            g.style.display = o ? '' : 'none';
+            b.textContent = (o ? '▾ ' : '▸ ') + b.textContent.slice(2);
+        };
+    });
+    document.querySelectorAll('.ifh input[type=checkbox]').forEach(function (c) {
+        c.onchange = function () {
+            var b = c.closest('.ifh').querySelector('.ift'),
+                g = c.closest('.ifh').nextElementSibling;
+            if (c.checked && g.style.display === 'none') b.click();
+        };
+    });
+    document.querySelectorAll('.pickbox').forEach(function (b) {
+        var r = b.querySelectorAll('input[type=radio]'),
+            l = b.querySelector('.pick'),
+            g = b.querySelector('.pickg');
+        function u() {
+            l.style.display = r[1].checked ? '' : 'none';
+            [].forEach.call(l.querySelectorAll('input'), function (i) {
+                i.disabled = !r[1].checked;
+            });
+            if (g) {
+                g.style.display = r[2].checked ? '' : 'none';
+                [].forEach.call(g.querySelectorAll('input'), function (i) {
+                    i.disabled = !r[2].checked;
+                });
+            }
+        }
+        [].forEach.call(r, function (x) {
+            x.onchange = u;
+        });
+        b._u = u;
+    });
+    if (<?= setting('use24h','1')==='0'?'false':'true' ?>)
+        document.querySelectorAll('.tms input[type=time]').forEach(function (ti) {
+            var hid = document.createElement('input');
+            hid.type = 'hidden';
+            hid.name = ti.name;
+            ti.removeAttribute('name');
+            var v = (ti.value || '00:00').split(':'),
+                hs = document.createElement('select'),
+                ms = document.createElement('select');
+            for (var i = 0; i < 24; i++) hs.add(new Option(('0' + i).slice(-2), ('0' + i).slice(-2)));
+            for (var j = 0; j < 60; j++) ms.add(new Option(('0' + j).slice(-2), ('0' + j).slice(-2)));
+            hs.value = v[0];
+            ms.value = v[1];
+            function up() {
+                hid.value = hs.value + ':' + ms.value;
+            }
+            up();
+            hs.onchange = ms.onchange = up;
+            ti.style.display = 'none';
+            ti.parentNode.insertBefore(hid, ti);
+            ti.parentNode.insertBefore(hs, ti);
+            ti.parentNode.insertBefore(ms, ti);
+            hs.style.cssText = ms.style.cssText = 'width:auto;display:inline-block';
+        });
+    var c247 = document.getElementById('s247'),
+        sg = document.getElementById('schg');
+    function sch() {
+        var on = c247.checked;
+        sg.classList.toggle('off', on);
+        [].forEach.call(sg.querySelectorAll('input,button,select'), function (i) {
+            i.disabled = on;
+        });
+    }
+    c247.onchange = sch;
+    sch();
+    document.getElementById('wkd').onclick = function () {
+        sg.querySelectorAll('input[name="days[]"]').forEach(function (i) {
+            i.checked = +i.value <= 5;
+        });
+    };
+    sel.onchange = show;
+    show();
+    document.getElementById('addbtn').onclick = function () {
+        var p = document.getElementById('rpanel');
+        p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    };
+    document.getElementById('cancelr').onclick = function (e) {
+        if (!location.search) {
+            e.preventDefault();
+            document.getElementById('rpanel').style.display = 'none';
+        }
+    };
+})();
+</script>
 <?php endif; ?>
 <table class="card"<?= tc_attr('alert_rules') ?>><tr><th data-k="rule"><?= t('Regel','Rule') ?></th><th data-k="thr"><?= t('Tröskelvärde','Threshold') ?></th><th data-k="to"><?= t('Gäller','Applies to') ?></th><th data-k="after"><?= t('Efter (min)','After (min)') ?></th><th data-k="rep"><?= t('Upprepa','Repeat') ?></th><th data-k="sch"><?= t('Schema','Schedule') ?></th><th data-k="ch"><?= t('Kanaler','Channels') ?></th><th data-k="now"><?= t('Larmar nu','Firing now') ?></th><?= tc_th('tp',t('Larmmall','Alert template')) ?><?= tc_th('em',t('E-postmottagare','Email recipients')) ?><?= tc_th('st','Status') ?><?= tc_th('ls',t('Senast skickat larm','Last alert sent')) ?><th></th></tr>
-<?php $TN=[]; try{ foreach(db()->query('SELECT id,name FROM alert_templates')->fetchAll() as $tx) $TN[(int)$tx['id']]=$tx['name']; }catch(Throwable $e){} $AC=trim((string)setting('alarm_contacts','')); $RRows=db()->query('SELECT r.*,(SELECT COUNT(*) FROM alert_state a WHERE a.rule_id=r.id AND a.firing=1) n,(SELECT MAX(last_sent) FROM alert_state a WHERE a.rule_id=r.id) ls FROM alert_rules r ORDER BY r.id')->fetchAll(); $BG=[]; foreach($RRows as $r){ $gk=(int)($r['group_id']??0); $BG[isset($RG[$gk])?$gk:0][]=$r; }
-$order=$RG?array_keys($RG):[]; if($RG) $order[]=0; else $order=[0]; $adm=is_admin();
-foreach($order as $gk): if($RG){ $gn=$gk?$RG[$gk]:t('Ej grupperade','Ungrouped'); $cn=count($BG[$gk]??[]); ?>
+<?php
+$TN=[];
+try{
+    foreach(db()->query('SELECT id,name FROM alert_templates')->fetchAll() as $tx) $TN[(int)$tx['id']]=$tx['name'];
+}catch(Throwable $e){}
+$AC=trim((string)setting('alarm_contacts',''));
+$RRows=db()->query('SELECT r.*,(SELECT COUNT(*) FROM alert_state a WHERE a.rule_id=r.id AND a.firing=1) n,(SELECT MAX(last_sent) FROM alert_state a WHERE a.rule_id=r.id) ls FROM alert_rules r ORDER BY r.id')->fetchAll();
+$BG=[];
+foreach($RRows as $r){
+    $gk=(int)($r['group_id']??0);
+    $BG[isset($RG[$gk])?$gk:0][]=$r;
+}
+$order=$RG?array_keys($RG):[];
+if($RG) $order[]=0;
+else $order=[0];
+$adm=is_admin();
+foreach($order as $gk): if($RG){
+    $gn=$gk?$RG[$gk]:t('Ej grupperade','Ungrouped');
+    $cn=count($BG[$gk]??[]);
+?>
 <tr class="grph" data-gid="<?= $gk ?>"><td colspan="99"><span class="gtg" title="<?= h(t('Visa/dölj','Show/hide')) ?>">▾</span> <b><?= h($gn) ?></b> <span class="mut">(<span class="gcn"><?= $cn ?></span>)</span><?php if($adm&&$gk): ?> <span class="gact"><a href="#" data-ga="up" title="<?= h(t('Flytta upp','Move up')) ?>">▲</a> <a href="#" data-ga="down" title="<?= h(t('Flytta ned','Move down')) ?>">▼</a> <a href="#" data-ga="ren"><?= t('Byt namn','Rename') ?></a> <a href="#" data-ga="del"><?= t('Ta bort grupp','Delete group') ?></a></span><?php endif; ?></td></tr>
-<?php } foreach($BG[$gk]??[] as $r): [$ts,$tt]=tsum($r,$ST,$CK,$IFN); $th=rtrim(rtrim(number_format((float)$r['threshold'],2,'.',''),'0'),'.'); ?>
-<tr class="<?= $r['enabled']?'':'dim' ?>" data-rid="<?= (int)$r['id'] ?>" data-gid="<?= $gk ?>"><td><?php if($adm&&$RG): ?><span class="argh" title="<?= h(t('Dra till en annan grupp','Drag to another group')) ?>">⠿</span><?php endif; ?><?php $gl=preg_replace('/\s+(över|above)(\s*\(.*\))?$/u','',$M[$r['metric']]??$r['metric']); if(trim((string)($r['name']??''))!==''): ?><b><?= h($r['name']) ?></b> <small class="mut"><?= h($gl) ?></small><?php else: ?><b><?= h($gl) ?></b><?php endif; ?><?= $r['enabled']?'':' <small>('.t('pausad','paused').')</small>' ?></td><td><?= isset($unit[$r['metric']])?h($th.' '.$unit[$r['metric']]):($r['metric']==='ha_unavail'?h($th):'–') ?></td><td title="<?= h($tt) ?>"><?= h($ts) ?><?= $tt?'<br><small class="mut">'.h(strlen($tt)>70?substr($tt,0,70).'…':$tt).'</small>':'' ?></td><td><?= $r['minutes'] ?></td><td><?= $r['repeat_min']?$r['repeat_min'].' min':t('en gång','once') ?></td>
+<?php
+}
+foreach($BG[$gk]??[] as $r): [$ts,$tt]=tsum($r,$ST,$CK,$IFN);
+$th=rtrim(rtrim(number_format((float)$r['threshold'],2,'.',''),'0'),'.');
+?>
+<tr class="<?= $r['enabled']?'':'dim' ?>" data-rid="<?= (int)$r['id'] ?>" data-gid="<?= $gk ?>"><td><?php if($adm&&$RG): ?><span class="argh" title="<?= h(t('Dra till en annan grupp','Drag to another group')) ?>">⠿</span><?php endif; ?><?php
+$gl=preg_replace('/\s+(över|above)(\s*\(.*\))?$/u','',$M[$r['metric']]??$r['metric']);
+if(trim((string)($r['name']??''))!==''):
+?><b><?= h($r['name']) ?></b> <small class="mut"><?= h($gl) ?></small><?php else: ?><b><?= h($gl) ?></b><?php endif; ?><?= $r['enabled']?'':' <small>('.t('pausad','paused').')</small>' ?></td><td><?= isset($unit[$r['metric']])?h($th.' '.$unit[$r['metric']]):($r['metric']==='ha_unavail'?h($th):'–') ?></td><td title="<?= h($tt) ?>"><?= h($ts) ?><?= $tt?'<br><small class="mut">'.h(strlen($tt)>70?substr($tt,0,70).'…':$tt).'</small>':'' ?></td><td><?= $r['minutes'] ?></td><td><?= $r['repeat_min']?$r['repeat_min'].' min':t('en gång','once') ?></td>
 <td class="det"><?= h(sched_txt($r)) ?></td><td><?= h(implode(' + ',array_filter([$r['notify_email']?t('E-post','Email'):'',$r['notify_tg']?'Telegram':'',($r['notify_wh']??0)?'Webhook':'',($r['notify_sms']??0)?'SMS':'',($r['notify_signal']??0)?'Signal':'']))) ?></td><td class="<?= $r['n']?'badt':'okt' ?>"><?= $r['n']?$r['n']:'–' ?></td><?= tc_td($TN[(int)($r['template_id']??0)]??t('Standard (inbyggd)','Default (built-in)')),tc_td(trim((string)($r['emails']??''))!==''?trim((string)$r['emails']):($r['notify_email']?$AC:'')),tc_td($r['enabled']?t('Aktiv','Active'):t('Pausad','Paused')),tc_td($r['ls']??null) ?>
 <td class="inline"><?php if(is_admin()): ?><a class="btn sm" href="alerts.php?edit=<?= $r['id'] ?>"><?= t('Ändra','Edit') ?></a><?= rbtn('toggle',$r['id'],$r['enabled']?t('Pausa','Pause'):t('Återuppta','Resume'),$r['enabled']?'warn':'go') ?><?= rbtn('del',$r['id'],t('Ta bort','Delete'),'danger') ?><?php endif; ?></td></tr>
-<?php endforeach; endforeach; ?></table>
+<?php
+endforeach;
+endforeach;
+?></table>
 <form id="gform" method="post" hidden><?= csrf_field() ?><input name="a"><input name="gid"><input name="name"></form>
-<script>(function(){var tb=document.querySelector('table[data-tc="alert_rules"]');if(!tb)return;var EN=(typeof LANG!=='undefined'&&LANG==='en'),f=document.getElementById('gform'),TOK=<?= json_encode(csrf()) ?>;
-function post(a,gid,name){f.elements.a.value=a;f.elements.gid.value=gid||0;f.elements.name.value=name||'';f.submit()}
-var nb=document.getElementById('newgrp'),bar=document.getElementById('ngbar');if(nb&&bar){nb.onclick=function(){var o=bar.style.display==='none';bar.style.display=o?'flex':'none';if(o)bar.elements.name.focus()};document.getElementById('ngcancel').onclick=function(){bar.style.display='none'}}
-function rowsOf(h){var o=[],r=h.nextElementSibling;while(r&&!r.classList.contains('grph')){o.push(r);r=r.nextElementSibling}return o}
-function hdr(r){while(r&&!r.classList.contains('grph'))r=r.previousElementSibling;return r}
-function cnt(){[].forEach.call(tb.querySelectorAll('tr.grph'),function(h){var c=h.querySelector('.gcn');if(c)c.textContent=rowsOf(h).length})}
-[].forEach.call(tb.querySelectorAll('tr.grph'),function(h){var gid=h.dataset.gid,k='vm_agc_'+gid;function apply(c){h.querySelector('.gtg').textContent=c?'▸':'▾';rowsOf(h).forEach(function(r){r.hidden=c});h.dataset.c=c?'1':''}
- var c=false;try{c=localStorage.getItem(k)==='1'}catch(e){}apply(c);
- h.addEventListener('click',function(e){var ga=e.target.closest('[data-ga]');if(ga){e.preventDefault();e.stopPropagation();var a=ga.dataset.ga;
-  if(a==='up')post('grp_up',gid);else if(a==='down')post('grp_down',gid);
-  else if(a==='ren'){var b=h.querySelector('b'),old=b.textContent,box=document.createElement('span');box.innerHTML='<input maxlength="80" style="width:200px"> <button type="button" class="btn sm go">'+(EN?'Save':'Spara')+'</button> <button type="button" class="btn sm">'+(EN?'Cancel':'Avbryt')+'</button>';var inp=box.querySelector('input');inp.value=old;b.style.display='none';b.parentNode.insertBefore(box,b.nextSibling);inp.focus();inp.select();
-   function done(){box.remove();b.style.display=''}function save(){var n=inp.value.trim();if(n&&n!==old)post('grp_ren',gid,n);else done()}
-   box.querySelector('.go').onclick=function(ev){ev.stopPropagation();save()};box.querySelectorAll('button')[1].onclick=function(ev){ev.stopPropagation();done()};inp.onclick=function(ev){ev.stopPropagation()};inp.onkeydown=function(ev){ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();save()}else if(ev.key==='Escape')done()}}
-  else if(a==='del'){var act=ga.parentNode,orig=act.innerHTML,q=document.createElement('span');q.innerHTML=(EN?'Delete this group? The rules are kept and move to "Ungrouped". ':'Ta bort gruppen? Reglerna behålls och flyttas till "Ej grupperade". ')+'<button type="button" class="btn sm danger">'+(EN?'Delete':'Ta bort')+'</button> <button type="button" class="btn sm">'+(EN?'Cancel':'Avbryt')+'</button>';act.innerHTML='';act.appendChild(q);
-   q.querySelector('.danger').onclick=function(ev){ev.stopPropagation();post('grp_del',gid)};q.querySelectorAll('button')[1].onclick=function(ev){ev.stopPropagation();act.innerHTML=orig}}return}
-  var cl=h.dataset.c!=='1';apply(cl);try{localStorage.setItem(k,cl?'1':'0')}catch(e){}})});
-var drag=null;
-function clear(){[].forEach.call(tb.querySelectorAll('.over'),function(x){x.classList.remove('over')})}
-tb.addEventListener('mousedown',function(e){var g=e.target.closest('.argh');if(g)g.closest('tr').draggable=true});
-document.addEventListener('mouseup',function(){if(!drag)[].forEach.call(tb.querySelectorAll('tr[draggable=true]'),function(r){r.draggable=false})});
-tb.addEventListener('dragstart',function(e){var r=e.target.closest&&e.target.closest('tr[data-rid]');if(!r||!r.draggable)return;drag=r;r.classList.add('dragging');e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',r.dataset.rid)}catch(x){}});
-tb.addEventListener('dragend',function(){if(drag){drag.classList.remove('dragging');drag.draggable=false}drag=null;clear()});
-tb.addEventListener('dragover',function(e){if(!drag)return;var r=e.target.closest('tr');if(!r||r===tb.rows[0])return;e.preventDefault();clear();var h=hdr(r);if(h)h.classList.add('over')});
-tb.addEventListener('drop',function(e){if(!drag)return;var r=e.target.closest('tr'),h=r&&hdr(r);if(!h)return;e.preventDefault();clear();var gid=h.dataset.gid;if(drag.dataset.gid===gid)return;
- var rows=rowsOf(h),last=rows.length?rows[rows.length-1]:h;last.parentNode.insertBefore(drag,last.nextSibling);drag.dataset.gid=gid;drag.hidden=h.dataset.c==='1';cnt();
- var fd=new FormData();fd.append('a','grp_move');fd.append('rid',drag.dataset.rid);fd.append('gid',gid);fd.append('t',TOK);
- fetch('alerts.php',{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.ok)location.reload()}).catch(function(){location.reload()})});
-})();</script>
+<script>
+(function () {
+    var tb = document.querySelector('table[data-tc="alert_rules"]');
+    if (!tb) return;
+    var EN = typeof LANG !== 'undefined' && LANG === 'en',
+        f = document.getElementById('gform'),
+        TOK = <?= json_encode(csrf()) ?>;
+    function post(a, gid, name) {
+        f.elements.a.value = a;
+        f.elements.gid.value = gid || 0;
+        f.elements.name.value = name || '';
+        f.submit();
+    }
+    var nb = document.getElementById('newgrp'),
+        bar = document.getElementById('ngbar');
+    if (nb && bar) {
+        nb.onclick = function () {
+            var o = bar.style.display === 'none';
+            bar.style.display = o ? 'flex' : 'none';
+            if (o) bar.elements.name.focus();
+        };
+        document.getElementById('ngcancel').onclick = function () {
+            bar.style.display = 'none';
+        };
+    }
+    function rowsOf(h) {
+        var o = [],
+            r = h.nextElementSibling;
+        while (r && !r.classList.contains('grph')) {
+            o.push(r);
+            r = r.nextElementSibling;
+        }
+        return o;
+    }
+    function hdr(r) {
+        while (r && !r.classList.contains('grph')) r = r.previousElementSibling;
+        return r;
+    }
+    function cnt() {
+        [].forEach.call(tb.querySelectorAll('tr.grph'), function (h) {
+            var c = h.querySelector('.gcn');
+            if (c) c.textContent = rowsOf(h).length;
+        });
+    }
+    [].forEach.call(tb.querySelectorAll('tr.grph'), function (h) {
+        var gid = h.dataset.gid,
+            k = 'vm_agc_' + gid;
+        function apply(c) {
+            h.querySelector('.gtg').textContent = c ? '▸' : '▾';
+            rowsOf(h).forEach(function (r) {
+                r.hidden = c;
+            });
+            h.dataset.c = c ? '1' : '';
+        }
+        var c = false;
+        try {
+            c = localStorage.getItem(k) === '1';
+        } catch (e) {}
+        apply(c);
+        h.addEventListener('click', function (e) {
+            var ga = e.target.closest('[data-ga]');
+            if (ga) {
+                e.preventDefault();
+                e.stopPropagation();
+                var a = ga.dataset.ga;
+                if (a === 'up') post('grp_up', gid);
+                else if (a === 'down') post('grp_down', gid);
+                else if (a === 'ren') {
+                    var b = h.querySelector('b'),
+                        old = b.textContent,
+                        box = document.createElement('span');
+                    box.innerHTML =
+                        '<input maxlength="80" style="width:200px"> <button type="button" class="btn sm go">' +
+                        (EN ? 'Save' : 'Spara') +
+                        '</button> <button type="button" class="btn sm">' +
+                        (EN ? 'Cancel' : 'Avbryt') +
+                        '</button>';
+                    var inp = box.querySelector('input');
+                    inp.value = old;
+                    b.style.display = 'none';
+                    b.parentNode.insertBefore(box, b.nextSibling);
+                    inp.focus();
+                    inp.select();
+                    function done() {
+                        box.remove();
+                        b.style.display = '';
+                    }
+                    function save() {
+                        var n = inp.value.trim();
+                        if (n && n !== old) post('grp_ren', gid, n);
+                        else done();
+                    }
+                    box.querySelector('.go').onclick = function (ev) {
+                        ev.stopPropagation();
+                        save();
+                    };
+                    box.querySelectorAll('button')[1].onclick = function (ev) {
+                        ev.stopPropagation();
+                        done();
+                    };
+                    inp.onclick = function (ev) {
+                        ev.stopPropagation();
+                    };
+                    inp.onkeydown = function (ev) {
+                        ev.stopPropagation();
+                        if (ev.key === 'Enter') {
+                            ev.preventDefault();
+                            save();
+                        } else if (ev.key === 'Escape') done();
+                    };
+                } else if (a === 'del') {
+                    var act = ga.parentNode,
+                        orig = act.innerHTML,
+                        q = document.createElement('span');
+                    q.innerHTML =
+                        (EN
+                            ? 'Delete this group? The rules are kept and move to "Ungrouped". '
+                            : 'Ta bort gruppen? Reglerna behålls och flyttas till "Ej grupperade". ') +
+                        '<button type="button" class="btn sm danger">' +
+                        (EN ? 'Delete' : 'Ta bort') +
+                        '</button> <button type="button" class="btn sm">' +
+                        (EN ? 'Cancel' : 'Avbryt') +
+                        '</button>';
+                    act.innerHTML = '';
+                    act.appendChild(q);
+                    q.querySelector('.danger').onclick = function (ev) {
+                        ev.stopPropagation();
+                        post('grp_del', gid);
+                    };
+                    q.querySelectorAll('button')[1].onclick = function (ev) {
+                        ev.stopPropagation();
+                        act.innerHTML = orig;
+                    };
+                }
+                return;
+            }
+            var cl = h.dataset.c !== '1';
+            apply(cl);
+            try {
+                localStorage.setItem(k, cl ? '1' : '0');
+            } catch (e) {}
+        });
+    });
+    var drag = null;
+    function clear() {
+        [].forEach.call(tb.querySelectorAll('.over'), function (x) {
+            x.classList.remove('over');
+        });
+    }
+    tb.addEventListener('mousedown', function (e) {
+        var g = e.target.closest('.argh');
+        if (g) g.closest('tr').draggable = true;
+    });
+    document.addEventListener('mouseup', function () {
+        if (!drag)
+            [].forEach.call(tb.querySelectorAll('tr[draggable=true]'), function (r) {
+                r.draggable = false;
+            });
+    });
+    tb.addEventListener('dragstart', function (e) {
+        var r = e.target.closest && e.target.closest('tr[data-rid]');
+        if (!r || !r.draggable) return;
+        drag = r;
+        r.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try {
+            e.dataTransfer.setData('text/plain', r.dataset.rid);
+        } catch (x) {}
+    });
+    tb.addEventListener('dragend', function () {
+        if (drag) {
+            drag.classList.remove('dragging');
+            drag.draggable = false;
+        }
+        drag = null;
+        clear();
+    });
+    tb.addEventListener('dragover', function (e) {
+        if (!drag) return;
+        var r = e.target.closest('tr');
+        if (!r || r === tb.rows[0]) return;
+        e.preventDefault();
+        clear();
+        var h = hdr(r);
+        if (h) h.classList.add('over');
+    });
+    tb.addEventListener('drop', function (e) {
+        if (!drag) return;
+        var r = e.target.closest('tr'),
+            h = r && hdr(r);
+        if (!h) return;
+        e.preventDefault();
+        clear();
+        var gid = h.dataset.gid;
+        if (drag.dataset.gid === gid) return;
+        var rows = rowsOf(h),
+            last = rows.length ? rows[rows.length - 1] : h;
+        last.parentNode.insertBefore(drag, last.nextSibling);
+        drag.dataset.gid = gid;
+        drag.hidden = h.dataset.c === '1';
+        cnt();
+        var fd = new FormData();
+        fd.append('a', 'grp_move');
+        fd.append('rid', drag.dataset.rid);
+        fd.append('gid', gid);
+        fd.append('t', TOK);
+        fetch('alerts.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (j) {
+                if (!j.ok) location.reload();
+            })
+            .catch(function () {
+                location.reload();
+            });
+    });
+})();
+</script>
 <?php bottom();

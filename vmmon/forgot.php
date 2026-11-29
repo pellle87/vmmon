@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 $done=false;
 if(pw_login_off()){
@@ -20,9 +21,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
     $done=true;
 }
-top(t('Glömt lösenord','Forgot password'));?>
+top(t('Glömt lösenord','Forgot password'));
+?>
 <form method="post" class="card login"><h2><?= t('Glömt lösenord','Forgot password') ?></h2>
-<?php if($done) echo '<p class="okt">'.t('Om kontot finns och har en e-postadress har en återställningslänk skickats.','If the account exists and has an email address, a reset link has been sent.').'</p>'; echo csrf_field(); ?>
+<?php
+if($done) echo '<p class="okt">'.t('Om kontot finns och har en e-postadress har en återställningslänk skickats.','If the account exists and has an email address, a reset link has been sent.').'</p>';
+echo csrf_field();
+?>
 <input name="q" placeholder="<?= t('Användarnamn eller e-post','Username or email') ?>" required autofocus><button class="btn"><?= t('Skicka återställningslänk','Send reset link') ?></button>
 <p class="mut"><a href="login.php"><?= t('Tillbaka till inloggning','Back to login') ?></a></p></form>
 <?php bottom();

@@ -1,4 +1,5 @@
-<?php // Syslog: its own main page (log rows with filters, and the Firewall summary under v=sum).
+<?php
+// Syslog: its own main page (log rows with filters, and the Firewall summary under v=sum).
 require 'config.php';
 require 'lib.php';
 need_login();

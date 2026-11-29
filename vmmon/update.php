@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -593,10 +594,17 @@ unset($_SESSION['upd_msg']);
 $zipOk=class_exists('ZipArchive');
 $PM=upd_perms($APP);
 $wr=!$PM['bad'];
-top(t('Uppdatera VM Monitor','Update VM Monitor'));?>
+top(t('Uppdatera VM Monitor','Update VM Monitor'));
+?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('update'); ?>
-<?php $ul=setting('upd_latest',''); $uts=(int)setting('upd_chk_ts','0'); $ue=setting('upd_chk_err',''); $nc=notify_cfg(); $hasNew=$ue===''&&$ul!==''&&version_compare($ul,VMMON_VERSION,'>'); ?>
+<?php
+$ul=setting('upd_latest','');
+$uts=(int)setting('upd_chk_ts','0');
+$ue=setting('upd_chk_err','');
+$nc=notify_cfg();
+$hasNew=$ue===''&&$ul!==''&&version_compare($ul,VMMON_VERSION,'>');
+?>
 <div class="card"><b><?= t('Installerad version','Installed version') ?>:</b> <?= h(VMMON_VERSION) ?>
 <form method="post" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="a" value="upd_alert"><label class="chk"><input type="checkbox" name="alert" value="1"<?= setting('upd_alert','0')==='1'?' checked':'' ?>> <b><?= t('Larma när en ny version finns','Alert when a new version is available') ?></b></label>
 <div class="inline" style="margin-top:6px"><?php foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS'] as $k=>$lb): $on=!empty($nc[$k]); ?><label class="chk"<?= $on?'':' title="'.h(t('Inte konfigurerad under Inställningar','Not configured under Settings')).'"' ?>><input type="checkbox" name="n_<?= $k ?>" value="1"<?= setting('upd_n_'.$k,'0')==='1'?' checked':'' ?><?= $on?'':' disabled' ?>> <?= h($lb) ?></label> <?php endforeach; ?><button class="btn go"><?= t('Spara','Save') ?></button></div></form></div>
@@ -605,19 +613,68 @@ top(t('Uppdatera VM Monitor','Update VM Monitor'));?>
 <pre style="white-space:pre-wrap;margin:0"><?= h(implode("\n",$R['log'])) ?></pre>
 <?php if($R['ok']&&empty($R['del'])): ?><p class="mut" style="margin-bottom:0"><?= t('Bakgrundsprocessen märker att filerna ändrats och startar om sig själv med den nya koden (systemd startar den igen). Ladda om sidan med Ctrl+F5 för nya skript och stilar.','The background process notices the changed files and restarts itself with the new code (systemd starts it again). Reload the page with Ctrl+F5 for new scripts and styles.') ?></p>
 <p id="wst" class="mut" style="margin-bottom:0"><?= t('Bakgrundsprocessen: kontrollerar…','Background process: checking…') ?></p>
-<script>(function(){var el=document.getElementById('wst'),n=0,first=null,sv=<?= json_encode(lang()==='sv') ?>;function T(a,b){return sv?a:b}
-function tick(){fetch('api/worker.php',{credentials:'same-origin'}).then(function(r){return r.json()}).then(function(d){var a=d.age;if(first===null)first=a;
- if(a===null){el.textContent=T('Bakgrundsprocessen: ingen puls sedan tidigare.','Background process: no heartbeat recorded.')}
- else if(a<=20){el.innerHTML='<span class="okt">✔</span> '+T('Bakgrundsprocessen kör (senaste puls för ','Background process is running (last heartbeat ')+a+T(' s sedan).',' s ago).')}
- else if(n<30){el.textContent=T('Bakgrundsprocessen startar om… (senaste puls för ','Background process is restarting… (last heartbeat ')+a+T(' s sedan)',' s ago)')}
- else{el.innerHTML='<span class="badt">'+T('Ingen puls från bakgrundsprocessen – kontrollera tjänsten: sudo systemctl restart vmmon-worker','No heartbeat from the background process – check the service: sudo systemctl restart vmmon-worker')+'</span>';return}
- if(++n<40)setTimeout(tick,a!==null&&a<=20&&n>3?60000:3000)}).catch(function(){if(++n<40)setTimeout(tick,5000)})}
-tick()})();</script><?php endif; ?></div><?php endif; ?>
+<script>
+(function () {
+    var el = document.getElementById('wst'),
+        n = 0,
+        first = null,
+        sv = <?= json_encode(lang()==='sv') ?>;
+    function T(a, b) {
+        return sv ? a : b;
+    }
+    function tick() {
+        fetch('api/worker.php', { credentials: 'same-origin' })
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (d) {
+                var a = d.age;
+                if (first === null) first = a;
+                if (a === null) {
+                    el.textContent = T('Bakgrundsprocessen: ingen puls sedan tidigare.', 'Background process: no heartbeat recorded.');
+                } else if (a <= 20) {
+                    el.innerHTML =
+                        '<span class="okt">✔</span> ' +
+                        T('Bakgrundsprocessen kör (senaste puls för ', 'Background process is running (last heartbeat ') +
+                        a +
+                        T(' s sedan).', ' s ago).');
+                } else if (n < 30) {
+                    el.textContent =
+                        T('Bakgrundsprocessen startar om… (senaste puls för ', 'Background process is restarting… (last heartbeat ') +
+                        a +
+                        T(' s sedan)', ' s ago)');
+                } else {
+                    el.innerHTML =
+                        '<span class="badt">' +
+                        T(
+                            'Ingen puls från bakgrundsprocessen – kontrollera tjänsten: sudo systemctl restart vmmon-worker',
+                            'No heartbeat from the background process – check the service: sudo systemctl restart vmmon-worker'
+                        ) +
+                        '</span>';
+                    return;
+                }
+                if (++n < 40) setTimeout(tick, a !== null && a <= 20 && n > 3 ? 60000 : 3000);
+            })
+            .catch(function () {
+                if (++n < 40) setTimeout(tick, 5000);
+            });
+    }
+    tick();
+})();
+</script><?php endif; ?></div><?php endif; ?>
 <?php if(!$zipOk||!$bdir||!$wr): ?><div class="card"><b class="badt"><?= t('Uppdateringen kan inte köras här än:','The updater cannot run here yet:') ?></b><ul style="margin:6px 0 0 18px">
-<?php if(!$zipOk) echo '<li>'.t('PHP-tillägget zip saknas (t.ex. apt install php-zip och starta om webbservern).','The PHP zip extension is missing (e.g. apt install php-zip and restart the web server).').'</li>'; if(!$bdir) echo '<li>'.t('Ingen skrivbar mapp för backuper (webbserveranvändaren behöver skrivrätt i installationsmappen eller dess överliggande mapp).','No writable folder for backups (the web server user needs write access to the install folder or its parent).').'</li>'; if(!$wr) echo '<li>'.sprintf(t('%d av %d mappar i installationen är inte skrivbara för webbservern, t.ex. %s','%d of %d folders in the install are not writable by the web server, e.g. %s'),count($PM['bad']),$PM['n'],'<code>'.h(implode(', ',array_map(fn($x)=>str_replace($APP,'…',$x),array_slice($PM['bad'],0,4)))).'</code>').'</li>'; ?></ul>
+<?php
+if(!$zipOk) echo '<li>'.t('PHP-tillägget zip saknas (t.ex. apt install php-zip och starta om webbservern).','The PHP zip extension is missing (e.g. apt install php-zip and restart the web server).').'</li>';
+if(!$bdir) echo '<li>'.t('Ingen skrivbar mapp för backuper (webbserveranvändaren behöver skrivrätt i installationsmappen eller dess överliggande mapp).','No writable folder for backups (the web server user needs write access to the install folder or its parent).').'</li>';
+if(!$wr) echo '<li>'.sprintf(t('%d av %d mappar i installationen är inte skrivbara för webbservern, t.ex. %s','%d of %d folders in the install are not writable by the web server, e.g. %s'),count($PM['bad']),$PM['n'],'<code>'.h(implode(', ',array_map(fn($x)=>str_replace($APP,'…',$x),array_slice($PM['bad'],0,4)))).'</code>').'</li>';
+?></ul>
 <p class="mut" style="margin:8px 0 0"><?= t('PHP/webbservern kör som','PHP/the web server runs as') ?> <b><?= h($PM['user']) ?></b> (<?= t('grupper','groups') ?>: <?= h(implode(', ',$PM['groups'])?:'–') ?>). <?= t('Installationsmappen ägs av','The install folder is owned by') ?> <b><?= h($PM['owner']) ?>:<?= h($PM['group']) ?></b>, <?= t('rättigheter','mode') ?> <?= h($PM['mode']) ?>. </p>
 <pre style="margin:4px 0 0">sudo chgrp -R <?= h($PM['groups'][0]??$PM['user']) ?> <?= h($APP) ?><?= "\n" ?>sudo find <?= h($APP) ?> -type d -exec chmod 2775 {} +</pre></div><?php endif; ?>
-<?php if($U): $newer=version_compare($U['ver'],VMMON_VERSION,'>'); $sq=$zipOk?upd_sqlfiles($U['file'],$U['prefix'],VMMON_VERSION,$U['ver']):[]; $nt=upd_notes($U['file'],$U['prefix'],VMMON_VERSION); ?>
+<?php
+if($U): $newer=version_compare($U['ver'],VMMON_VERSION,'>');
+$sq=$zipOk?upd_sqlfiles($U['file'],$U['prefix'],VMMON_VERSION,$U['ver']):[];
+$nt=upd_notes($U['file'],$U['prefix'],VMMON_VERSION);
+?>
 <div class="card"><h3 style="margin-top:0"><?= t('Uppladdad version','Uploaded version') ?>: <?= h($U['ver']) ?></h3>
 <?php if(!$newer): ?><p class="badt"><?= $U['ver']===VMMON_VERSION?t('Samma version som den installerade – inget att uppdatera.','Same version as the installed one – nothing to update.'):t('Den uppladdade versionen är äldre än den installerade och kan inte installeras. (Använd en backup nedan för att gå tillbaka.)','The uploaded version is older than the installed one and cannot be installed. (Use a backup below to go back.)') ?></p>
 <?php else: ?><p><?= h(VMMON_VERSION) ?> → <b><?= h($U['ver']) ?></b>. <?= $sq?sprintf(t('SQL som körs (innehåller alla tidigare ändringar): %s','SQL to run (contains all earlier changes): %s'),h(implode(', ',array_map(fn($v)=>$v.'.sql',array_keys($sq))))):t('Inga SQL-migreringar behövs.','No SQL migrations needed.') ?></p>
@@ -631,12 +688,56 @@ tick()})();</script><?php endif; ?></div><?php endif; ?>
 <form method="post" class="inline" style="margin:10px 0 6px"><?= csrf_field() ?><input type="hidden" name="a" value="gh_check"><button class="btn go"<?= $zipOk&&$bdir?'':' disabled' ?>><?= $hasNew?t('Uppdatera','Update'):t('Sök uppdatering','Check for update') ?></button></form>
 <div class="mut" style="margin:0 0 6px"><?php if($ue): ?><b class="badt"><?= h($ue) ?></b><?php elseif($ul!==''): ?><?= $hasNew?'<b>'.sprintf(h(t('Ny version finns: %s','New version available: %s')),h($ul)).'</b>':h(t('Du har senaste versionen','You have the latest version')) ?><?php endif; ?><?php if($uts): ?> · <?= h(t('Senast kontrollerad ','Last checked ')).h(date('Y-m-d H:i',$uts)) ?><?php endif; ?></div>
 <b style="display:block;margin-top:14px"><?= t('Manuell uppdatering','Manual update') ?></b>
-<div style="margin-top:10px"><form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="upload"><input type="file" name="zip" accept=".zip" required><button class="btn go"<?= $zipOk&&$bdir?'':' disabled' ?>><?= t('Ladda upp och kontrollera','Upload and check') ?></button><?php $__l=function($v){$v=trim((string)$v);$n=(float)$v;switch(strtolower(substr($v,-1))){case 'g':$n*=1024;case 'm':$n*=1024;case 'k':$n*=1024;}return (int)$n;}; $__a=$__l(ini_get('upload_max_filesize')); $__b=$__l(ini_get('post_max_size')); $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a; ?><span class="warnt" id="uplw" hidden data-max="<?= (int)$__m ?>" data-msg="<?= h(t('Filen är större än vad PHP tillåter (upload_max_filesize / post_max_size, nu ','The file is larger than PHP allows (upload_max_filesize / post_max_size, now ').h(ini_get('upload_max_filesize')).' / '.h(ini_get('post_max_size')).t('). Höj gränsen i php.ini först.','). Raise the limit in php.ini first.')) ?>"></span><script>(function(){var f=document.querySelector('input[name=zip]'),w=document.getElementById('uplw');if(!f||!w)return;f.addEventListener('change',function(){var m=+w.dataset.max,s=f.files[0]?f.files[0].size:0;if(m>0&&s>m){w.textContent=w.dataset.msg;w.hidden=false}else w.hidden=true})})();</script></form></div></div>
+<div style="margin-top:10px"><form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="upload"><input type="file" name="zip" accept=".zip" required><button class="btn go"<?= $zipOk&&$bdir?'':' disabled' ?>><?= t('Ladda upp och kontrollera','Upload and check') ?></button><?php
+$__l=function($v){
+    $v=trim((string)$v);
+    $n=(float)$v;
+    switch(strtolower(substr($v,-1))){
+        case 'g':
+            $n*=1024;
+        case 'm':
+            $n*=1024;
+        case 'k':
+            $n*=1024;
+    }
+    return (int)$n;
+};
+$__a=$__l(ini_get('upload_max_filesize'));
+$__b=$__l(ini_get('post_max_size'));
+$__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
+?><span class="warnt" id="uplw" hidden data-max="<?= (int)$__m ?>" data-msg="<?= h(t('Filen är större än vad PHP tillåter (upload_max_filesize / post_max_size, nu ','The file is larger than PHP allows (upload_max_filesize / post_max_size, now ').h(ini_get('upload_max_filesize')).' / '.h(ini_get('post_max_size')).t('). Höj gränsen i php.ini först.','). Raise the limit in php.ini first.')) ?>"></span><script>
+(function () {
+    var f = document.querySelector('input[name=zip]'),
+        w = document.getElementById('uplw');
+    if (!f || !w) return;
+    f.addEventListener('change', function () {
+        var m = +w.dataset.max,
+            s = f.files[0] ? f.files[0].size : 0;
+        if (m > 0 && s > m) {
+            w.textContent = w.dataset.msg;
+            w.hidden = false;
+        } else w.hidden = true;
+    });
+})();
+</script></form></div></div>
 <?php endif; ?>
 <?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Ta backup på filer och databas nu?','Back up files and database now?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="backup"><button class="btn go"><?= t('Ta backup nu','Back up now') ?></button></form>
-<?php if(!$B) echo '<p class="mut">'.t('Inga backuper ännu.','No backups yet.').'</p>'; else { ?><div class="tw"><table class="card"><tr><th><?= t('Version','Version') ?></th><th><?= t('Skapad','Created') ?></th><th><?= t('Storlek','Size') ?></th><th><?= t('Databas','Database') ?></th><th></th></tr>
-<?php foreach($B as $b): ?><tr><td><?= h($b['v']) ?></td><td><?= h(substr($b['d'],0,4).'-'.substr($b['d'],4,2).'-'.substr($b['d'],6,2).' '.substr($b['d'],9,2).':'.substr($b['d'],11,2)) ?></td><td><?= $b['s']>10485760?round($b['s']/1048576,1).' MB':round($b['s']/1024).' kB' ?></td><td><?php $jb=$b['job']; if($jb&&in_array($jb['state'],['running','queued'],true)): ?><span class="mut">⏳ <?= h(t('Pågår i bakgrunden','Running in the background')) ?><?= !empty($jb['msg'])?' – '.h($jb['msg']):'' ?></span><?php elseif($jb&&$jb['state']==='failed'): ?><span class="badt">✖ <?= h(t('Databasen misslyckades: ','Database failed: ')) ?><?= h($jb['msg']??'') ?></span><?php else: echo $b['db']?'✔':'–'; endif; ?></td><td class="inline"><a class="btn sm" href="update.php?dl=<?= h(urlencode($b['n'])) ?>"><?= t('Ladda ner','Download') ?></a><form method="post" onsubmit="return confirm('<?= h(t('Återställa filerna från version ','Restore the files from version ')).h($b['v']) ?>? <?= h($b['db']?t('Filer och databas återställs. Nuvarande version (filer och databas) säkerhetskopieras först.','Files and database are restored. The current version (files and database) is backed up first.'):t('Bara filerna återställs (backupen saknar databas). Nuvarande version säkerhetskopieras först.','Only the files are restored (the backup has no database). The current version is backed up first.')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="restore"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn warn sm"<?= ($b['job']&&in_array($b['job']['state'],['running','queued'],true))?' disabled':'' ?>><?= t('Återställ','Restore') ?></button></form><form method="post" onsubmit="return confirm('<?= h(t('Ta bort backupen ','Delete the backup ')).h($b['n']) ?>?')"><?= csrf_field() ?><input type="hidden" name="a" value="delete"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn danger sm"><?= t('Ta bort','Delete') ?></button></form></td></tr>
+<?php
+if(!$B) echo '<p class="mut">'.t('Inga backuper ännu.','No backups yet.').'</p>';
+else {
+?><div class="tw"><table class="card"><tr><th><?= t('Version','Version') ?></th><th><?= t('Skapad','Created') ?></th><th><?= t('Storlek','Size') ?></th><th><?= t('Databas','Database') ?></th><th></th></tr>
+<?php foreach($B as $b): ?><tr><td><?= h($b['v']) ?></td><td><?= h(substr($b['d'],0,4).'-'.substr($b['d'],4,2).'-'.substr($b['d'],6,2).' '.substr($b['d'],9,2).':'.substr($b['d'],11,2)) ?></td><td><?= $b['s']>10485760?round($b['s']/1048576,1).' MB':round($b['s']/1024).' kB' ?></td><td><?php
+$jb=$b['job'];
+if($jb&&in_array($jb['state'],['running','queued'],true)):
+?><span class="mut">⏳ <?= h(t('Pågår i bakgrunden','Running in the background')) ?><?= !empty($jb['msg'])?' – '.h($jb['msg']):'' ?></span><?php elseif($jb&&$jb['state']==='failed'): ?><span class="badt">✖ <?= h(t('Databasen misslyckades: ','Database failed: ')) ?><?= h($jb['msg']??'') ?></span><?php
+else: echo $b['db']?'✔':'–';
+endif;
+?></td><td class="inline"><a class="btn sm" href="update.php?dl=<?= h(urlencode($b['n'])) ?>"><?= t('Ladda ner','Download') ?></a><form method="post" onsubmit="return confirm('<?= h(t('Återställa filerna från version ','Restore the files from version ')).h($b['v']) ?>? <?= h($b['db']?t('Filer och databas återställs. Nuvarande version (filer och databas) säkerhetskopieras först.','Files and database are restored. The current version (files and database) is backed up first.'):t('Bara filerna återställs (backupen saknar databas). Nuvarande version säkerhetskopieras först.','Only the files are restored (the backup has no database). The current version is backed up first.')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="restore"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn warn sm"<?= ($b['job']&&in_array($b['job']['state'],['running','queued'],true))?' disabled':'' ?>><?= t('Återställ','Restore') ?></button></form><form method="post" onsubmit="return confirm('<?= h(t('Ta bort backupen ','Delete the backup ')).h($b['n']) ?>?')"><?= csrf_field() ?><input type="hidden" name="a" value="delete"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn danger sm"><?= t('Ta bort','Delete') ?></button></form></td></tr>
 <?php endforeach; ?></table></div><?php } ?>
-<?php if(array_filter($B,fn($x)=>$x['job']&&in_array($x['job']['state'],['running','queued'],true))): ?><script>setTimeout(function(){location.reload()},15000)</script><?php endif; ?>
+<?php if(array_filter($B,fn($x)=>$x['job']&&in_array($x['job']['state'],['running','queued'],true))): ?><script>
+setTimeout(function () {
+    location.reload();
+}, 15000);
+</script><?php endif; ?>
 <p class="mut"><?= t('Backupmapp: ','Backup folder: ') ?><code><?= h($bdir) ?></code></p><?php endif; ?>
 <?php bottom();

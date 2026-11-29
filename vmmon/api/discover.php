@@ -1,4 +1,5 @@
-<?php require '../config.php';
+<?php
+require '../config.php';
 require '../lib.php';
 require '../discover_lib.php';
 need_login();

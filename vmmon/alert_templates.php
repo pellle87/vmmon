@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -106,10 +107,15 @@ unset($_SESSION['tpl_draft']);
 if($dr&&(int)$dr['id']===($ed?(int)$ed['id']:0)&&($ed||$isNew)) $ed=array_merge($ed?:[],$dr);
 $form=$ok&&$adm&&($ed||$isNew);
 top(t('Larmmallar','Alert templates'));
-flash();?>
+flash();
+?>
 <h2><?= t('Larm','Alert') ?></h2>
 <?php alert_tabs('templates'); ?>
-<?php if(!$ok): ?><p class="card badt"><?= t('Tabellen alert_templates saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.','The alert_templates table is missing – run the latest SQL file (Update tab) first.') ?></p><?php bottom(); exit; endif; ?>
+<?php if(!$ok): ?><p class="card badt"><?= t('Tabellen alert_templates saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.','The alert_templates table is missing – run the latest SQL file (Update tab) first.') ?></p><?php
+bottom();
+exit;
+endif;
+?>
 <?php if($form): $E=$ed?:['id'=>0,'name'=>'','subject'=>'[%status] %hostname: %rule','body'=>"Server: %hostname (%ip)\nRule #%ruleid: %rule\nProblem started: %started\nOngoing for: %duration\n%info",'sms'=>'','ok_subject'=>'','ok_body'=>'']; ?>
 <form method="post" class="card" id="tf"><?= csrf_field() ?><input type="hidden" name="a" value="save"><input type="hidden" name="id" value="<?= (int)$E['id'] ?>">
 <h3 style="margin-top:0"><?= $E['id']?t('Ändra larmmall','Edit alert template'):t('Ny larmmall','New alert template') ?></h3>
@@ -134,15 +140,106 @@ flash();?>
 <div class="mut" style="margin:8px 0 2px"><?= t('SMS:','SMS:') ?></div><div class="card" style="margin:0"><pre id="pvm" style="white-space:pre-wrap;margin:0;font-family:inherit"></pre></div>
 </div></div>
 <div class="inline" style="margin-top:12px"><button class="btn go"><?= t('Spara','Save') ?></button><a class="btn" href="alert_templates.php"><?= t('Avbryt','Cancel') ?></a>
-<span class="mut" style="margin-left:14px"><?= t('Skicka test till:','Send a test to:') ?></span><?php $NC=notify_cfg(); foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS'] as $k=>$lb): $on=!empty($NC[$k]); ?><label class="chk"><input type="checkbox" name="n_<?= $k ?>" value="1"<?= $on?'':' disabled' ?>> <?= h($lb) ?></label><?php endforeach; ?><button class="btn" type="submit" name="a" value="test" formnovalidate><?= t('Skicka test','Send test') ?></button></div>
+<span class="mut" style="margin-left:14px"><?= t('Skicka test till:','Send a test to:') ?></span><?php
+$NC=notify_cfg();
+foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS'] as $k=>$lb): $on=!empty($NC[$k]);
+?><label class="chk"><input type="checkbox" name="n_<?= $k ?>" value="1"<?= $on?'':' disabled' ?>> <?= h($lb) ?></label><?php endforeach; ?><button class="btn" type="submit" name="a" value="test" formnovalidate><?= t('Skicka test','Send test') ?></button></div>
 </form>
-<script>(function(){<?php $SA=[]; foreach(array_keys(tpl_profiles()) as $pk) $SA[$pk]=tpl_sample('',$pk); ?>var SA=<?= json_encode($SA,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG) ?>,PM=<?= json_encode(tpl_pick_map()) ?>,S=SA.resource,f=document.getElementById('tf'),last=f.elements.body;
-function pick(){var v=f.elements.spk.value;if(!v){var n=String(f.elements.name.value).toLowerCase();v='resource';for(var i=0;i<PM.length;i++)if(n.indexOf(PM[i][0])>=0){v=PM[i][1];break}}S=SA[v]||SA.resource}
-f.elements.spk.addEventListener('change',function(){up()});f.elements.name.addEventListener('input',function(){up()});
-function R(tx){return String(tx).split(/\r?\n/).map(function(ln){var had=false,all=true;var r=ln.replace(/%(?:\{([a-z]+)\}|([a-z]+))/gi,function(m,b,p){var n=(b||p).toLowerCase(),rest='';if(!(n in S)&&!b){for(var i=n.length-1;i>=2;i--){var q=n.slice(0,i);if(q in S){rest=p.slice(i);n=q;break}}}if(!(n in S))return m;had=true;var v=String(S[n]);if(v!=='')all=false;return v+rest});return had&&all?null:r}).filter(function(x){return x!==null}).join('\n').replace(/\s+$/,'')}
-function up(){pick();var s=R(f.elements.subject.value).trim(),b=R(f.elements.body.value),m=f.elements.sms.value.trim();document.getElementById('pvs').textContent=s;document.getElementById('pvb').textContent=b;document.getElementById('pvm').textContent=m?R(m).trim():(s+(b?' – '+b.replace(/\n/g,' '):'')).slice(0,300)}
-f.querySelectorAll('.tf').forEach(function(e){e.addEventListener('focus',function(){last=e});e.addEventListener('input',up)});
-f.querySelectorAll('.tv').forEach(function(b){b.addEventListener('mousedown',function(e){e.preventDefault()});b.addEventListener('click',function(){var e=last,t=b.dataset.e||('%'+b.dataset.v),a=e.selectionStart==null?e.value.length:e.selectionStart,z=e.selectionEnd==null?a:e.selectionEnd;e.value=e.value.slice(0,a)+t+e.value.slice(z);e.focus();e.selectionStart=e.selectionEnd=a+t.length;up()})});up()})();</script>
+<script>
+(function () {
+    <?php
+$SA=[];
+foreach(array_keys(tpl_profiles()) as $pk) $SA[$pk]=tpl_sample('',$pk);
+?> var SA = <?= json_encode($SA,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG) ?>,
+        PM = <?= json_encode(tpl_pick_map()) ?>,
+        S = SA.resource,
+        f = document.getElementById('tf'),
+        last = f.elements.body;
+    function pick() {
+        var v = f.elements.spk.value;
+        if (!v) {
+            var n = String(f.elements.name.value).toLowerCase();
+            v = 'resource';
+            for (var i = 0; i < PM.length; i++)
+                if (n.indexOf(PM[i][0]) >= 0) {
+                    v = PM[i][1];
+                    break;
+                }
+        }
+        S = SA[v] || SA.resource;
+    }
+    f.elements.spk.addEventListener('change', function () {
+        up();
+    });
+    f.elements.name.addEventListener('input', function () {
+        up();
+    });
+    function R(tx) {
+        return String(tx)
+            .split(/\r?\n/)
+            .map(function (ln) {
+                var had = false,
+                    all = true;
+                var r = ln.replace(/%(?:\{([a-z]+)\}|([a-z]+))/gi, function (m, b, p) {
+                    var n = (b || p).toLowerCase(),
+                        rest = '';
+                    if (!(n in S) && !b) {
+                        for (var i = n.length - 1; i >= 2; i--) {
+                            var q = n.slice(0, i);
+                            if (q in S) {
+                                rest = p.slice(i);
+                                n = q;
+                                break;
+                            }
+                        }
+                    }
+                    if (!(n in S)) return m;
+                    had = true;
+                    var v = String(S[n]);
+                    if (v !== '') all = false;
+                    return v + rest;
+                });
+                return had && all ? null : r;
+            })
+            .filter(function (x) {
+                return x !== null;
+            })
+            .join('\n')
+            .replace(/\s+$/, '');
+    }
+    function up() {
+        pick();
+        var s = R(f.elements.subject.value).trim(),
+            b = R(f.elements.body.value),
+            m = f.elements.sms.value.trim();
+        document.getElementById('pvs').textContent = s;
+        document.getElementById('pvb').textContent = b;
+        document.getElementById('pvm').textContent = m ? R(m).trim() : (s + (b ? ' – ' + b.replace(/\n/g, ' ') : '')).slice(0, 300);
+    }
+    f.querySelectorAll('.tf').forEach(function (e) {
+        e.addEventListener('focus', function () {
+            last = e;
+        });
+        e.addEventListener('input', up);
+    });
+    f.querySelectorAll('.tv').forEach(function (b) {
+        b.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+        });
+        b.addEventListener('click', function () {
+            var e = last,
+                t = b.dataset.e || '%' + b.dataset.v,
+                a = e.selectionStart == null ? e.value.length : e.selectionStart,
+                z = e.selectionEnd == null ? a : e.selectionEnd;
+            e.value = e.value.slice(0, a) + t + e.value.slice(z);
+            e.focus();
+            e.selectionStart = e.selectionEnd = a + t.length;
+            up();
+        });
+    });
+    up();
+})();
+</script>
 <?php else: ?>
 <?php $T=db()->query('SELECT t.*,(SELECT COUNT(*) FROM alert_rules r WHERE r.template_id=t.id) used FROM alert_templates t ORDER BY t.name')->fetchAll(); ?>
 <p class="mut"><?= t('En larmmall bestämmer hur notisen ser ut. Koppla en mall till en larmregel när du skapar eller ändrar regeln.','An alert template decides how the notification looks. Attach a template to an alert rule when you create or edit the rule.') ?></p>

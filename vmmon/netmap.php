@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -272,7 +273,8 @@ top(t('Nätverkskarta','Network map'));
 $tot=0;
 $ndev=0;
 foreach($links as $L) if(!$L['m']) $tot++;
-foreach($nbrs as $l) $ndev++;?>
+foreach($nbrs as $l) $ndev++;
+?>
 <h2><?= t('Nätverkskarta','Network map') ?></h2>
 <div class="nmbar">
 <label class="chk"><input type="checkbox" id="nmico" checked> <?= t('Visa ikoner','Show icons') ?></label>
@@ -288,7 +290,10 @@ foreach($nbrs as $l) $ndev++;?>
 <?php if($adm): ?>
 <h3><?= t('Egna kopplingar','Manual links') ?></h3>
 <form method="post" class="card inline" style="align-items:flex-end;gap:10px"><?= csrf_field() ?><input type="hidden" name="a" value="addlink">
-<?php $opt=''; foreach($rows as $r) $opt.='<option value="'.(int)$r['id'].'">'.h($nodes[(int)$r['id']]['n']??$r['host']).'</option>'; ?>
+<?php
+$opt='';
+foreach($rows as $r) $opt.='<option value="'.(int)$r['id'].'">'.h($nodes[(int)$r['id']]['n']??$r['host']).'</option>';
+?>
 <label class="f"><?= t('Typ','Type') ?><select name="lk"><option value=""><?= t('Kabel','Cable') ?></option><option value="vm"><?= t('VM (A kör B)','VM (A runs B)') ?></option></select></label>
 <label class="f"><?= t('Enhet A','Device A') ?><select name="la"><?= $opt ?></select></label>
 <label class="f"><?= t('Port A','Port A') ?><input name="lap" maxlength="60" style="width:110px"></label>
@@ -297,12 +302,25 @@ foreach($nbrs as $l) $ndev++;?>
 <label class="f"><?= t('Beskrivning (valfri)','Label (optional)') ?><input name="ll" maxlength="80" style="width:180px"></label>
 <button class="btn go"><?= t('Lägg till','Add') ?></button></form>
 <?php if($man): ?><div class="tw"><table><tr><th><?= t('Från','From') ?></th><th><?= t('Till','To') ?></th><th><?= t('Beskrivning','Label') ?></th><th></th></tr>
-<?php foreach($man as $L): $na=$nodes[(string)$L['a']]['n']??('#'.$L['a']); $nb=$nodes[(string)$L['b']]['n']??('#'.$L['b']); ?>
+<?php
+foreach($man as $L): $na=$nodes[(string)$L['a']]['n']??('#'.$L['a']);
+$nb=$nodes[(string)$L['b']]['n']??('#'.$L['b']);
+?>
 <tr><td><?= h($na) ?><?= ($L['ap']??'')!==''?' <span class="mut">('.h($L['ap']).')</span>':'' ?></td><td><?= h($nb) ?><?= ($L['bp']??'')!==''?' <span class="mut">('.h($L['bp']).')</span>':'' ?></td><td><?= h($L['l']??'') ?></td>
 <td><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="dellink"><input type="hidden" name="id" value="<?= h($L['id']) ?>"><button class="btn sm danger"><?= t('Ta bort','Remove') ?></button></form></td></tr>
 <?php endforeach; ?></table></div><?php endif; ?>
 <?php endif; ?>
-<script>window.NM=<?= json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP) ?>;window.NMADM=<?= $adm?1:0 ?>;window.NMT=<?= json_encode(csrf()) ?>;window.NMV=<?= json_encode(json_decode(user_pref('nmview'),true)?:null) ?>;window.NMO=<?= json_encode((object)(json_decode(user_pref('nmopt'),true)?:[])) ?>;window.NMX={is:<?= json_encode(t('Nät','Network')) ?>,iu:<?= json_encode(t('Utan koppling','Unlinked')) ?>,ln:<?= json_encode(t('Port','Port')) ?>,m:<?= json_encode(t('Egen koppling','Manual link')) ?>};</script>
-<?php if($adm){ echo dic_script(); ?><p class="mut" id="nmhint"><?= t('Högerklicka på en enhet för att byta ikon.','Right-click a device to change its icon.') ?></p><?php } ?>
+<script>
+window.NM = <?= json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP) ?>;
+window.NMADM = <?= $adm?1:0 ?>;
+window.NMT = <?= json_encode(csrf()) ?>;
+window.NMV = <?= json_encode(json_decode(user_pref('nmview'),true)?:null) ?>;
+window.NMO = <?= json_encode((object)(json_decode(user_pref('nmopt'),true)?:[])) ?>;
+window.NMX = { is: <?= json_encode(t('Nät','Network')) ?>, iu: <?= json_encode(t('Utan koppling','Unlinked')) ?>, ln: <?= json_encode(t('Port','Port')) ?>, m: <?= json_encode(t('Egen koppling','Manual link')) ?> };
+</script>
+<?php
+if($adm){
+    echo dic_script();
+?><p class="mut" id="nmhint"><?= t('Högerklicka på en enhet för att byta ikon.','Right-click a device to change its icon.') ?></p><?php } ?>
 <script src="assets/netmap.js"></script>
 <?php bottom();

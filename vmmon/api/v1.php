@@ -1,4 +1,5 @@
-<?php require '../config.php';
+<?php
+require '../config.php';
 require '../lib.php';
 require '../api_lib.php';
 if(session_status()===PHP_SESSION_ACTIVE) session_destroy();

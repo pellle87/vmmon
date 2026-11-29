@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 $first=!db()->query('SELECT COUNT(*) FROM users')->fetchColumn();
 $err='';
@@ -89,18 +90,30 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }
 $pwoff=!$first&&pw_login_off();
 $sso=!$first&&oidc_on();
-top(t('Logga in','Log in'));?>
+top(t('Logga in','Log in'));
+?>
 <?php if($p2): ?>
 <form method="post" class="card login"><h2><?= t('Tvåstegsverifiering','Two-step verification') ?></h2>
-<?php if($err) echo '<p class="err">'.h($err).'</p>'; flash(); echo csrf_field(); ?>
+<?php
+if($err) echo '<p class="err">'.h($err).'</p>';
+flash();
+echo csrf_field();
+?>
 <p class="mut"><?= t('Ange den 6-siffriga koden från din autentiseringsapp, eller en av dina återställningskoder.','Enter the 6-digit code from your authenticator app, or one of your recovery codes.') ?></p>
 <input name="code" placeholder="<?= t('Kod eller återställningskod','Code or recovery code') ?>" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required autofocus>
-<?php $rd=(int)setting('totp_remember_days',30); if($rd>0): ?><label class="chk"><input type="checkbox" name="remember" value="1"> <?= t('Kom ihåg mig i '.$rd.' dagar','Remember me for '.$rd.' days') ?></label><?php endif; ?>
+<?php
+$rd=(int)setting('totp_remember_days',30);
+if($rd>0):
+?><label class="chk"><input type="checkbox" name="remember" value="1"> <?= t('Kom ihåg mig i '.$rd.' dagar','Remember me for '.$rd.' days') ?></label><?php endif; ?>
 <button class="btn"><?= t('Verifiera','Verify') ?></button>
 <p class="mut"><button class="btn sm" name="cancel" value="1" formnovalidate><?= t('Avbryt','Cancel') ?></button></p></form>
 <?php else: ?>
 <form method="post" class="card login"><h2><?= $first?t('Skapa första administratören','Create the first administrator'):t('Logga in','Log in') ?></h2>
-<?php if($err) echo '<p class="err">'.h($err).'</p>'; flash(); echo csrf_field(); ?>
+<?php
+if($err) echo '<p class="err">'.h($err).'</p>';
+flash();
+echo csrf_field();
+?>
 <?php if(!$pwoff): ?><input name="u" placeholder="<?= t('Användarnamn','Username') ?>" required autofocus><?php endif; ?>
 <?php if($first) echo '<input name="e" type="email" required placeholder="'.t('E-post (för glömt lösenord)','Email (for password reset)').'">'; ?>
 <?php if(!$pwoff): ?><input name="p" type="password" placeholder="<?= t('Lösenord','Password') ?>" required>
@@ -109,4 +122,6 @@ top(t('Logga in','Log in'));?>
 <?php if(!$first): ?><button type="button" class="btn sm" id="pkb" hidden><?= t('Logga in med passkey','Sign in with a passkey') ?></button><p class="err" id="pke" hidden></p><?php endif; ?>
 <p class="mut"><?php if(!$first&&!$pwoff) echo '<a href="forgot.php">'.t('Glömt lösenord?','Forgot password?').'</a> · '; ?><a href="lang.php?l=sv">Svenska</a> · <a href="lang.php?l=en">English</a></p></form>
 <?php endif; ?>
-<?php if(!$first&&!$p2): ?><script src="assets/passkey.js"></script><script>(function(){var b=document.getElementById('pkb');if(!b||!pkSupported())return;b.hidden=false;b.onclick=function(){var e=document.getElementById('pke');e.hidden=true;b.disabled=true;pkLogin().then(function(r){location.href=r.url||'index.php'},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet eller ingen passkey hittades.','Cancelled or no passkey found.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script><?php endif; bottom();
+<?php if(!$first&&!$p2): ?><script src="assets/passkey.js"></script><script>(function(){var b=document.getElementById('pkb');if(!b||!pkSupported())return;b.hidden=false;b.onclick=function(){var e=document.getElementById('pke');e.hidden=true;b.disabled=true;pkLogin().then(function(r){location.href=r.url||'index.php'},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet eller ingen passkey hittades.','Cancelled or no passkey found.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script><?php
+endif;
+bottom();

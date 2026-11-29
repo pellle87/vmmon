@@ -1,4 +1,5 @@
-<?php // History -> Firewall, summary: daily totals from the table log_fw_daily (filled by the receiver in real time, independent of how long the raw log is kept).
+<?php
+// History -> Firewall, summary: daily totals from the table log_fw_daily (filled by the receiver in real time, independent of how long the raw log is kept).
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/lib.php';
 if(!function_exists('top')||!isset($_SESSION['u'])){
@@ -66,7 +67,8 @@ function ls_link($k,$v,$from,$to,$fd,$fa){
     return 'syslog.php?'.http_build_query($q);
 }
 top('Syslog');
-flash();?>
+flash();
+?>
 <h2>Syslog</h2>
 <div class="rngn"><a class="btn sm" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm on" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
 <p class="mut"><?= t('Dygnssummor av brandväggstrafik (pass och block) som mottagaren räknar upp löpande. Räknas även när "spara inte pass" är på, och finns kvar länge efter att råloggen rensats. Siffrorna börjar räknas från den dag uppdateringen installerades. Klicka på ett värde för att se råloggraderna.','Daily totals of firewall traffic (pass and block) counted continuously by the receiver. Pass traffic is counted even when "do not store pass" is on, and the totals remain long after the raw log is cleaned. Counting starts the day the update was installed. Click a value to see the raw log lines.') ?></p>
@@ -77,12 +79,25 @@ flash();?>
  <label class="hl"><span><?= t('Enhet','Device') ?></span><select name="dev"><option value=""><?= t('Alla','All') ?></option><option value="u"<?= $fd==='u'?' selected':'' ?>><?= t('Okänd avsändare','Unknown sender') ?></option><?php foreach($devs as $d) echo '<option value="'.(int)$d['id'].'"'.($fd===(string)$d['id']?' selected':'').'>'.h($d['name']).'</option>'; ?></select></label>
  <label class="hl"><span><?= t('Topplistor för','Top lists for') ?></span><select name="act"><option value="block"<?= $fa==='block'?' selected':'' ?>>Block</option><option value="pass"<?= $fa==='pass'?' selected':'' ?>>Pass</option><option value="all"<?= $fa==='all'?' selected':'' ?>><?= t('Båda','Both') ?></option></select></label>
  <button class="btn sm"><?= t('Visa','Show') ?></button></form>
-<?php if(!$days): ?><p class="card mut"><?= $any?t('Ingen trafik i valt tidsspann.','No traffic in the selected period.'):t('Ingen sammanställning ännu. Den fylls när mottagaren tar emot brandväggsloggar.','No summary yet. It fills as the receiver gets firewall logs.') ?></p><?php else: $tp=0; $tb=0; foreach($days as $d) { $tp+=$d['pass']??0; $tb+=$d['block']??0; } ?>
+<?php if(!$days): ?><p class="card mut"><?= $any?t('Ingen trafik i valt tidsspann.','No traffic in the selected period.'):t('Ingen sammanställning ännu. Den fylls när mottagaren tar emot brandväggsloggar.','No summary yet. It fills as the receiver gets firewall logs.') ?></p><?php
+else: $tp=0;
+$tb=0;
+foreach($days as $d) {
+    $tp+=$d['pass']??0;
+    $tb+=$d['block']??0;
+}
+?>
 <div class="tw"><table class="card"><tr><th><?= t('Dag','Day') ?></th><th style="text-align:right">Pass</th><th style="text-align:right">Block</th></tr>
 <?php foreach($days as $dy=>$d): ?><tr><td><a href="<?= h('syslog.php?'.http_build_query(array_filter(['from'=>$dy.'T00:00','to'=>$dy.'T23:59','dev'=>$fd]))) ?>"><?= h($dy) ?></a></td><td style="text-align:right"><?= number_format($d['pass']??0,0,',',' ') ?></td><td style="text-align:right"><?= number_format($d['block']??0,0,',',' ') ?></td></tr><?php endforeach; ?>
 <tr><th><?= t('Summa','Total') ?></th><th style="text-align:right"><?= number_format($tp,0,',',' ') ?></th><th style="text-align:right"><?= number_format($tb,0,',',' ') ?></th></tr></table></div>
 <?php foreach(['src'=>t('Vanligaste källor (från IP)','Top sources (from IP)'),'dst'=>t('Vanligaste mål (till IP)','Top destinations (to IP)'),'dport'=>t('Vanligaste målportar','Top destination ports'),'rule'=>t('Vanligaste regler','Top rules')] as $k=>$ttl): if(empty($tops[$k])) continue; ?>
 <h3><?= h($ttl) ?></h3><div class="tw"><table class="card"><tr><th><?= h($ttl) ?></th><th style="text-align:right"><?= t('Antal','Count') ?></th></tr>
 <?php foreach($tops[$k] as $r): ?><tr><td><a href="<?= h(ls_link($k,$r['v'],$from,$to,$fd,$fa)) ?>"><?= h($r['v']) ?></a></td><td style="text-align:right"><?= number_format((int)$r['c'],0,',',' ') ?></td></tr><?php endforeach; ?></table></div>
-<?php endforeach; endif; endif; ?>
-<?php if(function_exists('bottom')) bottom(); exit;
+<?php
+endforeach;
+endif;
+endif;
+?>
+<?php
+if(function_exists('bottom')) bottom();
+exit;

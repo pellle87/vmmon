@@ -1,4 +1,5 @@
-<?php // History -> Trap / syslog: the global event list with filters. Included by history.php (v=log).
+<?php
+// History -> Trap / syslog: the global event list with filters. Included by history.php (v=log).
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/lib.php';
 require_once __DIR__.'/recv_lib.php';
@@ -153,7 +154,8 @@ $beat=time()-(int)setting('recv_beat',0);
 $ri=json_decode((string)setting('recv_info',''),true)?:[];
 $run=$beat<40&&($LM==='trap'?(int)($ri['trap']??0):((int)($ri['syslog']??0)||(int)($ri['tcp']??0)));
 top($LM==='syslog'?'Syslog':t('Historik','History'));
-flash();?>
+flash();
+?>
 <h2><?= $LM==='syslog'?'Syslog':t('Historik','History') ?></h2>
 <?php if($LM==='syslog'): ?><div class="rngn"><a class="btn sm on" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
 <?php else: ?><?php hist_tabs('log'); ?><?php endif; ?>
@@ -175,7 +177,11 @@ flash();?>
 <div style="flex:1 0 100%;margin:4px 0 0;border-top:1px solid var(--bd);padding-top:10px" class="mut"><b>Syslog</b> <small><?= t('Flera värden med komma, "!" först = utom, * = jokertecken, IP kan vara 10.0.0.0/8, port 1024-2000.','Several values separated by commas, leading "!" = except, * = wildcard, IP can be 10.0.0.0/8, port 1024-2000.') ?></small></div>
  <label class="hl"><span><?= t('Åtgärd','Action') ?></span><select name="act"><option value=""><?= t('Alla','All') ?></option><?php foreach(['pass'=>'Pass / allow','block'=>'Block / drop','reject'=>'Reject'] as $k=>$n) echo '<option value="'.$k.'"'.($ff['act']===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
  <label class="hl"><span><?= t('Riktning','Direction') ?></span><select name="dir"><option value=""><?= t('Alla','All') ?></option><?php foreach(['in'=>'in','out'=>'out','fwd'=>'fwd'] as $k=>$n) echo '<option value="'.$k.'"'.($ff['dir']===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
- <label class="hl"><span><?= t('Protokoll','Protocol') ?></span><select name="proto"><option value=""><?= t('Alla','All') ?></option><?php $PR=['tcp','udp','icmp','icmp6','ipv6-icmp','igmp','gre','esp','ah','ospf','pim','carp','vrrp','sctp']; if($ff['proto']!==''&&!in_array($ff['proto'],$PR,true)) array_unshift($PR,$ff['proto']); foreach($PR as $x) echo '<option value="'.h($x).'"'.($ff['proto']===$x?' selected':'').'>'.h(strtoupper($x)).'</option>'; ?></select></label>
+ <label class="hl"><span><?= t('Protokoll','Protocol') ?></span><select name="proto"><option value=""><?= t('Alla','All') ?></option><?php
+$PR=['tcp','udp','icmp','icmp6','ipv6-icmp','igmp','gre','esp','ah','ospf','pim','carp','vrrp','sctp'];
+if($ff['proto']!==''&&!in_array($ff['proto'],$PR,true)) array_unshift($PR,$ff['proto']);
+foreach($PR as $x) echo '<option value="'.h($x).'"'.($ff['proto']===$x?' selected':'').'>'.h(strtoupper($x)).'</option>';
+?></select></label>
  <label class="hl"><span><?= t('Från IP','From IP') ?></span><input name="src" value="<?= h($ff['src']) ?>" size="18" placeholder="10.0.0.0/8"></label>
  <label class="hl"><span><?= t('Från port','From port') ?></span><input name="sport" value="<?= h($ff['sport']) ?>" size="9"></label>
  <label class="hl"><span><?= t('Till IP','To IP') ?></span><input name="dst" value="<?= h($ff['dst']) ?>" size="18" placeholder="!192.168.1.*"></label>
@@ -187,17 +193,87 @@ flash();?>
  <div class="hbt"><button class="btn" type="submit"><?= t('Filtrera','Filter') ?></button><a class="btn sm gh" href="<?= $LM==='syslog'?'syslog.php':'history.php?v=log' ?>"><?= t('Återställ filter','Reset filters') ?></a><label class="chk" style="margin-left:8px"><input type="checkbox" id="lgauto"> <?= t('Uppdatera var 10:e sekund','Refresh every 10 s') ?></label></div></form>
 <div id="lgres">
 <p class="mut"><?= $err?h($err):(($tot>$CAP?'10 000+':$tot).' '.t('händelser i valt tidsspann','events in the selected period').($rows?' · '.t('visar','showing').' '.count($rows):'')) ?><?= ($fq!==''&&$from&&$to&&strtotime(str_replace('T',' ',$to))-strtotime(str_replace('T',' ',$from))>3*86400)?' · '.t('Textsökning är långsam över långa perioder – korta ner Från/Till eller filtrera på IP/port.','Text search is slow over long periods – narrow From/To or filter on IP/port.'):'' ?></p>
-<?php if($rows&&($newer||$more)): ?><p><?php if($newer) echo '<a class="btn sm" href="'.h(lg_url(['after'=>$rows[0]['id'],'before'=>null])).'">‹ '.t('Nyare','Newer').'</a> '; if($more) echo '<a class="btn sm" href="'.h(lg_url(['before'=>$rows[count($rows)-1]['id'],'after'=>null])).'">'.t('Äldre','Older').' ›</a>'; ?></p><?php endif; ?>
+<?php if($rows&&($newer||$more)): ?><p><?php
+if($newer) echo '<a class="btn sm" href="'.h(lg_url(['after'=>$rows[0]['id'],'before'=>null])).'">‹ '.t('Nyare','Newer').'</a> ';
+if($more) echo '<a class="btn sm" href="'.h(lg_url(['before'=>$rows[count($rows)-1]['id'],'after'=>null])).'">'.t('Äldre','Older').' ›</a>';
+?></p><?php endif; ?>
 <div class="tw"><table class="card"><tr><th><?= t('Tid','Time') ?></th><th><?= t('Enhet','Device') ?></th><th><?= t('Typ','Type') ?></th><th><?= t('Nivå','Level') ?></th><th><?= t('Avsändare','Source') ?></th><th><?= t('Meddelande','Message') ?></th></tr>
-<?php foreach($rows as $r): $sv=(int)$r['sev']; $cls=$sv<=3?'badt':($sv===4?'warnt':''); ?>
-<tr><td style="white-space:nowrap"><?= h($r['ts']) ?></td><td><?php if($r['sname']!==null) echo h($r['sname']); else { echo '<span class="mut">'.h($r['src_ip']).'</span>'; if(is_admin()){ ?>
- <form method="post" class="inline" style="display:inline-flex;gap:4px;margin-left:6px"><?= csrf_field() ?><input type="hidden" name="a" value="map"><input type="hidden" name="ip" value="<?= h($r['src_ip']) ?>"><input type="hidden" name="back" value="<?= h($BASE.'?'.$_SERVER['QUERY_STRING']) ?>"><select name="sid" style="max-width:150px"><option value="0"><?= t('Koppla till…','Link to…') ?></option><?php foreach($devs as $d) echo '<option value="'.(int)$d['id'].'">'.h($d['name']).'</option>'; ?></select><button class="btn sm"><?= t('Spara','Save') ?></button></form><?php } } ?></td>
-<td><?= $r['kind']==='trap'?'SNMP trap':'Syslog' ?></td><td class="<?= $cls ?>"><?= h($SV[$sv]??$sv) ?></td><td><?= h($r['src_ip']) ?><?php if($r['prog']){ $pb=preg_replace('/\[\d+\]$/','',(string)$r['prog']); echo ' · <a href="'.h(lg_url(['prog'=>$pb])).'" title="'.h(t('Visa bara program ','Show only program ').$pb).'">'.h($r['prog']).'</a>'; } ?></td><td class="det" style="white-space:normal;word-break:break-word"><?php if($r['fw_src']!==null&&$r['fw_src']!==''): $ac=(string)$r['fw_act']; $acc=$ac==='pass'?'okt':($ac===''?'':'badt'); $lk=fn($k,$v,$t)=>'<a href="'.h(lg_url([$k=>$v])).'" title="'.h(t('Filtrera på ','Filter on ').$v).'">'.h($t).'</a>'; ?>
+<?php
+foreach($rows as $r): $sv=(int)$r['sev'];
+$cls=$sv<=3?'badt':($sv===4?'warnt':'');
+?>
+<tr><td style="white-space:nowrap"><?= h($r['ts']) ?></td><td><?php
+if($r['sname']!==null) echo h($r['sname']);
+else {
+    echo '<span class="mut">'.h($r['src_ip']).'</span>';
+    if(is_admin()){
+?>
+ <form method="post" class="inline" style="display:inline-flex;gap:4px;margin-left:6px"><?= csrf_field() ?><input type="hidden" name="a" value="map"><input type="hidden" name="ip" value="<?= h($r['src_ip']) ?>"><input type="hidden" name="back" value="<?= h($BASE.'?'.$_SERVER['QUERY_STRING']) ?>"><select name="sid" style="max-width:150px"><option value="0"><?= t('Koppla till…','Link to…') ?></option><?php foreach($devs as $d) echo '<option value="'.(int)$d['id'].'">'.h($d['name']).'</option>'; ?></select><button class="btn sm"><?= t('Spara','Save') ?></button></form><?php
+}
+}
+?></td>
+<td><?= $r['kind']==='trap'?'SNMP trap':'Syslog' ?></td><td class="<?= $cls ?>"><?= h($SV[$sv]??$sv) ?></td><td><?= h($r['src_ip']) ?><?php
+if($r['prog']){
+    $pb=preg_replace('/\[\d+\]$/','',(string)$r['prog']);
+    echo ' · <a href="'.h(lg_url(['prog'=>$pb])).'" title="'.h(t('Visa bara program ','Show only program ').$pb).'">'.h($r['prog']).'</a>';
+}
+?></td><td class="det" style="white-space:normal;word-break:break-word"><?php
+if($r['fw_src']!==null&&$r['fw_src']!==''): $ac=(string)$r['fw_act'];
+$acc=$ac==='pass'?'okt':($ac===''?'':'badt');
+$lk=fn($k,$v,$t)=>'<a href="'.h(lg_url([$k=>$v])).'" title="'.h(t('Filtrera på ','Filter on ').$v).'">'.h($t).'</a>';
+?>
  <span title="<?= h($r['msg']) ?>"><?php if($ac!=='') echo '<b class="'.$acc.'">'.h(strtoupper($ac)).'</b> '; ?><?= $r['fw_dir']?'<small class="mut">'.h($r['fw_dir']).'</small> ':'' ?><?= $r['fw_proto']?$lk('proto',$r['fw_proto'],$r['fw_proto']).' ':'' ?><?= $lk('src',$r['fw_src'],$r['fw_src']) ?><?= $r['fw_sport']!==null?':'.$lk('sport',(string)$r['fw_sport'],(string)$r['fw_sport']):'' ?> → <?= $lk('dst',$r['fw_dst'],$r['fw_dst']) ?><?= $r['fw_dport']!==null?':'.$lk('dport',(string)$r['fw_dport'],(string)$r['fw_dport']):'' ?>
  <small class="mut"><?= $r['fw_in']?' '.t('in','in').' '.$lk('fin',$r['fw_in'],$r['fw_in']):'' ?><?= $r['fw_out']?' '.t('ut','out').' '.$lk('fout',$r['fw_out'],$r['fw_out']):'' ?><?= $r['fw_rule']?' · '.t('regel','rule').' '.$lk('frule',$r['fw_rule'],$r['fw_rule']):'' ?></small></span>
-<?php else: echo $r['kind']==='trap'?trap_msg_html($r['msg']):h($r['msg']); endif; ?></td></tr>
-<?php endforeach; if(!$rows&&!$err) echo '<tr><td colspan="6" class="mut">'.t('Inga händelser i valt tidsspann.','No events in the selected period.').'</td></tr>'; ?></table></div></div>
-<script>(function(){var c=document.getElementById('lgauto'),k='vm_lgauto',t=null,busy=false;try{c.checked=localStorage.getItem(k)==='1'}catch(e){}
-function r(){if(busy||!c.checked||/[?&](before|after)=/.test(location.search))return;busy=true;var u=new URL(location.href);u.searchParams.set('to','');fetch(u.toString(),{credentials:'same-origin'}).then(function(x){return x.text()}).then(function(h){var d=new DOMParser().parseFromString(h,'text/html'),n=d.getElementById('lgres'),o=document.getElementById('lgres');if(n&&o)o.innerHTML=n.innerHTML}).catch(function(){}).then(function(){busy=false})}
-function s(){clearInterval(t);if(c.checked)t=setInterval(r,10000)}c.onchange=function(){try{localStorage.setItem(k,c.checked?'1':'0')}catch(e){}s()};s()})();</script>
-<?php if(function_exists('bottom')) bottom(); exit;
+<?php
+else: echo $r['kind']==='trap'?trap_msg_html($r['msg']):h($r['msg']);
+endif;
+?></td></tr>
+<?php
+endforeach;
+if(!$rows&&!$err) echo '<tr><td colspan="6" class="mut">'.t('Inga händelser i valt tidsspann.','No events in the selected period.').'</td></tr>';
+?></table></div></div>
+<script>
+(function () {
+    var c = document.getElementById('lgauto'),
+        k = 'vm_lgauto',
+        t = null,
+        busy = false;
+    try {
+        c.checked = localStorage.getItem(k) === '1';
+    } catch (e) {}
+    function r() {
+        if (busy || !c.checked || /[?&](before|after)=/.test(location.search)) return;
+        busy = true;
+        var u = new URL(location.href);
+        u.searchParams.set('to', '');
+        fetch(u.toString(), { credentials: 'same-origin' })
+            .then(function (x) {
+                return x.text();
+            })
+            .then(function (h) {
+                var d = new DOMParser().parseFromString(h, 'text/html'),
+                    n = d.getElementById('lgres'),
+                    o = document.getElementById('lgres');
+                if (n && o) o.innerHTML = n.innerHTML;
+            })
+            .catch(function () {})
+            .then(function () {
+                busy = false;
+            });
+    }
+    function s() {
+        clearInterval(t);
+        if (c.checked) t = setInterval(r, 10000);
+    }
+    c.onchange = function () {
+        try {
+            localStorage.setItem(k, c.checked ? '1' : '0');
+        } catch (e) {}
+        s();
+    };
+    s();
+})();
+</script>
+<?php
+if(function_exists('bottom')) bottom();
+exit;

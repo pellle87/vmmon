@@ -1,4 +1,5 @@
-<?php require 'config.php';
+<?php
+require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
@@ -99,14 +100,19 @@ function dev_list($cat,$name,$sel=[]){
     return $o.'</div>';
 }
 top(t('Enhetsgrupper','Device groups'));
-flash();?>
+flash();
+?>
 <?php if($adm): ?><h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('groups'); ?><?php else: ?><h2><?= t('Enhetsgrupper','Device groups') ?></h2><?php endif; ?>
 <?php if($adm): ?><h3><?= t('Enhetsgrupper','Device groups') ?></h3><?php endif; ?>
 <p class="mut"><?= t('Gruppera servrar, hosts, nätverks- och lagringsenheter och tjänster. Grupperna kan visas som kolumn på listsidorna (Kolumner) och användas som mål för larmregler.','Group servers, hosts, network and storage devices and services. Groups can be shown as a column on the list pages (Columns) and used as the target of alert rules.') ?></p>
 <?php if($adm): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="create"><input name="name" maxlength="80" placeholder="<?= h(t('Ny grupp, t.ex. Kontoret','New group, e.g. Office')) ?>" style="min-width:240px"><button class="btn"><?= t('Skapa grupp','Create group') ?></button></form><?php endif; ?>
 <?php if(!$G): ?><p class="mut"><?= t('Inga grupper ännu.','No groups yet.') ?></p><?php endif; ?>
-<?php foreach($G as $g): $gid=(int)$g['id']; $mem=$MB[$gid]??[]; $isEd=$adm&&$edit===$gid; ?>
+<?php
+foreach($G as $g): $gid=(int)$g['id'];
+$mem=$MB[$gid]??[];
+$isEd=$adm&&$edit===$gid;
+?>
 <div class="card dgc" id="g<?= $gid ?>">
 <?php if($isEd): ?>
  <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save"><input type="hidden" name="gid" value="<?= $gid ?>">
@@ -117,7 +123,10 @@ flash();?>
  <form method="post" onsubmit="return confirm('<?= h(t('Ta bort gruppen? Enheterna påverkas inte.','Delete the group? The devices are not affected.')) ?>')" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="a" value="del"><input type="hidden" name="gid" value="<?= $gid ?>"><button class="btn danger sm"><?= t('Ta bort grupp','Delete group') ?></button></form>
 <?php else: ?>
  <div class="inline"><h3 style="margin:0"><?= group_icon_html($g) ?><?= h($g['name']) ?></h3><span class="mut"><?= sprintf(t('%d enheter','%d devices'),count($mem)) ?></span><?php if($adm): ?><a class="btn sm" href="groups.php?edit=<?= $gid ?>#g<?= $gid ?>"><?= t('Ändra grupp','Edit group') ?></a><?php endif; ?></div>
- <div class="dgchips"><?php if(!$mem) echo '<span class="mut">'.t('Tom grupp','Empty group').'</span>'; else foreach($mem as $sid=>$_) if(isset($DEV[$sid])) echo '<a class="chip" href="'.(!empty($DEV[$sid]['is_services'])?'services.php':(!empty($DEV[$sid]['hv_type'])?'host.php?id='.$sid:(!empty($DEV[$sid]['nw_type'])?'netdev.php?id='.$sid:'server.php?id='.$sid))).'">'.h($DEV[$sid]['_t']).'</a>'; ?></div>
+ <div class="dgchips"><?php
+if(!$mem) echo '<span class="mut">'.t('Tom grupp','Empty group').'</span>';
+else foreach($mem as $sid=>$_) if(isset($DEV[$sid])) echo '<a class="chip" href="'.(!empty($DEV[$sid]['is_services'])?'services.php':(!empty($DEV[$sid]['hv_type'])?'host.php?id='.$sid:(!empty($DEV[$sid]['nw_type'])?'netdev.php?id='.$sid:'server.php?id='.$sid))).'">'.h($DEV[$sid]['_t']).'</a>';
+?></div>
 <?php endif; ?></div>
 <?php endforeach; ?>
 <?php if($adm&&$G&&$DEV): ?><details class="card"><summary><b><?= t('Flytta flera enheter samtidigt','Bulk add/remove devices') ?></b></summary>
@@ -127,5 +136,17 @@ flash();?>
  <div class="inline" style="margin-top:10px"><button class="btn go" name="mode" value="add"><?= t('Lägg till i valda grupper','Add to selected groups') ?></button><button class="btn warn" name="mode" value="remove"><?= t('Ta bort från valda grupper','Remove from selected groups') ?></button></div></form></details><?php endif; ?>
 <style>.dgc{margin-bottom:12px}.dgchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{background:var(--btn);color:var(--tx);border-radius:999px;padding:3px 10px;font-size:13px;text-decoration:none}.chip:hover{background:var(--acc);color:var(--onacc)}
 .dgdev .dgh{margin:8px 0 3px}.dgl{display:flex;flex-wrap:wrap;gap:4px 16px}.dgl .pl{min-width:190px}.dgall{font-size:12px}</style>
-<script>document.addEventListener('click',function(e){var a=e.target.closest('.dgall');if(!a)return;e.preventDefault();var on=a.dataset.on==='1';a.closest('.dgh').nextElementSibling.querySelectorAll('input[type=checkbox]').forEach(function(c){c.checked=on})});</script>
+<script>
+document.addEventListener('click', function (e) {
+    var a = e.target.closest('.dgall');
+    if (!a) return;
+    e.preventDefault();
+    var on = a.dataset.on === '1';
+    a.closest('.dgh')
+        .nextElementSibling.querySelectorAll('input[type=checkbox]')
+        .forEach(function (c) {
+            c.checked = on;
+        });
+});
+</script>
 <?php bottom();

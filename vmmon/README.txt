@@ -295,3 +295,5 @@ v3.47: License: VM Monitor is now open source under the GNU Affero General Publi
 v3.48: Docker fix: config.php now really reads VMMON_DB_HOST/PORT/NAME/USER/PASS and VMMON_SECRET_KEY (the change announced in v3.45 was missing from the released files, so the container tried to connect to localhost). No migration.
 
 v3.49: Network, Storage and BMC: the Add form no longer asks for vendor/type or role. The device is identified over SNMP (sysObjectID, sysDescr) and the type and role are set automatically, including Synology, QNAP, TrueNAS, NetApp, Pure, Hitachi, Dell/HPE/Lenovo storage, iDRAC/iLO/IPMI and many switch, router, firewall and access point vendors. If the device belongs on another page you get a hint, and if it cannot be identified it is added as Other (standard SNMP). The type can still be changed with Edit. No migration.
+
+v3.50: Storage: the Add form has the optional TrueNAS API key field. Filling it in adds the device as TrueNAS (API) without needing a vendor choice. No migration.

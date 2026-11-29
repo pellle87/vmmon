@@ -15,6 +15,7 @@ Monitor servers, virtualisation hosts, network devices, storage and BMC/IPMI thr
 | ![Servers](screenshots/servers.jpg) | ![Server details](screenshots/server-top.jpg) |
 | ![Network devices](screenshots/network.jpg) | ![Services](screenshots/services.jpg) |
 | ![Alerts](screenshots/alerts.jpg) | ![History](screenshots/history.jpg) |
+| ![Network map](screenshots/map.jpg) | ![Virtualization](screenshots/virtualization.jpg) |
 
 More screenshots and the full documentation: <https://vm-monitor.com>
 

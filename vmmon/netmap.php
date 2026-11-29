@@ -14,14 +14,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  http_response_code(400); exit('{}');
 }
 // ---- bygg graf ----
-$rows=$pdo->query("SELECT id,name,host,os_info,info,hv_data,nw_type,nw_role,hv_type,nw_data,nw_status,hv_status,enabled,dash_hidden,(maint_until IS NOT NULL AND maint_until>NOW()) maint FROM servers WHERE is_services=0 ORDER BY name")->fetchAll();
+$rows=$pdo->query("SELECT id,name,host,os_info,info,".(has_col('servers','icon')?'icon,':'')."hv_data,nw_type,nw_role,hv_type,nw_data,nw_status,hv_status,enabled,dash_hidden,(maint_until IS NOT NULL AND maint_until>NOW()) maint FROM servers WHERE is_services=0 ORDER BY name")->fetchAll();
 $png=[]; try{ foreach($pdo->query("SELECT server_id,MAX(last_status='down') d FROM server_checks WHERE kind='ping' AND enabled=1 AND mon_up=1 GROUP BY server_id") as $r) $png[(int)$r['server_id']]=(int)$r['d']; }catch(Throwable $e){}
 $byName=[]; $byIp=[]; $byMac=[]; $nodes=[]; $nbrs=[]; $fdbs=[]; $vmhost=[]; $arpm=[]; $fdbn=[]; $macif=[]; $keys=[]; $vmmac=[];
 foreach($rows as $r){ $id=(int)$r['id']; $nd=json_decode((string)$r['nw_data'],true)?:[]; $inf=json_decode((string)$r['info'],true)?:[];
  $role=$r['nw_type']?(string)($r['nw_role']?:'switch'):($r['hv_type']?'host':'server');
  $st='ok'; if(!(int)$r['enabled']) $st='dis'; elseif($r['nw_type']&&$r['nw_status']==='down') $st='bad'; elseif($r['hv_type']&&$r['hv_status']==='down') $st='bad'; elseif(!empty($png[$id])) $st='bad';
  $url=($r['nw_type']?'netdev.php?id=':($r['hv_type']?'host.php?id=':'server.php?id=')).$id;
- $hnm=trim((string)($nd['hostname']??($inf['hostname']??''))); $nodes[$id]=['id'=>(string)$id,'n'=>($hnm!==''?(filter_var($hnm,FILTER_VALIDATE_IP)?$hnm:explode('.',$hnm)[0]):$r['name']),'k'=>$role,'st'=>$st,'u'=>$url,'ip'=>filter_var($r['host'],FILTER_VALIDATE_IP)?$r['host']:''];
+ $hnm=trim((string)($nd['hostname']??($inf['hostname']??''))); $nodes[$id]=['id'=>(string)$id,'n'=>($hnm!==''?(filter_var($hnm,FILTER_VALIDATE_IP)?$hnm:explode('.',$hnm)[0]):$r['name']),'k'=>$role,'st'=>$st,'u'=>$url,'ip'=>filter_var($r['host'],FILTER_VALIDATE_IP)?$r['host']:'','ic'=>!empty($r['icon'])?icon_url((string)$r['icon']):''];
  $byName[nm_norm($r['name'])]=$id; if(!filter_var($r['host'],FILTER_VALIDATE_IP)) $byName[nm_norm($r['host'])]=$id; else $byIp[$r['host']]=$id;
  foreach([$nd['hostname']??'',$inf['hostname']??''] as $hn) if($hn!=='') $byName[nm_norm($hn)]=$id;
  $keys[$id]=array_values(array_filter(array_unique([nm_norm($hnm),nm_norm($r['name']),filter_var($r['host'],FILTER_VALIDATE_IP)?'':nm_norm($r['host'])])));
@@ -56,12 +56,14 @@ $seen=[]; foreach($best as $m=>$bm){ $t=$byMac[$m]; if(isset($isVm[$t])) $t=$isV
 // Virtuella maskiner: kopplas till sin hypervisor (via namn)
 foreach($nodes as $id=>$nd){ if(!is_int($id)||$nd['k']!=='server') continue; $hid=isset($manVm[$id])?null:($isVm[$id]??null); if($hid&&$hid!==$id&&isset($nodes[$hid])) $links[]=['a'=>(string)$hid,'b'=>(string)$id,'ap'=>'','bp'=>'','m'=>0,'p'=>'VM']; }
 $man=nm_jget('netmap_links'); foreach($man as $L){ if(!isset($nodes[(string)$L['a']])||!isset($nodes[(string)$L['b']])) continue; $links[]=['a'=>(string)$L['a'],'b'=>(string)$L['b'],'ap'=>(string)($L['ap']??''),'bp'=>(string)($L['bp']??''),'m'=>1,'p'=>(($L['k']??'')==='vm'?'VM':''),'id'=>$L['id'],'l'=>(string)($L['l']??'')]; }
+foreach($isVm as $vid=>$vh) if(isset($nodes[$vid])) $nodes[$vid]['vm']=1;
 $data=['nodes'=>array_values($nodes),'links'=>$links,'pos'=>(object)nm_jget('netmap_pos')];
 top(t('Nätverkskarta','Network map'));
 $tot=0; $ndev=0; foreach($links as $L) if(!$L['m']) $tot++; foreach($nbrs as $l) $ndev++;
 ?>
 <h2><?= t('Nätverkskarta','Network map') ?></h2>
 <div class="nmbar">
+<label class="chk"><input type="checkbox" id="nmico" checked> <?= t('Visa ikoner','Show icons') ?></label>
 <label class="chk"><input type="checkbox" id="nmports"> <?= t('Visa portnamn','Show port names') ?></label>
 <label class="chk"><input type="checkbox" id="nmgrid" checked> <?= t('Visa rutnät','Show grid') ?></label>
 <label class="chk"><input type="checkbox" id="nmunk" checked> <?= t('Visa okända grannar','Show unknown neighbours') ?></label>
@@ -89,5 +91,6 @@ $tot=0; $ndev=0; foreach($links as $L) if(!$L['m']) $tot++; foreach($nbrs as $l)
 <?php endforeach; ?></table></div><?php endif; ?>
 <?php endif; ?>
 <script>window.NM=<?= json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP) ?>;window.NMADM=<?= $adm?1:0 ?>;window.NMT=<?= json_encode(csrf()) ?>;window.NMV=<?= json_encode(json_decode(user_pref('nmview'),true)?:null) ?>;window.NMO=<?= json_encode((object)(json_decode(user_pref('nmopt'),true)?:[])) ?>;window.NMX={is:<?= json_encode(t('Nät','Network')) ?>,iu:<?= json_encode(t('Utan koppling','Unlinked')) ?>,ln:<?= json_encode(t('Port','Port')) ?>,m:<?= json_encode(t('Egen koppling','Manual link')) ?>};</script>
+<?php if($adm){ echo dic_script(); ?><p class="mut" id="nmhint"><?= t('Högerklicka på en enhet för att byta ikon.','Right-click a device to change its icon.') ?></p><?php } ?>
 <script src="assets/netmap.js"></script>
 <?php bottom();

@@ -311,3 +311,6 @@ form.card.inline{align-items:flex-end}
 .nml.virt line:not(.hit){stroke-dasharray:2 5;stroke-linecap:round}
 table.tc-meas{table-layout:auto!important;width:max-content!important;max-width:none!important}table.tc-meas td,table.tc-meas th{white-space:nowrap!important;overflow:visible!important}
 @media(max-width:720px){.tcw{overflow-x:auto;-webkit-overflow-scrolling:touch}}
+
+#nm .nmn.ico rect.nmbg{fill:transparent;stroke:none}#nm .nmn.ico .nmring{fill:var(--card);stroke:var(--ok);stroke-width:2}#nm .nmn.ico.s-bad .nmring{stroke:var(--bad)}#nm .nmn.ico.s-dis .nmring,#nm .nmn.ico.s-unk .nmring{stroke:var(--off,#777)}#nm .nmn.ico.s-unk .nmring{stroke-dasharray:5 3}#nm .nmn.ico.hit .nmring{stroke-width:4}
+#nm .nmic{fill:none;stroke:var(--tx);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}#nm .nmcf{pointer-events:none;color:var(--tx)}.nmci{width:100%;height:100%;background:currentColor;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}

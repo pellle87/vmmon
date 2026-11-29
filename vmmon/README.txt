@@ -311,3 +311,5 @@ v3.55: Network, Storage and BMC: the interval field is now an "SNMP interval" wi
 v3.56: Servers, Network, Storage and BMC: a "Ping interval" field (seconds/minutes/hours) sits before the SNMP selector and the "SNMP interval" field after it; the SNMP interval is hidden when No SNMP is chosen. The Servers Add form now has both intervals too. Empty = the default interval. No migration.
 
 v3.57: Add/Edit forms (Servers, Virtualization, Network, Storage, BMC): the "(empty = default)" texts are removed from the placeholders (community, v3 user, priv password); the explanation is a tooltip. No migration.
+
+v3.58: Map: new "Show icons" option (saved per user) that draws each device as an icon with the hostname and IP address under it, instead of boxes. Role icons: firewall, switch, router, access point, Cloud Key, NAS/SAN, BMC, hypervisor, server, VM and unknown. Admins can right-click a device to choose another icon (same picker as the dashboard). Menu: Network now comes before Virtualization. Add forms: "(optional)" removed from the name placeholder and "(default 161)" from the port placeholder on Servers, Virtualization, Network, Storage and BMC. No migration.

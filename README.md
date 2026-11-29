@@ -86,7 +86,7 @@ services:
       MARIADB_USER: vmmon
       MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--innodb-buffer-pool-size=${DB_BUFFER_POOL:-512M}", "--innodb-flush-log-at-trx-commit=2"]
     volumes:
       - db-data:/var/lib/mysql
     healthcheck:
@@ -128,13 +128,16 @@ volumes:
   vmmon-data:
 ```
 
+The database runs with `innodb_flush_log_at_trx_commit=2` (much less disk writing, at the cost of at most one second of data after a power loss) and a 512 MB InnoDB buffer pool. Set `DB_BUFFER_POOL=4G` in `.env` to give it more memory on a bigger machine.
+
 Or with plain `docker run`:
 
 ```
 docker network create vmmon
 docker run -d --name vmmon-db --network vmmon --restart unless-stopped \
   -e MARIADB_DATABASE=vmmon -e MARIADB_USER=vmmon -e MARIADB_PASSWORD=change-me -e MARIADB_ROOT_PASSWORD=change-me-too \
-  -v vmmon-db:/var/lib/mysql mariadb:11
+  -v vmmon-db:/var/lib/mysql mariadb:11 \
+  --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --innodb-buffer-pool-size=512M --innodb-flush-log-at-trx-commit=2
 docker run -d --name vmmon-web --network vmmon --restart unless-stopped \
   -e VMMON_DB_HOST=vmmon-db -e VMMON_DB_PASS=change-me -v vmmon-data:/data -p 8080:80 ghcr.io/pellle87/vmmon:latest web
 docker run -d --name vmmon-worker --network vmmon --restart unless-stopped --cap-add NET_RAW \

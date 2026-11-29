@@ -207,7 +207,7 @@ install_packages(){
 
 # ---------- databas ----------
 db_service(){ if systemctl list-unit-files 2>/dev/null | grep -q '^mariadb.service'; then echo mariadb; else echo mysql; fi; }
-dbx(){ if [[ -n $MYCNF ]]; then mysql --defaults-extra-file="$MYCNF" "$@"; else mysql -uroot "$@"; fi; }
+dbx(){ if [[ -n $MYCNF ]]; then mysql --defaults-extra-file="$MYCNF" --default-character-set=utf8mb4 "$@"; else mysql -uroot --default-character-set=utf8mb4 "$@"; fi; }
 
 configure_db(){
   hdr "Databas ($VMMON_DB)"

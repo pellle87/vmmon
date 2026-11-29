@@ -1033,8 +1033,9 @@ function st_roles(){ return ['nas'=>'NAS','san'=>'SAN']; }
 function nw_has_disks($role){ return nw_is_st($role)||in_array((string)$role,['firewall','cloudkey'],true); }
 // Eget avläsningsintervall (sekunder) per nätverks-/lagrings-/BMC-enhet. Sparas i nw_conn.iv; tomt = standardintervallet under Inställningar.
 function nw_conn_iv($c){ $v=iv_post('nw_iv'); if($v!==null&&$v>=10) $c['iv']=min($v,86400); else unset($c['iv']); return $c; }
-function nw_iv_input($ec){ return iv_field($ec['iv']??null,'nw_iv',t('SNMP-intervall','SNMP interval'),'snn').' '; }
-function ping_iv_input($sec){ return iv_field($sec?:null,'ping_iv',t('Ping-intervall','Ping interval')).' '; }
+function iv_lbl($html,$set,$txt){ return $set?'<label class="f">'.h($txt).$html.'</label> ':$html.' '; } // when a value is set the placeholder is hidden, so the field gets a visible label
+function nw_iv_input($ec){ return iv_lbl(iv_field($ec['iv']??null,'nw_iv',t('SNMP-intervall','SNMP interval'),'snn'),!empty($ec['iv']),t('SNMP-intervall','SNMP interval')); }
+function ping_iv_input($sec){ return iv_lbl(iv_field($sec?:null,'ping_iv',t('Ping-intervall','Ping interval')),(bool)$sec,t('Ping-intervall','Ping interval')); }
 function ping_iv_of($sid){ $q=db()->prepare("SELECT interval_sec FROM server_checks WHERE server_id=? AND source='tcp' AND kind='ping' ORDER BY id LIMIT 1"); $q->execute([(int)$sid]); return (int)$q->fetchColumn(); }
 // Kommer ihåg senaste valen (typ, roll, SNMP-version, port, intervall, community, v3-användare/nivå/protokoll – inte lösenord) när man lägger till flera enheter i rad. Sparas i webbläsaren.
 function nw_remember_js($key){ return '<script>(function(){var K="vmmon_add_'.h($key).'",t=document.getElementById("ntype")||document.querySelector("input[name=host]");if(!t||!t.form)return;var f=t.form,N=["type","role","s_ver","s_port","s_comm","s3_user","s3_lvl","s3_ap","s3_pp"];function el(n){return f.elements[n]}
@@ -1059,6 +1060,15 @@ function nw_resolve_post($page){ if(($_POST['type']??'')!=='auto'&&($_POST['role
  if(($_POST['type']??'')==='auto'){ $_POST['type']=($ok&&isset($tl[$g['type']]))?$g['type']:$defT; $note=$ok?t(' Identifierad som ','  Identified as ').$tl[$_POST['type']].'.':t(' Kunde inte identifiera enheten över SNMP, så den lades till som "Annan (standard-SNMP)". Ändra typ med redigera om det behövs.',' Could not identify the device over SNMP, so it was added as "Other (standard SNMP)". Change the type by editing it if needed.'); }
  if(($_POST['role']??'')==='auto') $_POST['role']=$ok?$kind:$defR;
  if($param==='none'&&$_POST['type']!==''&&$note!==''&&!$ok) $note=''; if($note!=='') register_shutdown_function(function() use($note){ if(session_status()===PHP_SESSION_ACTIVE) $_SESSION['flash']=trim((string)($_SESSION['flash']??'').$note); }); }
+// Edit form: the type is no longer chosen by hand. The device is identified again over SNMP when it is saved; if that gives nothing usable the stored type and role stay as they were. $page = nw | st | bmc.
+function nw_reidentify($page,$hid){ $q=db()->prepare('SELECT nw_type,nw_role,nw_conn FROM servers WHERE id=? AND nw_type IS NOT NULL'); $q->execute([(int)$hid]); $cur=$q->fetch(); if(!$cur) return;
+ $sv=(string)($_POST['s_ver']??'2'); if($sv==='tn') return; $_POST['type']=$cur['nw_type']; $_POST['role']=$cur['nw_role']?:($page==='bmc'?'bmc':($page==='st'?'nas':'switch'));
+ $host=trim((string)($_POST['host']??'')); if($host===''||$sv==='none') return;
+ $oc=json_decode((string)$cur['nw_conn'],true)?:[]; $param=snmp_param_build($sv,$_POST,$oc['snmp']??''); $g=nw_autodetect($host,$param); if(!$g) return; $kind=(string)($g['kind']??'');
+ $pg=in_array($kind,['switch','router','firewall','ap'],true)?'nw':(in_array($kind,['nas','san'],true)?'st':($kind==='bmc'?'bmc':'')); if($pg!==$page) return;
+ $tl=['nw'=>nw_types(),'st'=>st_types(),'bmc'=>bmc_types()][$page]; $nt=(string)($g['type']??''); if(!isset($tl[$nt])) return; if($nt==='generic'&&$cur['nw_type']!=='generic') return; if($nt===$cur['nw_type']) return;
+ $_POST['type']=$nt; if($page!=='bmc'&&!(($cur['nw_role']??'')==='cloudkey')) $_POST['role']=$kind;
+ applog('info','config',trim((string)($_POST['name']??$host)).': device type changed from '.$cur['nw_type'].' to '.$nt.' (identified over SNMP)'); }
 function nw_roles($all=false){ $r=['switch'=>'Switch','router'=>'Router','firewall'=>t('Brandvägg','Firewall'),'ap'=>t('Accesspunkt','Access point'),'cloudkey'=>'Cloud Key']; return $all?array_merge($r,st_roles(),['bmc'=>'BMC']):$r; }
 // Meraki Cloud Controller (MERAKI-CLOUD-CONTROLLER-MIB, enterprise 29671): alla enheter i organisationen (switchar, accesspunkter, brandväggar) via en enda SNMP-adress.
 function meraki_utf8($s){ $s=trim((string)$s,"\" \r\n\t"); if(preg_match('/^([0-9A-Fa-f]{2} )+[0-9A-Fa-f]{2}$/',$s)) $s=(string)hex2bin(str_replace(' ','',$s)); return mb_convert_encoding($s,'UTF-8','UTF-8'); }

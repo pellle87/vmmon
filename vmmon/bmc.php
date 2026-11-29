@@ -3,7 +3,7 @@ $TY=bmc_types();
 function nconn0($old){ return ['snmp'=>snmp_param_build($_POST['s_ver']??'2',$_POST,$old['snmp']??'')]; }
 function nconn($old){ return nw_conn_iv(nconn0($old)); }
 function nrole(){ return 'bmc'; }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $hid=(int)($_POST['id']??$_POST['cid']??0); $pdo=db(); if(in_array($a,['add','edit'],true)&&($_POST['type']??'')==='auto') nw_resolve_post('bmc');
+if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $hid=(int)($_POST['id']??$_POST['cid']??0); $pdo=db(); if(in_array($a,['add','edit'],true)&&($_POST['type']??'')==='auto') nw_resolve_post('bmc'); if($a==='edit') nw_reidentify('bmc',$hid);
  if($a==='add'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){ $h=trim($_POST['host']);
   $pdo->prepare('INSERT INTO servers(name,host,nw_type,nw_role,nw_conn) VALUES(?,?,?,?,?)')->execute([trim($_POST['name']??'')?:$h,$h,$_POST['type'],nrole(),json_encode(nconn([]))]); $nid=$pdo->lastInsertId();
   $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label,interval_sec) VALUES(?,'tcp','ping','','Ping',?)")->execute([$nid,iv_post('ping_iv')]); applog('info','config','BMC device added: '.$h); $_SESSION['flash']=t('Enhet tillagd – första SNMP-avläsningen sker inom en minut (klicka på Testa nu för att se felmeddelanden direkt).','Device added – the first SNMP reading happens within a minute (click Test now to see any error right away).'); }
@@ -19,8 +19,7 @@ $sp=snmp_param_parse($ec['snmp']??'');
 top('BMC'); flash(); ?>
 <h2>BMC <small>iLO / iDRAC / IPMI</small></h2>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit':'add' ?>"><?php if($ed) echo '<input type="hidden" name="id" value="'.$ed['id'].'">'; ?>
-<?php if($ed): ?><select name="type" id="ntype"><?php foreach($TY as $k=>$n) echo '<option value="'.$k.'"'.(($ed['nw_type']??'idrac')===$k?' selected':'').'>'.h($n).'</option>'; ?></select>
-<input type="hidden" name="role" value="bmc"><?php else: ?><input type="hidden" name="type" value="auto"><input type="hidden" name="role" value="bmc"><?php endif; ?>
+<?php if($ed): ?><input type="hidden" name="type" value="<?= h($ed['nw_type']) ?>"><?php else: ?><input type="hidden" name="type" value="auto"><?php endif; ?><input type="hidden" name="role" value="bmc">
 <input name="name" value="<?= h($ed['name']??'') ?>" placeholder="<?= t('Namn','Name') ?>"><input name="host" value="<?= h($ed['host']??'') ?>" placeholder="<?= 'IP/Hostname' ?>" required>
 <?= ping_iv_input($ed?ping_iv_of($ed['id']):0) ?><select name="s_ver" class="sver"><option value="none"<?= $sp['ver']==='none'?' selected':'' ?>><?= t('Ingen SNMP','No SNMP') ?></option><option value="2"<?= $sp['ver']==='2'?' selected':'' ?>>SNMP v2c</option><option value="3"<?= $sp['ver']==='3'?' selected':'' ?>>SNMP v3</option></select><input class="s23" name="s_port" type="number" min="1" max="65535" style="width:110px" value="<?= h($sp["port"]??"") ?>" placeholder="<?= 'Port' ?>"><?= nw_iv_input($ec) ?><input class="s2f" name="s_comm" value="<?= h($sp['comm']) ?>" placeholder="<?= 'Community' ?>"><?= snmp_v3_fields($sp) ?>
 

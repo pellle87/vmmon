@@ -299,3 +299,5 @@ v3.49: Network, Storage and BMC: the Add form no longer asks for vendor/type or 
 v3.50: Storage: the Add form has the optional TrueNAS API key field. Filling it in adds the device as TrueNAS (API) without needing a vendor choice. No migration.
 
 v3.51: Storage: the SNMP selector in the Add/Edit form has a "TrueNAS API (no SNMP)" choice that shows the API key, port and certificate fields and saves the device as TrueNAS. Replaces the always-visible key field from v3.50. No migration.
+
+v3.52: The SNMP port field now comes after the SNMP version selector in the Add/Edit forms (Network, Storage, BMC, VMware hosts and the server SNMP check). No migration.

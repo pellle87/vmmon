@@ -313,3 +313,5 @@ v3.56: Servers, Network, Storage and BMC: a "Ping interval" field (seconds/minut
 v3.57: Add/Edit forms (Servers, Virtualization, Network, Storage, BMC): the "(empty = default)" texts are removed from the placeholders (community, v3 user, priv password); the explanation is a tooltip. No migration.
 
 v3.58: Map: new "Show icons" option (saved per user) that draws each device as an icon with the hostname and IP address under it, instead of boxes. Role icons: firewall, switch, router, access point, Cloud Key, NAS/SAN, BMC, hypervisor, server, VM and unknown. Admins can right-click a device to choose another icon (same picker as the dashboard). Menu: Network now comes before Virtualization. Add forms: "(optional)" removed from the name placeholder and "(default 161)" from the port placeholder on Servers, Virtualization, Network, Storage and BMC. No migration.
+
+v3.59: Map: right-clicking a device to change its icon no longer opens the device page afterwards. No migration.

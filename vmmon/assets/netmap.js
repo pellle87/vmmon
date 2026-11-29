@@ -69,7 +69,7 @@ function build(){while(svg.firstChild)svg.removeChild(svg.firstChild);var df=el(
   g.addEventListener('pointerdown',function(e){if(e.button)return;e.stopPropagation();sx=e.clientX;sy=e.clientY;ox=n.x;oy=n.y;moved=false;g.setPointerCapture(e.pointerId);
    g._drag=true});
   g.addEventListener('pointermove',function(e){if(!g._drag)return;var k=vb.w/svg.getBoundingClientRect().width,dx=(e.clientX-sx)*k,dy=(e.clientY-sy)*k;if(!moved&&Math.abs(dx)+Math.abs(dy)<4*k)return;if(!ADM&&!moved){moved=true}moved=true;if(ADM){n.x=snap(ox+dx);n.y=snap(oy+dy);pos()}});
-  g.addEventListener('pointerup',function(e){g._drag=false;if(!moved){if(n.u)location.href=n.u}else if(ADM){var o={};o[n.id]=[n.x,n.y];post(o)}});
+  g.addEventListener('pointerup',function(e){if(e.button)return;g._drag=false;if(!moved){if(n.u)location.href=n.u}else if(ADM){var o={};o[n.id]=[n.x,n.y];post(o)}});
   g.addEventListener('mouseenter',function(){hl(n.id,1)});g.addEventListener('mouseleave',function(){hl(n.id,0)})});
  pos();view()}
 function hl(id,on){D.links.forEach(function(l){if(!l._g)return;var m=l.a===id||l.b===id;l._g.classList.toggle('hl',on&&m)})}

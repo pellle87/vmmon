@@ -322,3 +322,4 @@ v3.62: Map grid now always covers the whole visible area (it could end short of 
 v3.63: Map: LLDP neighbours are now also matched by their management IP address (lldpRemManAddrTable), so switches that advertise a default LLDP name such as "HP-2620-24" are linked to the right device.
 v3.64: Map: neighbours are now also matched by any IP address on a device's ports (only when exactly one device owns it, so shared management IPs such as Meraki/UniFi are no longer linked to the wrong device) and by the MAC address in the LLDP port ID. Inspired by LibreNMS NeighborFinder.
 v3.65: Map: all management addresses a neighbour advertises over LLDP are now used for matching (HP switches advertise two; only the last one was kept before).
+v3.66: Auto-detection: HP ProCurve / ArubaOS-Switch (2530, 2620, 2930, 3800 ...) is now recognised from the device description as well, so it gets type HP and the HP icon even when the sysObjectID points to AOS-CX. Real AOS-CX is unchanged.

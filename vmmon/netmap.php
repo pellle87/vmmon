@@ -1,69 +1,278 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check();
-$pdo=db(); $adm=is_admin();
-function nm_norm($n){ $n=strtolower(trim((string)$n,"\" \r\n")); if($n===''||filter_var($n,FILTER_VALIDATE_IP)) return $n; return explode('.',$n)[0]; }
-function nm_jget($k){ $j=json_decode((string)setting($k,''),true); return is_array($j)?$j:[]; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+$pdo=db();
+$adm=is_admin();
+function nm_norm($n){
+    $n=strtolower(trim((string)$n,"\" \r\n"));
+    if($n===''||filter_var($n,FILTER_VALIDATE_IP)) return $n;
+    return explode('.',$n)[0];
+}
+function nm_jget($k){
+    $j=json_decode((string)setting($k,''),true);
+    return is_array($j)?$j:[];
+}
 if($_SERVER['REQUEST_METHOD']==='POST'){
- $a=$_POST['a']??'';
- if($a==='view'){ $v=json_decode((string)($_POST['v']??''),true); if(is_array($v)&&count($v)===4){ $v=array_map('floatval',$v); if($v[2]>0&&$v[3]>0){ try{ $pdo->prepare('INSERT INTO user_prefs(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([(int)$_SESSION['u']['id'],'nmview',json_encode(array_map(fn($n)=>round($n,1),$v))]); }catch(Throwable $e){} } } echo '{}'; exit; }
- if($a==='opt'){ $o=json_decode((string)($_POST['o']??''),true); $c=[]; foreach(['nmports','nmgrid','nmunk','nmiso'] as $k) if(is_array($o)&&isset($o[$k])) $c[$k]=$o[$k]?1:0; try{ $pdo->prepare('INSERT INTO user_prefs(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([(int)$_SESSION['u']['id'],'nmopt',json_encode($c)]); echo '{"ok":true}'; }catch(Throwable $e){ http_response_code(500); echo '{"ok":false}'; } exit; }
- if(!$adm){ http_response_code(403); exit('{}'); }
- if($a==='pos'){ $in=json_decode((string)($_POST['pos']??''),true); $pos=nm_jget('netmap_pos'); if(is_array($in)) foreach($in as $k=>$v){ if(is_array($v)&&count($v)===2&&preg_match('/^[0-9a-z:\-_.]{1,80}$/i',(string)$k)) $pos[(string)$k]=[round((float)$v[0]),round((float)$v[1])]; } if(count($pos)>1500) $pos=array_slice($pos,-1500,null,true); set_setting('netmap_pos',json_encode($pos)); header('Content-Type: application/json'); exit('{"ok":1}'); }
- if($a==='resetpos'){ set_setting('netmap_pos',''); header('Location: netmap.php'); exit; }
- if($a==='addlink'){ $A=(int)($_POST['la']??0); $B=(int)($_POST['lb']??0); if($A>0&&$B>0&&$A!==$B){ $L=nm_jget('netmap_links'); $L[]=['id'=>bin2hex(random_bytes(4)),'a'=>$A,'ap'=>mb_substr(trim((string)($_POST['lap']??'')),0,60),'b'=>$B,'bp'=>mb_substr(trim((string)($_POST['lbp']??'')),0,60),'k'=>(($_POST['lk']??'')==='vm'?'vm':''),'l'=>mb_substr(trim((string)($_POST['ll']??'')),0,80)]; set_setting('netmap_links',json_encode(array_slice($L,-500))); $_SESSION['flash']=t('Kopplingen lades till.','Link added.'); } header('Location: netmap.php'); exit; }
- if($a==='dellink'){ $L=array_values(array_filter(nm_jget('netmap_links'),fn($x)=>($x['id']??'')!==($_POST['id']??''))); set_setting('netmap_links',json_encode($L)); $_SESSION['flash']=t('Kopplingen togs bort.','Link removed.'); header('Location: netmap.php'); exit; }
- http_response_code(400); exit('{}');
+    $a=$_POST['a']??'';
+    if($a==='view'){
+        $v=json_decode((string)($_POST['v']??''),true);
+        if(is_array($v)&&count($v)===4){
+            $v=array_map('floatval',$v);
+            if($v[2]>0&&$v[3]>0){
+                try{
+                    $pdo->prepare('INSERT INTO user_prefs(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([(int)$_SESSION['u']['id'],'nmview',json_encode(array_map(fn($n)=>round($n,1),$v))]);
+                }catch(Throwable $e){}
+            }
+        }
+        echo '{}';
+        exit;
+    }
+    if($a==='opt'){
+        $o=json_decode((string)($_POST['o']??''),true);
+        $c=[];
+        foreach(['nmports','nmgrid','nmunk','nmiso'] as $k) if(is_array($o)&&isset($o[$k])) $c[$k]=$o[$k]?1:0;
+        try{
+            $pdo->prepare('INSERT INTO user_prefs(user_id,k,v) VALUES(?,?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([(int)$_SESSION['u']['id'],'nmopt',json_encode($c)]);
+            echo '{"ok":true}';
+        }catch(Throwable $e){
+            http_response_code(500);
+            echo '{"ok":false}';
+        }
+        exit;
+    }
+    if(!$adm){
+        http_response_code(403);
+        exit('{}');
+    }
+    if($a==='pos'){
+        $in=json_decode((string)($_POST['pos']??''),true);
+        $pos=nm_jget('netmap_pos');
+        if(is_array($in)) foreach($in as $k=>$v){
+            if(is_array($v)&&count($v)===2&&preg_match('/^[0-9a-z:\-_.]{1,80}$/i',(string)$k)) $pos[(string)$k]=[round((float)$v[0]),round((float)$v[1])];
+        }
+        if(count($pos)>1500) $pos=array_slice($pos,-1500,null,true);
+        set_setting('netmap_pos',json_encode($pos));
+        header('Content-Type: application/json');
+        exit('{"ok":1}');
+    }
+    if($a==='resetpos'){
+        set_setting('netmap_pos','');
+        header('Location: netmap.php');
+        exit;
+    }
+    if($a==='addlink'){
+        $A=(int)($_POST['la']??0);
+        $B=(int)($_POST['lb']??0);
+        if($A>0&&$B>0&&$A!==$B){
+            $L=nm_jget('netmap_links');
+            $L[]=['id'=>bin2hex(random_bytes(4)),'a'=>$A,'ap'=>mb_substr(trim((string)($_POST['lap']??'')),0,60),'b'=>$B,'bp'=>mb_substr(trim((string)($_POST['lbp']??'')),0,60),'k'=>(($_POST['lk']??'')==='vm'?'vm':''),'l'=>mb_substr(trim((string)($_POST['ll']??'')),0,80)];
+            set_setting('netmap_links',json_encode(array_slice($L,-500)));
+            $_SESSION['flash']=t('Kopplingen lades till.','Link added.');
+        }
+        header('Location: netmap.php');
+        exit;
+    }
+    if($a==='dellink'){
+        $L=array_values(array_filter(nm_jget('netmap_links'),fn($x)=>($x['id']??'')!==($_POST['id']??'')));
+        set_setting('netmap_links',json_encode($L));
+        $_SESSION['flash']=t('Kopplingen togs bort.','Link removed.');
+        header('Location: netmap.php');
+        exit;
+    }
+    http_response_code(400);
+    exit('{}');
 }
 // ---- build the graph ----
 $rows=$pdo->query("SELECT id,name,host,os_info,info,".(has_col('servers','icon')?'icon,':'')."hv_data,nw_type,nw_role,hv_type,nw_data,nw_status,hv_status,enabled,dash_hidden,(maint_until IS NOT NULL AND maint_until>NOW()) maint FROM servers WHERE is_services=0 ORDER BY name")->fetchAll();
-$png=[]; try{ foreach($pdo->query("SELECT server_id,MAX(last_status='down') d FROM server_checks WHERE kind='ping' AND enabled=1 AND mon_up=1 GROUP BY server_id") as $r) $png[(int)$r['server_id']]=(int)$r['d']; }catch(Throwable $e){}
-$byName=[]; $byIp=[]; $byMac=[]; $nodes=[]; $nbrs=[]; $fdbs=[]; $vmhost=[]; $arpm=[]; $fdbn=[]; $macif=[]; $keys=[]; $vmmac=[];
-foreach($rows as $r){ $id=(int)$r['id']; $nd=json_decode((string)$r['nw_data'],true)?:[]; $inf=json_decode((string)$r['info'],true)?:[];
- $role=$r['nw_type']?(string)($r['nw_role']?:'switch'):($r['hv_type']?'host':'server');
- $st='ok'; if(!(int)$r['enabled']) $st='dis'; elseif($r['nw_type']&&$r['nw_status']==='down') $st='bad'; elseif($r['hv_type']&&$r['hv_status']==='down') $st='bad'; elseif(!empty($png[$id])) $st='bad';
- $url=($r['nw_type']?'netdev.php?id=':($r['hv_type']?'host.php?id=':'server.php?id=')).$id;
- $hnm=trim((string)($nd['hostname']??($inf['hostname']??''))); $nodes[$id]=['id'=>(string)$id,'n'=>($hnm!==''?(filter_var($hnm,FILTER_VALIDATE_IP)?$hnm:explode('.',$hnm)[0]):$r['host']),'k'=>$role,'st'=>$st,'u'=>$url,'ip'=>filter_var($r['host'],FILTER_VALIDATE_IP)?$r['host']:'','ic'=>!empty($r['icon'])?icon_url((string)$r['icon']):''];
- $byName[nm_norm($r['name'])]=$id; if(!filter_var($r['host'],FILTER_VALIDATE_IP)) $byName[nm_norm($r['host'])]=$id; else $byIp[$r['host']]=$id;
- foreach([$nd['hostname']??'',$inf['hostname']??''] as $hn) if($hn!=='') $byName[nm_norm($hn)]=$id;
- $keys[$id]=array_values(array_filter(array_unique([nm_norm($hnm),nm_norm($r['name']),filter_var($r['host'],FILTER_VALIDATE_IP)?'':nm_norm($r['host'])])));
- foreach((array)($nd['nbr']??[]) as $x) $nbrs[$id][]=$x;
- foreach((array)($nd['fdb']??[]) as $x) $fdbs[$id][]=$x;
- if(!empty($nd['fdbn'])) $fdbn[$id]=$nd['fdbn'];
- foreach((array)($nd['arp']??[]) as $ai=>$am) if(!isset($arpm[$ai])) $arpm[$ai]=$am;
- if($r['hv_type']) foreach((array)(json_decode((string)$r['hv_data'],true)['vms']??[]) as $vv){ $vk=nm_norm($vv['n']??''); if($vk!==''&&!isset($vmhost[$vk])) $vmhost[$vk]=$id; foreach((array)($vv['nics']??[]) as $vn) if(!empty($vn['mac'])) $vmmac[strtolower((string)$vn['mac'])]=$id; } }
-$mc=[]; try{ foreach($pdo->query("SELECT server_id,LOWER(mac) mac,name FROM net_if WHERE mac<>'' AND mac<>'00:00:00:00:00:00'") as $r){ $mc[$r['mac']][(int)$r['server_id']]=1; $macif[$r['mac']][(int)$r['server_id']]=(string)$r['name']; } }catch(Throwable $e){} foreach($mc as $m=>$s) if(count($s)===1) $byMac[$m]=array_key_first($s);
+$png=[];
+try{
+    foreach($pdo->query("SELECT server_id,MAX(last_status='down') d FROM server_checks WHERE kind='ping' AND enabled=1 AND mon_up=1 GROUP BY server_id") as $r) $png[(int)$r['server_id']]=(int)$r['d'];
+}catch(Throwable $e){}
+$byName=[];
+$byIp=[];
+$byMac=[];
+$nodes=[];
+$nbrs=[];
+$fdbs=[];
+$vmhost=[];
+$arpm=[];
+$fdbn=[];
+$macif=[];
+$keys=[];
+$vmmac=[];
+foreach($rows as $r){
+    $id=(int)$r['id'];
+    $nd=json_decode((string)$r['nw_data'],true)?:[];
+    $inf=json_decode((string)$r['info'],true)?:[];
+    $role=$r['nw_type']?(string)($r['nw_role']?:'switch'):($r['hv_type']?'host':'server');
+    $st='ok';
+    if(!(int)$r['enabled']) $st='dis';
+    elseif($r['nw_type']&&$r['nw_status']==='down') $st='bad';
+    elseif($r['hv_type']&&$r['hv_status']==='down') $st='bad';
+    elseif(!empty($png[$id])) $st='bad';
+    $url=($r['nw_type']?'netdev.php?id=':($r['hv_type']?'host.php?id=':'server.php?id=')).$id;
+    $hnm=trim((string)($nd['hostname']??($inf['hostname']??'')));
+    $nodes[$id]=['id'=>(string)$id,'n'=>($hnm!==''?(filter_var($hnm,FILTER_VALIDATE_IP)?$hnm:explode('.',$hnm)[0]):$r['host']),'k'=>$role,'st'=>$st,'u'=>$url,'ip'=>filter_var($r['host'],FILTER_VALIDATE_IP)?$r['host']:'','ic'=>!empty($r['icon'])?icon_url((string)$r['icon']):''];
+    $byName[nm_norm($r['name'])]=$id;
+    if(!filter_var($r['host'],FILTER_VALIDATE_IP)) $byName[nm_norm($r['host'])]=$id;
+    else $byIp[$r['host']]=$id;
+    foreach([$nd['hostname']??'',$inf['hostname']??''] as $hn) if($hn!=='') $byName[nm_norm($hn)]=$id;
+    $keys[$id]=array_values(array_filter(array_unique([nm_norm($hnm),nm_norm($r['name']),filter_var($r['host'],FILTER_VALIDATE_IP)?'':nm_norm($r['host'])])));
+    foreach((array)($nd['nbr']??[]) as $x) $nbrs[$id][]=$x;
+    foreach((array)($nd['fdb']??[]) as $x) $fdbs[$id][]=$x;
+    if(!empty($nd['fdbn'])) $fdbn[$id]=$nd['fdbn'];
+    foreach((array)($nd['arp']??[]) as $ai=>$am) if(!isset($arpm[$ai])) $arpm[$ai]=$am;
+    if($r['hv_type']) foreach((array)(json_decode((string)$r['hv_data'],true)['vms']??[]) as $vv){
+        $vk=nm_norm($vv['n']??'');
+        if($vk!==''&&!isset($vmhost[$vk])) $vmhost[$vk]=$id;
+        foreach((array)($vv['nics']??[]) as $vn) if(!empty($vn['mac'])) $vmmac[strtolower((string)$vn['mac'])]=$id;
+    }
+}
+$mc=[];
+try{
+    foreach($pdo->query("SELECT server_id,LOWER(mac) mac,name FROM net_if WHERE mac<>'' AND mac<>'00:00:00:00:00:00'") as $r){
+        $mc[$r['mac']][(int)$r['server_id']]=1;
+        $macif[$r['mac']][(int)$r['server_id']]=(string)$r['name'];
+    }
+}catch(Throwable $e){}
+foreach($mc as $m=>$s) if(count($s)===1) $byMac[$m]=array_key_first($s);
 // All IP addresses on the devices' ports (as LibreNMS does): only if exactly one device owns the address; the device's own address takes precedence
-$ipo=[]; try{ foreach($pdo->query("SELECT server_id,ips FROM net_if WHERE ips IS NOT NULL AND ips<>''") as $r){ foreach(preg_split('/[\s,;]+/',(string)$r['ips']) as $ip){ $ip=preg_replace('#/\d+$#','',trim($ip)); if(filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)&&strpos($ip,'127.')!==0&&strpos($ip,'169.254.')!==0) $ipo[$ip][(int)$r['server_id']]=1; } } }catch(Throwable $e){}
-$ipdup=[]; foreach($ipo as $ip=>$o){ if(isset($byIp[$ip])) continue; if(count($o)===1) $byIp[$ip]=array_key_first($o); else $ipdup[$ip]=1; }
-$links=[]; $unk=[];
-foreach($nbrs as $a=>$list) foreach($list as $x){ $b=null; if(!empty($x['rm'])) $b=$byMac[strtolower($x['rm'])]??null; if($b===null&&!empty($x['rp'])&&preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i',(string)$x['rp'])) $b=$byMac[strtolower($x['rp'])]??null; if($b===null&&!empty($x['ri'])&&!isset($ipdup[$x['ri']])) $b=$byIp[$x['ri']]??null; if($b===null) foreach((array)($x['ra']??[]) as $ra1){ if(!isset($ipdup[$ra1])&&isset($byIp[$ra1])){ $b=$byIp[$ra1]; break; } } if($b===null&&($x['rn']??'')!=='') $b=$byName[nm_norm($x['rn'])]??null;
- if($b===$a) continue; if($b===null){ $key='u:'.(($x['rn']??'')!==''?nm_norm($x['rn']):($x['rm']?:$x['ri'])); if($key==='u:') continue; if(!isset($nodes[$key])) $nodes[$key]=['id'=>$key,'n'=>($x['rn']!==''?$x['rn']:($x['rm']?:$x['ri'])),'k'=>'unknown','st'=>'unk','u'=>'','ip'=>$x['ri']??'']; $bk=$key; } else $bk=(string)$b;
- $ak=(string)$a; $ap=(string)$x['lp']; $bp=(string)($x['rp']??''); if(strcmp($ak,$bk)>0){ [$ak,$bk]=[$bk,$ak]; [$ap,$bp]=[$bp,$ap]; }
- $dup=false; foreach($links as &$L){ if($L['a']===$ak&&$L['b']===$bk&&((strcasecmp($L['ap'],$ap)===0&&$ap!=='')||(strcasecmp($L['bp'],$bp)===0&&$bp!==''))){ if($L['ap']==='') $L['ap']=$ap; if($L['bp']==='') $L['bp']=$bp; $dup=true; break; } } unset($L);
- if(!$dup) $links[]=['a'=>$ak,'b'=>$bk,'ap'=>$ap,'bp'=>$bp,'m'=>0,'p'=>strtoupper((string)$x['pr'])]; }
+$ipo=[];
+try{
+    foreach($pdo->query("SELECT server_id,ips FROM net_if WHERE ips IS NOT NULL AND ips<>''") as $r){
+        foreach(preg_split('/[\s,;]+/',(string)$r['ips']) as $ip){
+            $ip=preg_replace('#/\d+$#','',trim($ip));
+            if(filter_var($ip,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4)&&strpos($ip,'127.')!==0&&strpos($ip,'169.254.')!==0) $ipo[$ip][(int)$r['server_id']]=1;
+        }
+    }
+}catch(Throwable $e){}
+$ipdup=[];
+foreach($ipo as $ip=>$o){
+    if(isset($byIp[$ip])) continue;
+    if(count($o)===1) $byIp[$ip]=array_key_first($o);
+    else $ipdup[$ip]=1;
+}
+$links=[];
+$unk=[];
+foreach($nbrs as $a=>$list) foreach($list as $x){
+    $b=null;
+    if(!empty($x['rm'])) $b=$byMac[strtolower($x['rm'])]??null;
+    if($b===null&&!empty($x['rp'])&&preg_match('/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i',(string)$x['rp'])) $b=$byMac[strtolower($x['rp'])]??null;
+    if($b===null&&!empty($x['ri'])&&!isset($ipdup[$x['ri']])) $b=$byIp[$x['ri']]??null;
+    if($b===null) foreach((array)($x['ra']??[]) as $ra1){
+        if(!isset($ipdup[$ra1])&&isset($byIp[$ra1])){
+            $b=$byIp[$ra1];
+            break;
+        }
+    }
+    if($b===null&&($x['rn']??'')!=='') $b=$byName[nm_norm($x['rn'])]??null;
+    if($b===$a) continue;
+    if($b===null){
+        $key='u:'.(($x['rn']??'')!==''?nm_norm($x['rn']):($x['rm']?:$x['ri']));
+        if($key==='u:') continue;
+        if(!isset($nodes[$key])) $nodes[$key]=['id'=>$key,'n'=>($x['rn']!==''?$x['rn']:($x['rm']?:$x['ri'])),'k'=>'unknown','st'=>'unk','u'=>'','ip'=>$x['ri']??''];
+        $bk=$key;
+    } else $bk=(string)$b;
+    $ak=(string)$a;
+    $ap=(string)$x['lp'];
+    $bp=(string)($x['rp']??'');
+    if(strcmp($ak,$bk)>0){
+        [$ak,$bk]=[$bk,$ak];
+        [$ap,$bp]=[$bp,$ap];
+    }
+    $dup=false;
+    foreach($links as &$L){
+        if($L['a']===$ak&&$L['b']===$bk&&((strcasecmp($L['ap'],$ap)===0&&$ap!=='')||(strcasecmp($L['bp'],$bp)===0&&$bp!==''))){
+            if($L['ap']==='') $L['ap']=$ap;
+            if($L['bp']==='') $L['bp']=$bp;
+            $dup=true;
+            break;
+        }
+    }
+    unset($L);
+    if(!$dup) $links[]=['a'=>$ak,'b'=>$bk,'ap'=>$ap,'bp'=>$bp,'m'=>0,'p'=>strtoupper((string)$x['pr'])];
+}
 
 // Physical machines without LLDP: the switch's MAC table shows which port the device's MAC was learned on (ports with an LLDP neighbour or over 40 MACs are skipped = links between switches)
-$pn=[]; try{ foreach($pdo->query("SELECT server_id,if_index,name FROM net_if") as $r) $pn[(int)$r['server_id']][(int)$r['if_index']]=(string)$r['name']; }catch(Throwable $e){}
-$isVm=[]; $manVm=[]; foreach($nodes as $id=>$nd){ if(!is_int($id)||$nd['k']!=='server') continue; foreach($keys[$id]??[] as $kk) if(isset($vmhost[$kk])&&$vmhost[$kk]!==$id){ $isVm[$id]=$vmhost[$kk]; break; } }
-foreach(nm_jget('netmap_links') as $L) if(($L['k']??'')==='vm'&&isset($nodes[(int)$L['a']],$nodes[(int)$L['b']])) { $isVm[(int)$L['b']]=(int)$L['a']; $manVm[(int)$L['b']]=1; }
-$hasMac=array_flip(array_values($byMac)); foreach($nodes as $id=>$nd){ if(!is_int($id)||isset($hasMac[$id])||in_array($nd['k'],['switch','router','ap'],true)||$nd['ip']===''||empty($arpm[$nd['ip']])) continue; if(!isset($byMac[$arpm[$nd['ip']]])) $byMac[$arpm[$nd['ip']]]=$id; }
+$pn=[];
+try{
+    foreach($pdo->query("SELECT server_id,if_index,name FROM net_if") as $r) $pn[(int)$r['server_id']][(int)$r['if_index']]=(string)$r['name'];
+}catch(Throwable $e){}
+$isVm=[];
+$manVm=[];
+foreach($nodes as $id=>$nd){
+    if(!is_int($id)||$nd['k']!=='server') continue;
+    foreach($keys[$id]??[] as $kk) if(isset($vmhost[$kk])&&$vmhost[$kk]!==$id){
+        $isVm[$id]=$vmhost[$kk];
+        break;
+    }
+}
+foreach(nm_jget('netmap_links') as $L) if(($L['k']??'')==='vm'&&isset($nodes[(int)$L['a']],$nodes[(int)$L['b']])) {
+    $isVm[(int)$L['b']]=(int)$L['a'];
+    $manVm[(int)$L['b']]=1;
+}
+$hasMac=array_flip(array_values($byMac));
+foreach($nodes as $id=>$nd){
+    if(!is_int($id)||isset($hasMac[$id])||in_array($nd['k'],['switch','router','ap'],true)||$nd['ip']===''||empty($arpm[$nd['ip']])) continue;
+    if(!isset($byMac[$arpm[$nd['ip']]])) $byMac[$arpm[$nd['ip']]]=$id;
+}
 // VM network card MACs (Proxmox API) -> the guest that owns the MAC (via its interface or ARP): safer than names
-foreach($vmmac as $vm_m=>$vm_h){ $vm_t=$byMac[$vm_m]??null; if($vm_t!==null&&is_int($vm_t)&&$vm_t!==$vm_h&&!isset($manVm[$vm_t])) $isVm[$vm_t]=$vm_h; }
+foreach($vmmac as $vm_m=>$vm_h){
+    $vm_t=$byMac[$vm_m]??null;
+    if($vm_t!==null&&is_int($vm_t)&&$vm_t!==$vm_h&&!isset($manVm[$vm_t])) $isVm[$vm_t]=$vm_h;
+}
 // A MAC is learned on every switch along the way; the real port is the one with the fewest MACs (the edge port), not the uplinks
-$best=[]; foreach($fdbs as $sw=>$list){ $lldpPorts=[]; foreach($nbrs[$sw]??[] as $x) if(!empty($x['li'])) $lldpPorts[(int)$x['li']]=1;
- foreach($list as $x){ if(isset($lldpPorts[(int)$x['i']])||(int)$x['c']>40||!isset($byMac[$x['m']])||$byMac[$x['m']]===$sw) continue; $m=$x['m']; $c=(int)$x['c'];
-  if(!isset($best[$m])||$c<$best[$m]['c']) $best[$m]=['c'=>$c,'e'=>[]]; if($c===$best[$m]['c']) $best[$m]['e'][]=[$sw,(int)$x['i']]; } }
-$seen=[]; foreach($best as $m=>$bm){ $t=$byMac[$m]; if(isset($isVm[$t])) $t=$isVm[$t]; if(in_array($nodes[$t]['k'],['switch','router','ap'],true)) continue;
- foreach($bm['e'] as [$sw,$ix]){ if($t===$sw) continue; $key=$sw.'-'.$ix.'-'.$t; if(isset($seen[$key])) continue; $seen[$key]=1;
-  $dupe=false; foreach($links as $L) if($L['p']!=='MAC'&&(($L['a']===(string)$sw&&$L['b']===(string)$t)||($L['a']===(string)$t&&$L['b']===(string)$sw))){ $dupe=true; break; } if($dupe) continue;
-  $links[]=['a'=>(string)$sw,'b'=>(string)$t,'ap'=>$fdbn[$sw][$ix]??($pn[$sw][$ix]??('if '.$ix)),'bp'=>(string)($macif[$m][$t]??''),'m'=>0,'p'=>'MAC']; } }
+$best=[];
+foreach($fdbs as $sw=>$list){
+    $lldpPorts=[];
+    foreach($nbrs[$sw]??[] as $x) if(!empty($x['li'])) $lldpPorts[(int)$x['li']]=1;
+    foreach($list as $x){
+        if(isset($lldpPorts[(int)$x['i']])||(int)$x['c']>40||!isset($byMac[$x['m']])||$byMac[$x['m']]===$sw) continue;
+        $m=$x['m'];
+        $c=(int)$x['c'];
+        if(!isset($best[$m])||$c<$best[$m]['c']) $best[$m]=['c'=>$c,'e'=>[]];
+        if($c===$best[$m]['c']) $best[$m]['e'][]=[$sw,(int)$x['i']];
+    }
+}
+$seen=[];
+foreach($best as $m=>$bm){
+    $t=$byMac[$m];
+    if(isset($isVm[$t])) $t=$isVm[$t];
+    if(in_array($nodes[$t]['k'],['switch','router','ap'],true)) continue;
+    foreach($bm['e'] as [$sw,$ix]){
+        if($t===$sw) continue;
+        $key=$sw.'-'.$ix.'-'.$t;
+        if(isset($seen[$key])) continue;
+        $seen[$key]=1;
+        $dupe=false;
+        foreach($links as $L) if($L['p']!=='MAC'&&(($L['a']===(string)$sw&&$L['b']===(string)$t)||($L['a']===(string)$t&&$L['b']===(string)$sw))){
+            $dupe=true;
+            break;
+        }
+        if($dupe) continue;
+        $links[]=['a'=>(string)$sw,'b'=>(string)$t,'ap'=>$fdbn[$sw][$ix]??($pn[$sw][$ix]??('if '.$ix)),'bp'=>(string)($macif[$m][$t]??''),'m'=>0,'p'=>'MAC'];
+    }
+}
 // Virtual machines: linked to their hypervisor (by name)
-foreach($nodes as $id=>$nd){ if(!is_int($id)||$nd['k']!=='server') continue; $hid=isset($manVm[$id])?null:($isVm[$id]??null); if($hid&&$hid!==$id&&isset($nodes[$hid])) $links[]=['a'=>(string)$hid,'b'=>(string)$id,'ap'=>'','bp'=>'','m'=>0,'p'=>'VM']; }
-$man=nm_jget('netmap_links'); foreach($man as $L){ if(!isset($nodes[(string)$L['a']])||!isset($nodes[(string)$L['b']])) continue; $links[]=['a'=>(string)$L['a'],'b'=>(string)$L['b'],'ap'=>(string)($L['ap']??''),'bp'=>(string)($L['bp']??''),'m'=>1,'p'=>(($L['k']??'')==='vm'?'VM':''),'id'=>$L['id'],'l'=>(string)($L['l']??'')]; }
+foreach($nodes as $id=>$nd){
+    if(!is_int($id)||$nd['k']!=='server') continue;
+    $hid=isset($manVm[$id])?null:($isVm[$id]??null);
+    if($hid&&$hid!==$id&&isset($nodes[$hid])) $links[]=['a'=>(string)$hid,'b'=>(string)$id,'ap'=>'','bp'=>'','m'=>0,'p'=>'VM'];
+}
+$man=nm_jget('netmap_links');
+foreach($man as $L){
+    if(!isset($nodes[(string)$L['a']])||!isset($nodes[(string)$L['b']])) continue;
+    $links[]=['a'=>(string)$L['a'],'b'=>(string)$L['b'],'ap'=>(string)($L['ap']??''),'bp'=>(string)($L['bp']??''),'m'=>1,'p'=>(($L['k']??'')==='vm'?'VM':''),'id'=>$L['id'],'l'=>(string)($L['l']??'')];
+}
 foreach($isVm as $vid=>$vh) if(isset($nodes[$vid])) $nodes[$vid]['vm']=1;
 $data=['nodes'=>array_values($nodes),'links'=>$links,'pos'=>(object)nm_jget('netmap_pos')];
 top(t('Nätverkskarta','Network map'));
-$tot=0; $ndev=0; foreach($links as $L) if(!$L['m']) $tot++; foreach($nbrs as $l) $ndev++;
-?>
+$tot=0;
+$ndev=0;
+foreach($links as $L) if(!$L['m']) $tot++;
+foreach($nbrs as $l) $ndev++;?>
 <h2><?= t('Nätverkskarta','Network map') ?></h2>
 <div class="nmbar">
 <label class="chk"><input type="checkbox" id="nmico" checked> <?= t('Visa ikoner','Show icons') ?></label>

@@ -330,3 +330,4 @@ v3.70: Meraki access points: the number of Wi-Fi clients is now taken from the M
 v3.71: Servers, Network, Storage, BMC and Virtualization: new selectable columns Uptime 24h / 7 d / 30 d / total, calculated from the ping check (the same history as on the device page). Hidden by default; enable them under Columns.
 v3.72: All code comments translated to English (PHP, JS, CSS, SQL). No functional changes.
 v3.73: Proxmox Backup Server detection over SNMP enabled again (the code had been left inside a comment since v3.01).
+v3.74: All PHP, JS and CSS reformatted (indentation, one statement per line). Whitespace only, no functional changes; v3.73 is the last unformatted release.

@@ -1,70 +1,377 @@
-<?php require 'config.php'; require 'lib.php'; require_once 'discover_lib.php'; need_login(true); track_user(); csrf_check();
-function save_secret($k){ $v=$_POST[$k]??null; if($v===null) return; if($v==='********'){ $cur=setting($k,''); if($cur!==''&&strpos($cur,'enc1:')!==0&&strpos($cur,'plain1:')!==0) set_secret($k,$cur); return; } if($v==='') set_setting($k,''); else set_secret($k,$v); }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $back='general';
- if($a==='save_general'){ set_setting('use24h',!empty($_POST['use24h'])?1:0); $tzp=trim((string)($_POST['tz_pref']??'')); set_setting('tz_pref',in_array($tzp,timezone_identifiers_list(),true)?$tzp:''); set_setting('date_fmt',in_array($_POST['date_fmt']??'',['Y-m-d','m/d/Y','d/m/Y','d.m.Y'],true)?$_POST['date_fmt']:'Y-m-d');
-  foreach(['int_tcp'=>30,'int_url'=>60,'int_snmp'=>60,'int_slow'=>900,'int_zabbix'=>60,'int_hosts'=>60] as $k=>$dv) set_setting($k,iv_post($k)??(int)setting($k,$dv));
-  set_setting('worker_n',(($_POST['worker_n']??'auto')==='auto')?'auto':(string)min(16,max(1,(int)$_POST['worker_n']))); set_setting('ping_fail_n',min(60,max(1,(int)($_POST['ping_fail_n']??3)))); set_setting('retention_days',max(1,(int)($_POST['retention_days']??30))); set_setting('trusted_proxies',preg_replace('/[^0-9a-fA-F:.,]/','',(string)($_POST['trusted_proxies']??''))); set_setting('log_retention_days',max(1,(int)($_POST['log_retention_days']??90))); set_setting('sys_lang',($_POST['sys_lang']??'')==='en'?'en':'sv');  $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.'); }
- if($a==='save_security'){ $back='security'; set_setting('session_hours',max(0,min(8760,(int)($_POST['session_hours']??0)))); set_setting('totp_remember_days',max(0,min(365,(int)($_POST['totp_remember_days']??30)))); set_setting('enforce_2fa',!empty($_POST['enforce_2fa'])?1:0); foreach(['lock_attempts'=>5,'lock_window'=>5,'lock_minutes'=>15] as $lk=>$ld) set_setting($lk,max(1,min(1440,(int)($_POST[$lk]??$ld)))); 
-  $pwWant=!empty($_POST['pw_login_off']); $pwCur=setting('pw_login_off','0')==='1'; $msgs=[];
-  if($pwWant&&!$pwCur){ $pe=pw_off_check((int)$_SESSION['u']['id']); if($pe===''&&empty($_POST['pw_off_confirm'])) $pe=t('Bekräftelsen saknas.','Confirmation missing.'); if($pe!==''){ $pwWant=false; $msgs[]=t('Lösenordsinloggningen stängdes inte av: ','Password login was not disabled: ').$pe; } else applog('warning','auth','Password login disabled by '.$_SESSION['u']['username']); }
-  elseif(!$pwWant&&$pwCur) applog('warning','auth','Password login re-enabled by '.$_SESSION['u']['username']);
-  set_setting('pw_login_off',$pwWant?1:0);
-  set_setting('oidc_name',mb_substr(trim((string)($_POST['oidc_name']??'')),0,40)?:'OAuth Login'); set_setting('oidc_issuer',rtrim(trim((string)($_POST['oidc_issuer']??'')),'/')); set_setting('oidc_client_id',trim((string)($_POST['oidc_client_id']??'')));
-  if(trim((string)($_POST['oidc_secret']??''))!=='') set_secret('oidc_secret',trim((string)$_POST['oidc_secret']));
-  set_setting('oidc_scopes',trim(preg_replace('/[^A-Za-z0-9_:. -]/','',(string)($_POST['oidc_scopes']??'')))?:'openid profile email'); set_setting('oidc_create',!empty($_POST['oidc_create'])?1:0); set_setting('oidc_role_claim',preg_replace('/[^A-Za-z0-9_.:\/-]/','',(string)($_POST['oidc_role_claim']??''))); set_setting('oidc_role_admin',mb_substr(trim((string)($_POST['oidc_role_admin']??'')),0,200)); set_setting('oidc_role_demote',!empty($_POST['oidc_role_demote'])?1:0);
-  $oOn=!empty($_POST['oidc_on']); if($oOn){ $oe=oidc_check(); if($oe!==''){ $oOn=false; $msgs[]=t('SSO aktiverades inte: ','SSO was not enabled: ').$oe; } } set_setting('oidc_on',$oOn?1:0);
-  if($msgs) $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.').' '.implode(' ',$msgs); else
-  $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.'); }
- if($a==='save_dashboard'){   foreach(['cpu','mem','disk'] as $k){ $n=min(98,max(1,(int)($_POST["thr_{$k}_n"]??75))); $w=min(99,max($n+1,(int)($_POST["thr_{$k}_w"]??85))); set_setting("thr_{$k}_n",$n); set_setting("thr_{$k}_w",$w); }  { $c=min(363,max(1,(int)($_POST['thr_cert_c']??14))); $w=min(364,max($c+1,(int)($_POST['thr_cert_w']??30))); set_setting('thr_cert_c',$c); set_setting('thr_cert_w',$w); }  { $n=min(4998,max(1,(int)($_POST['thr_ms_n']??200))); $w=min(4999,max($n+1,(int)($_POST['thr_ms_w']??500))); set_setting('thr_ms_n',$n); set_setting('thr_ms_w',$w); } set_setting('title_own_name',!empty($_POST['title_own_name'])?1:0); set_setting('sound_alert',!empty($_POST['sound_alert'])?1:0); set_setting('cmp_hide_os',!empty($_POST['cmp_hide_os'])?1:0); set_setting('cmp_hide_vm',!empty($_POST['cmp_hide_vm'])?1:0); set_setting('cmp_usage',!empty($_POST['cmp_usage'])?1:0); set_setting('cmp_border',!empty($_POST['cmp_border'])?1:0); set_setting('sound_type',isset(snd_types()[$_POST['sound_type']??''])?$_POST['sound_type']:'classic'); foreach(['cpu','mem','disk','dk','card'] as $hk) set_setting('hover_'.$hk,!empty($_POST['hover_'.$hk])?1:0);  $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.'); }
- if($a==='icons_fetch'){ $back='icons'; [$ok,$m]=icon_fetch_lib(); $_SESSION['flash']=$ok?'✔ '.t('Ikonbiblioteken hämtades ','Icon libraries downloaded ').'('.$m.')':'✖ '.$m; applog($ok?'info':'error','settings','Icon libraries: '.$m); }
- if($a==='icon_upload'){ $back='icons'; $f=$_FILES['svg']??null; $svg=($f&&$f['error']===UPLOAD_ERR_OK&&$f['size']<=150000)?icon_sanitize_svg((string)file_get_contents($f['tmp_name'])):null;
-  if($svg===null) $_SESSION['flash']='✖ '.t('Ogiltig SVG (max 150 kB).','Invalid SVG (max 150 kB).'); else { $nm=trim((string)($_POST['name']??'')); if($nm==='') $nm=preg_replace('/\.svg$/i','',(string)$f['name']); db()->prepare('INSERT INTO icons(name,svg) VALUES(?,?)')->execute([mb_substr($nm,0,80),$svg]); $_SESSION['flash']=t('Ikonen laddades upp.','Icon uploaded.'); } }
- if($a==='icon_del'){ $back='icons'; $iid=(int)($_POST['id']??0); db()->prepare('DELETE FROM icons WHERE id=?')->execute([$iid]); db()->prepare("UPDATE server_checks SET icon='' WHERE icon=?")->execute(['up:'.$iid]); $_SESSION['flash']=t('Ikonen togs bort.','Icon deleted.'); }
- if(in_array($a,['save_snmp_v2','save_snmp_v3','save_oids','save_disc'],true)){ $back='snmp'; $ajax=!empty($_POST['ajax']); $extra=[];
-  if($a==='save_snmp_v2') set_setting('snmp_community',trim($_POST['snmp_community']??'')?:'public');
-  if($a==='save_snmp_v3'){ set_setting('snmp3_user',trim($_POST['snmp3_user']??''));
-  foreach(['snmp3_level'=>['noAuthNoPriv','authNoPriv','authPriv'],'snmp3_auth_proto'=>['MD5','SHA','SHA224','SHA256','SHA384','SHA512'],'snmp3_priv_proto'=>['DES','AES','AES192','AES256']] as $k=>$ok) set_setting($k,in_array($_POST[$k]??'',$ok)?$_POST[$k]:$ok[$k==='snmp3_level'?2:($k==='snmp3_auth_proto'?1:1)]);
-  save_secret('snmp3_auth_pass'); save_secret('snmp3_priv_pass'); }
-  if($a==='save_oids'){ $oids=[]; $nm=(array)($_POST['oid_name']??[]); $sv=(array)($_POST['oid_srv']??[]); foreach((array)($_POST['oid_val']??[]) as $i=>$o){ $o=trim((string)$o); if($o===''||!preg_match('/^[\w.:\-]+$/',$o)) continue; $x=['name'=>trim((string)($nm[$i]??'')),'oid'=>$o]; $ids=array_values(array_unique(array_filter(array_map('intval',(array)($sv[$i]??[]))))); if($ids) $x['servers']=$ids; $oids[]=$x; if(count($oids)>=20) break; } set_setting('snmp_oids',json_encode($oids)); }
-  if($a==='save_disc'){ $bad=disc_save_from_post(); $extra=['bad'=>$bad,'map'=>$GLOBALS['disc_map']??[]]; if($bad&&!$ajax) $_SESSION['flash']=t('Något nät hade fel format och sparades inte. Använd till exempel 10.10.10.0/24.','A network had an invalid format and was not saved. Use for example 10.10.10.0/24.'); }
-  if($ajax){ header('Content-Type: application/json'); echo json_encode(['ok'=>true]+$extra); exit; }
-  $_SESSION['flash']=$_SESSION['flash']??t('Inställningarna sparades.','Settings saved.'); }
- if($a==='save_notif'){ $back='notifications';
-  foreach(['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts','tg_chat','tg_thread','wh_url','wh_header','sms_url','sms_from','sms_to','sms_user','sms_header','sms_body','signal_url','signal_from','signal_to','signal_header'] as $k) set_setting($k,trim($_POST[$k]??''));
-  set_setting('smtp_port',(int)(($_POST['smtp_port']??'')?:25)); set_setting('smtp_sec',in_array($_POST['smtp_sec']??'',['none','tls','ssl'])?$_POST['smtp_sec']:'none'); set_setting('wh_format',in_array($_POST['wh_format']??'',['json','slack','discord'])?$_POST['wh_format']:'json');
-  save_secret('smtp_pass'); save_secret('tg_token'); save_secret('wh_secret'); save_secret('sms_pass'); save_secret('sms_secret'); save_secret('signal_secret'); set_setting('sms_method',($_POST['sms_method']??'')==='GET'?'GET':'POST'); set_setting('sms_format',($_POST['sms_format']??'')==='json'?'json':'form'); set_setting('sms_max',max(40,min(1000,(int)(($_POST['sms_max']??'')?:300)))); $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.'); }
- if($a==='test'){ $back='notifications'; $e=send_mail($_POST['to']??'','VM Monitor test',t('Testmail från VM Monitor.','Test mail from VM Monitor.')); $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Mailet skickades.','Mail sent.'); }
- if($a==='test_tg'){ $back='notifications'; $e=tg_send('✅ VM Monitor – '.t('testmeddelande','test message')); $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Meddelandet skickades.','Message sent.'); }
- if($a==='test_wh'){ $back='notifications'; $e=wh_send(['event'=>'test','subject'=>'VM Monitor test','message'=>'Test','time'=>date('c')],'✅ VM Monitor – '.t('testmeddelande','test message')); $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Webhook-anropet lyckades.','Webhook call succeeded.'); }
- if($a==='test_signal'){ $back='notifications'; $e=signal_send('✅ VM Monitor – '.t('testmeddelande','test message')); $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Signal-meddelandet skickades.','Signal message sent.'); }
- if($a==='test_sms'){ $back='notifications'; $e=sms_send('VM Monitor: '.t('testmeddelande','test message')); $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('SMS-anropet lyckades.','SMS call succeeded.'); }
+<?php require 'config.php';
+require 'lib.php';
+require_once 'discover_lib.php';
+need_login(true);
+track_user();
+csrf_check();
+function save_secret($k){
+    $v=$_POST[$k]??null;
+    if($v===null) return;
+    if($v==='********'){
+        $cur=setting($k,'');
+        if($cur!==''&&strpos($cur,'enc1:')!==0&&strpos($cur,'plain1:')!==0) set_secret($k,$cur);
+        return;
+    }
+    if($v==='') set_setting($k,'');
+    else set_secret($k,$v);
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $back='general';
+    if($a==='save_general'){
+        set_setting('use24h',!empty($_POST['use24h'])?1:0);
+        $tzp=trim((string)($_POST['tz_pref']??''));
+        set_setting('tz_pref',in_array($tzp,timezone_identifiers_list(),true)?$tzp:'');
+        set_setting('date_fmt',in_array($_POST['date_fmt']??'',['Y-m-d','m/d/Y','d/m/Y','d.m.Y'],true)?$_POST['date_fmt']:'Y-m-d');
+        foreach(['int_tcp'=>30,'int_url'=>60,'int_snmp'=>60,'int_slow'=>900,'int_zabbix'=>60,'int_hosts'=>60] as $k=>$dv) set_setting($k,iv_post($k)??(int)setting($k,$dv));
+        set_setting('worker_n',(($_POST['worker_n']??'auto')==='auto')?'auto':(string)min(16,max(1,(int)$_POST['worker_n'])));
+        set_setting('ping_fail_n',min(60,max(1,(int)($_POST['ping_fail_n']??3))));
+        set_setting('retention_days',max(1,(int)($_POST['retention_days']??30)));
+        set_setting('trusted_proxies',preg_replace('/[^0-9a-fA-F:.,]/','',(string)($_POST['trusted_proxies']??'')));
+        set_setting('log_retention_days',max(1,(int)($_POST['log_retention_days']??90)));
+        set_setting('sys_lang',($_POST['sys_lang']??'')==='en'?'en':'sv');
+        $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
+    }
+    if($a==='save_security'){
+        $back='security';
+        set_setting('session_hours',max(0,min(8760,(int)($_POST['session_hours']??0))));
+        set_setting('totp_remember_days',max(0,min(365,(int)($_POST['totp_remember_days']??30))));
+        set_setting('enforce_2fa',!empty($_POST['enforce_2fa'])?1:0);
+        foreach(['lock_attempts'=>5,'lock_window'=>5,'lock_minutes'=>15] as $lk=>$ld) set_setting($lk,max(1,min(1440,(int)($_POST[$lk]??$ld))));
+        $pwWant=!empty($_POST['pw_login_off']);
+        $pwCur=setting('pw_login_off','0')==='1';
+        $msgs=[];
+        if($pwWant&&!$pwCur){
+            $pe=pw_off_check((int)$_SESSION['u']['id']);
+            if($pe===''&&empty($_POST['pw_off_confirm'])) $pe=t('Bekräftelsen saknas.','Confirmation missing.');
+            if($pe!==''){
+                $pwWant=false;
+                $msgs[]=t('Lösenordsinloggningen stängdes inte av: ','Password login was not disabled: ').$pe;
+            } else applog('warning','auth','Password login disabled by '.$_SESSION['u']['username']);
+        }
+        elseif(!$pwWant&&$pwCur) applog('warning','auth','Password login re-enabled by '.$_SESSION['u']['username']);
+        set_setting('pw_login_off',$pwWant?1:0);
+        set_setting('oidc_name',mb_substr(trim((string)($_POST['oidc_name']??'')),0,40)?:'OAuth Login');
+        set_setting('oidc_issuer',rtrim(trim((string)($_POST['oidc_issuer']??'')),'/'));
+        set_setting('oidc_client_id',trim((string)($_POST['oidc_client_id']??'')));
+        if(trim((string)($_POST['oidc_secret']??''))!=='') set_secret('oidc_secret',trim((string)$_POST['oidc_secret']));
+        set_setting('oidc_scopes',trim(preg_replace('/[^A-Za-z0-9_:. -]/','',(string)($_POST['oidc_scopes']??'')))?:'openid profile email');
+        set_setting('oidc_create',!empty($_POST['oidc_create'])?1:0);
+        set_setting('oidc_role_claim',preg_replace('/[^A-Za-z0-9_.:\/-]/','',(string)($_POST['oidc_role_claim']??'')));
+        set_setting('oidc_role_admin',mb_substr(trim((string)($_POST['oidc_role_admin']??'')),0,200));
+        set_setting('oidc_role_demote',!empty($_POST['oidc_role_demote'])?1:0);
+        $oOn=!empty($_POST['oidc_on']);
+        if($oOn){
+            $oe=oidc_check();
+            if($oe!==''){
+                $oOn=false;
+                $msgs[]=t('SSO aktiverades inte: ','SSO was not enabled: ').$oe;
+            }
+        }
+        set_setting('oidc_on',$oOn?1:0);
+        if($msgs) $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.').' '.implode(' ',$msgs);
+        else
+        $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
+    }
+    if($a==='save_dashboard'){
+        foreach(['cpu','mem','disk'] as $k){
+            $n=min(98,max(1,(int)($_POST["thr_{$k}_n"]??75)));
+            $w=min(99,max($n+1,(int)($_POST["thr_{$k}_w"]??85)));
+            set_setting("thr_{$k}_n",$n);
+            set_setting("thr_{$k}_w",$w);
+        }
+        {
+            $c=min(363,max(1,(int)($_POST['thr_cert_c']??14)));
+            $w=min(364,max($c+1,(int)($_POST['thr_cert_w']??30)));
+            set_setting('thr_cert_c',$c);
+            set_setting('thr_cert_w',$w);
+        }
+        {
+            $n=min(4998,max(1,(int)($_POST['thr_ms_n']??200)));
+            $w=min(4999,max($n+1,(int)($_POST['thr_ms_w']??500)));
+            set_setting('thr_ms_n',$n);
+            set_setting('thr_ms_w',$w);
+        }
+        set_setting('title_own_name',!empty($_POST['title_own_name'])?1:0);
+        set_setting('sound_alert',!empty($_POST['sound_alert'])?1:0);
+        set_setting('cmp_hide_os',!empty($_POST['cmp_hide_os'])?1:0);
+        set_setting('cmp_hide_vm',!empty($_POST['cmp_hide_vm'])?1:0);
+        set_setting('cmp_usage',!empty($_POST['cmp_usage'])?1:0);
+        set_setting('cmp_border',!empty($_POST['cmp_border'])?1:0);
+        set_setting('sound_type',isset(snd_types()[$_POST['sound_type']??''])?$_POST['sound_type']:'classic');
+        foreach(['cpu','mem','disk','dk','card'] as $hk) set_setting('hover_'.$hk,!empty($_POST['hover_'.$hk])?1:0);
+        $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
+    }
+    if($a==='icons_fetch'){
+        $back='icons';
+        [$ok,$m]=icon_fetch_lib();
+        $_SESSION['flash']=$ok?'✔ '.t('Ikonbiblioteken hämtades ','Icon libraries downloaded ').'('.$m.')':'✖ '.$m;
+        applog($ok?'info':'error','settings','Icon libraries: '.$m);
+    }
+    if($a==='icon_upload'){
+        $back='icons';
+        $f=$_FILES['svg']??null;
+        $svg=($f&&$f['error']===UPLOAD_ERR_OK&&$f['size']<=150000)?icon_sanitize_svg((string)file_get_contents($f['tmp_name'])):null;
+        if($svg===null) $_SESSION['flash']='✖ '.t('Ogiltig SVG (max 150 kB).','Invalid SVG (max 150 kB).');
+        else {
+            $nm=trim((string)($_POST['name']??''));
+            if($nm==='') $nm=preg_replace('/\.svg$/i','',(string)$f['name']);
+            db()->prepare('INSERT INTO icons(name,svg) VALUES(?,?)')->execute([mb_substr($nm,0,80),$svg]);
+            $_SESSION['flash']=t('Ikonen laddades upp.','Icon uploaded.');
+        }
+    }
+    if($a==='icon_del'){
+        $back='icons';
+        $iid=(int)($_POST['id']??0);
+        db()->prepare('DELETE FROM icons WHERE id=?')->execute([$iid]);
+        db()->prepare("UPDATE server_checks SET icon='' WHERE icon=?")->execute(['up:'.$iid]);
+        $_SESSION['flash']=t('Ikonen togs bort.','Icon deleted.');
+    }
+    if(in_array($a,['save_snmp_v2','save_snmp_v3','save_oids','save_disc'],true)){
+        $back='snmp';
+        $ajax=!empty($_POST['ajax']);
+        $extra=[];
+        if($a==='save_snmp_v2') set_setting('snmp_community',trim($_POST['snmp_community']??'')?:'public');
+        if($a==='save_snmp_v3'){
+            set_setting('snmp3_user',trim($_POST['snmp3_user']??''));
+            foreach(['snmp3_level'=>['noAuthNoPriv','authNoPriv','authPriv'],'snmp3_auth_proto'=>['MD5','SHA','SHA224','SHA256','SHA384','SHA512'],'snmp3_priv_proto'=>['DES','AES','AES192','AES256']] as $k=>$ok) set_setting($k,in_array($_POST[$k]??'',$ok)?$_POST[$k]:$ok[$k==='snmp3_level'?2:($k==='snmp3_auth_proto'?1:1)]);
+            save_secret('snmp3_auth_pass');
+            save_secret('snmp3_priv_pass');
+        }
+        if($a==='save_oids'){
+            $oids=[];
+            $nm=(array)($_POST['oid_name']??[]);
+            $sv=(array)($_POST['oid_srv']??[]);
+            foreach((array)($_POST['oid_val']??[]) as $i=>$o){
+                $o=trim((string)$o);
+                if($o===''||!preg_match('/^[\w.:\-]+$/',$o)) continue;
+                $x=['name'=>trim((string)($nm[$i]??'')),'oid'=>$o];
+                $ids=array_values(array_unique(array_filter(array_map('intval',(array)($sv[$i]??[])))));
+                if($ids) $x['servers']=$ids;
+                $oids[]=$x;
+                if(count($oids)>=20) break;
+            }
+            set_setting('snmp_oids',json_encode($oids));
+        }
+        if($a==='save_disc'){
+            $bad=disc_save_from_post();
+            $extra=['bad'=>$bad,'map'=>$GLOBALS['disc_map']??[]];
+            if($bad&&!$ajax) $_SESSION['flash']=t('Något nät hade fel format och sparades inte. Använd till exempel 10.10.10.0/24.','A network had an invalid format and was not saved. Use for example 10.10.10.0/24.');
+        }
+        if($ajax){
+            header('Content-Type: application/json');
+            echo json_encode(['ok'=>true]+$extra);
+            exit;
+        }
+        $_SESSION['flash']=$_SESSION['flash']??t('Inställningarna sparades.','Settings saved.');
+    }
+    if($a==='save_notif'){
+        $back='notifications';
+        foreach(['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts','tg_chat','tg_thread','wh_url','wh_header','sms_url','sms_from','sms_to','sms_user','sms_header','sms_body','signal_url','signal_from','signal_to','signal_header'] as $k) set_setting($k,trim($_POST[$k]??''));
+        set_setting('smtp_port',(int)(($_POST['smtp_port']??'')?:25));
+        set_setting('smtp_sec',in_array($_POST['smtp_sec']??'',['none','tls','ssl'])?$_POST['smtp_sec']:'none');
+        set_setting('wh_format',in_array($_POST['wh_format']??'',['json','slack','discord'])?$_POST['wh_format']:'json');
+        save_secret('smtp_pass');
+        save_secret('tg_token');
+        save_secret('wh_secret');
+        save_secret('sms_pass');
+        save_secret('sms_secret');
+        save_secret('signal_secret');
+        set_setting('sms_method',($_POST['sms_method']??'')==='GET'?'GET':'POST');
+        set_setting('sms_format',($_POST['sms_format']??'')==='json'?'json':'form');
+        set_setting('sms_max',max(40,min(1000,(int)(($_POST['sms_max']??'')?:300))));
+        $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
+    }
+    if($a==='test'){
+        $back='notifications';
+        $e=send_mail($_POST['to']??'','VM Monitor test',t('Testmail från VM Monitor.','Test mail from VM Monitor.'));
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Mailet skickades.','Mail sent.');
+    }
+    if($a==='test_tg'){
+        $back='notifications';
+        $e=tg_send('✅ VM Monitor – '.t('testmeddelande','test message'));
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Meddelandet skickades.','Message sent.');
+    }
+    if($a==='test_wh'){
+        $back='notifications';
+        $e=wh_send(['event'=>'test','subject'=>'VM Monitor test','message'=>'Test','time'=>date('c')],'✅ VM Monitor – '.t('testmeddelande','test message'));
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Webhook-anropet lyckades.','Webhook call succeeded.');
+    }
+    if($a==='test_signal'){
+        $back='notifications';
+        $e=signal_send('✅ VM Monitor – '.t('testmeddelande','test message'));
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Signal-meddelandet skickades.','Signal message sent.');
+    }
+    if($a==='test_sms'){
+        $back='notifications';
+        $e=sms_send('VM Monitor: '.t('testmeddelande','test message'));
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('SMS-anropet lyckades.','SMS call succeeded.');
+    }
 
- if($a==='save_traps'){ $back='traps'; $P=fn($k)=>!empty($_POST[$k])?1:0; set_setting('trap_on',$P('trap_on')); set_setting('syslog_on',$P('syslog_on')); set_setting('trap_port',max(1,min(65535,(int)(($_POST['trap_port']??'')?:162)))); set_setting('syslog_port',max(1,min(65535,(int)(($_POST['syslog_port']??'')?:514)))); set_setting('syslog_tcp_on',$P('syslog_tcp_on')); set_setting('syslog_tcp_port',max(1,min(65535,(int)(($_POST['syslog_tcp_port']??'')?:514))));
-  set_setting('trap_comm',mb_substr(trim((string)($_POST['trap_comm']??'')),0,300)); set_setting('log_unknown',$P('log_unknown')); set_setting('log_nopass',$P('log_nopass')); set_setting('log_maxsev',max(0,min(7,(int)($_POST['log_maxsev']??7)))); set_setting('log_keep',max(1,min(3650,(int)(($_POST['log_keep']??'')?:30)))); set_setting('log_rate',max(0,min(1000000,(int)trim((string)($_POST['log_rate']??'6000')))));  set_setting('log_keepraw',$P('log_keepraw')); set_setting('log_sum_keep',max(1,min(3650,(int)(($_POST['log_sum_keep']??'')?:730)))); set_setting('log_ignore',mb_substr(trim((string)($_POST['log_ignore']??'')),0,4000));
-  $old=[]; foreach((json_decode(secret('trap_v3'),true)?:[]) as $x) $old[$x['u']??'']=$x; $new=[]; foreach((array)($_POST['v3_u']??[]) as $i=>$u){ $u=trim((string)$u); if($u===''||isset($new[$u])) continue; $ap=strtolower((string)($_POST['v3_ap'][$i]??'sha')); $pp=strtolower((string)($_POST['v3_pp'][$i]??'')); $aw=(string)($_POST['v3_aw'][$i]??''); $pw=(string)($_POST['v3_pw'][$i]??''); if($aw==='********') $aw=$old[$u]['aw']??''; if($pw==='********') $pw=$old[$u]['pw']??'';
-   $new[$u]=['u'=>mb_substr($u,0,64),'ap'=>in_array($ap,['md5','sha','sha256','sha384','sha512'],true)?$ap:'sha','aw'=>$aw,'pp'=>in_array($pp,['aes','des'],true)?$pp:'','pw'=>$pw]; }
-  set_secret('trap_v3',json_encode(array_values($new))); $_SESSION['flash']=t('Sparat. Mottagaren läser om inställningarna inom ~10 sekunder.','Saved. The receiver reloads the settings within ~10 seconds.'); applog('info','recv','Trap/syslog settings saved'); }
- if($a==='save_zbx'){ $back='zabbix'; set_setting('zbx_active_on',empty($_POST['zbx_active_on'])?'0':'1'); set_setting('zbx_active_port',max(1,min(65535,(int)(($_POST['zbx_active_port']??'')?:10051)))); set_setting('zbx_active_delay',max(10,min(3600,(int)(($_POST['zbx_active_delay']??'')?:60)))); set_secret('zbx_active_token',trim((string)($_POST['zbx_active_token']??''))); $_SESSION['flash']=t('Sparat. Lyssnaren läser om inställningarna inom ~10 sekunder.','Saved. The listener reloads the settings within ~10 seconds.'); applog('info','zabbix','Zabbix active settings saved'); }
- if($a==='api_create'){ $back='api'; require_once 'api_lib.php'; if(api_tokens_ok()){ $_SESSION['api_new']=api_new_token((string)($_POST['name']??''),(int)$_SESSION['u']['id']); applog('info','api','API token created: '.mb_substr((string)($_POST['name']??''),0,80)); } else $_SESSION['flash']=t('Kör SQL-migreringen (sql/3.17.sql) först.','Run the SQL migration (sql/3.17.sql) first.'); }
- if($a==='api_toggle'){ $back='api'; db()->prepare('UPDATE api_tokens SET enabled=1-enabled WHERE id=?')->execute([(int)($_POST['id']??0)]); }
- if($a==='api_del'){ $back='api'; db()->prepare('DELETE FROM api_tokens WHERE id=?')->execute([(int)($_POST['id']??0)]); applog('info','api','API token deleted'); }
- if($a==='mib_upload'){ $back='mibs'; $ok=0; $bad=[]; $F=$_FILES['mibs']??null;
-  if($F&&is_array($F['name'])) foreach($F['name'] as $i=>$nm){ if(($F['error'][$i]??4)!==0){ if(($F['error'][$i]??4)!==4) $bad[]=$nm; continue; } $data=@file_get_contents($F['tmp_name'][$i]); if($data===false) continue; $items=[];
-   if(preg_match('/\.zip$/i',$nm)&&class_exists('ZipArchive')){ $z=new ZipArchive; if($z->open($F['tmp_name'][$i])===true){ for($k=0;$k<min($z->numFiles,3000);$k++){ $en=$z->getNameIndex($k); if(substr($en,-1)==='/') continue; $st=$z->statIndex($k); if(($st['size']??0)>5000000) continue; $items[basename($en)]=$z->getFromIndex($k); } $z->close(); } } else $items[$nm]=$data;
-   foreach($items as $fn=>$tx){ if(!is_string($tx)||strlen($tx)>5000000) continue; try{ if(mib_add($tx,$fn)) $ok++; else $bad[]=$fn; }catch(Throwable $e){ $bad[]=$fn; } } }
-  try{ [$nn,$un,$uc]=mib_rebuild(); $_SESSION['flash']=t("MIB: $ok fil(er) inlästa, $nn namn kända".($uc?", $uc kunde inte lösas upp (saknade MIB-filer, se listan)":'').($bad?'. Kunde inte läsas: '.implode(', ',array_slice($bad,0,8)):''),"MIB: $ok file(s) read, $nn names known".($uc?", $uc could not be resolved (missing MIB files, see the list)":'').($bad?'. Could not read: '.implode(', ',array_slice($bad,0,8)):'')); applog('info','settings',"MIB upload: $ok files, $nn names"); }catch(Throwable $e){ $_SESSION['flash']=t('MIB: databasfel – kör senaste SQL-filen under Uppdatera. ','MIB: database error – run the latest SQL file on the Update tab. ').$e->getMessage(); } }
- if($a==='mib_seed'){ $back='mibs'; try{ $nn=mib_seed(); $_SESSION['flash']=$nn===null?t('MIB: den medföljande filen saknas eller zlib saknas.','MIB: the bundled file is missing or zlib is not available.'):t("MIB: $nn moduler inlästa från de medföljande.","MIB: $nn modules loaded from the bundled set."); }catch(Throwable $e){ $_SESSION['flash']=t('MIB: databasfel – kör senaste SQL-filen under Uppdatera. ','MIB: database error – run the latest SQL file on the Update tab. ').$e->getMessage(); } }
- if($a==='mib_del'){ $back='mibs'; db()->prepare('DELETE FROM mib_files WHERE id=?')->execute([(int)($_POST['id']??0)]); try{ mib_rebuild(); }catch(Throwable $e){} }
- if(in_array($a,['save_general','save_security','save_snmp_v2','save_snmp_v3','save_oids','save_disc','save_notif'],true)) applog('info','settings','Settings saved: '.$back);
- if($a==='test'&&!empty($e)) applog('error','notify','Email test: '.$e); if($a==='test_tg') applog($e?'error':'info','notify','Telegram test: '.($e?:'OK')); if($a==='test_wh') applog($e?'error':'info','notify','Webhook test: '.($e?:'OK')); if($a==='test_sms') applog($e?'error':'info','notify','SMS test: '.($e?:'OK'));
- header('Location: settings.php?v='.$back);exit; }
+    if($a==='save_traps'){
+        $back='traps';
+        $P=fn($k)=>!empty($_POST[$k])?1:0;
+        set_setting('trap_on',$P('trap_on'));
+        set_setting('syslog_on',$P('syslog_on'));
+        set_setting('trap_port',max(1,min(65535,(int)(($_POST['trap_port']??'')?:162))));
+        set_setting('syslog_port',max(1,min(65535,(int)(($_POST['syslog_port']??'')?:514))));
+        set_setting('syslog_tcp_on',$P('syslog_tcp_on'));
+        set_setting('syslog_tcp_port',max(1,min(65535,(int)(($_POST['syslog_tcp_port']??'')?:514))));
+        set_setting('trap_comm',mb_substr(trim((string)($_POST['trap_comm']??'')),0,300));
+        set_setting('log_unknown',$P('log_unknown'));
+        set_setting('log_nopass',$P('log_nopass'));
+        set_setting('log_maxsev',max(0,min(7,(int)($_POST['log_maxsev']??7))));
+        set_setting('log_keep',max(1,min(3650,(int)(($_POST['log_keep']??'')?:30))));
+        set_setting('log_rate',max(0,min(1000000,(int)trim((string)($_POST['log_rate']??'6000')))));
+        set_setting('log_keepraw',$P('log_keepraw'));
+        set_setting('log_sum_keep',max(1,min(3650,(int)(($_POST['log_sum_keep']??'')?:730))));
+        set_setting('log_ignore',mb_substr(trim((string)($_POST['log_ignore']??'')),0,4000));
+        $old=[];
+        foreach((json_decode(secret('trap_v3'),true)?:[]) as $x) $old[$x['u']??'']=$x;
+        $new=[];
+        foreach((array)($_POST['v3_u']??[]) as $i=>$u){
+            $u=trim((string)$u);
+            if($u===''||isset($new[$u])) continue;
+            $ap=strtolower((string)($_POST['v3_ap'][$i]??'sha'));
+            $pp=strtolower((string)($_POST['v3_pp'][$i]??''));
+            $aw=(string)($_POST['v3_aw'][$i]??'');
+            $pw=(string)($_POST['v3_pw'][$i]??'');
+            if($aw==='********') $aw=$old[$u]['aw']??'';
+            if($pw==='********') $pw=$old[$u]['pw']??'';
+            $new[$u]=['u'=>mb_substr($u,0,64),'ap'=>in_array($ap,['md5','sha','sha256','sha384','sha512'],true)?$ap:'sha','aw'=>$aw,'pp'=>in_array($pp,['aes','des'],true)?$pp:'','pw'=>$pw];
+        }
+        set_secret('trap_v3',json_encode(array_values($new)));
+        $_SESSION['flash']=t('Sparat. Mottagaren läser om inställningarna inom ~10 sekunder.','Saved. The receiver reloads the settings within ~10 seconds.');
+        applog('info','recv','Trap/syslog settings saved');
+    }
+    if($a==='save_zbx'){
+        $back='zabbix';
+        set_setting('zbx_active_on',empty($_POST['zbx_active_on'])?'0':'1');
+        set_setting('zbx_active_port',max(1,min(65535,(int)(($_POST['zbx_active_port']??'')?:10051))));
+        set_setting('zbx_active_delay',max(10,min(3600,(int)(($_POST['zbx_active_delay']??'')?:60))));
+        set_secret('zbx_active_token',trim((string)($_POST['zbx_active_token']??'')));
+        $_SESSION['flash']=t('Sparat. Lyssnaren läser om inställningarna inom ~10 sekunder.','Saved. The listener reloads the settings within ~10 seconds.');
+        applog('info','zabbix','Zabbix active settings saved');
+    }
+    if($a==='api_create'){
+        $back='api';
+        require_once 'api_lib.php';
+        if(api_tokens_ok()){
+            $_SESSION['api_new']=api_new_token((string)($_POST['name']??''),(int)$_SESSION['u']['id']);
+            applog('info','api','API token created: '.mb_substr((string)($_POST['name']??''),0,80));
+        } else $_SESSION['flash']=t('Kör SQL-migreringen (sql/3.17.sql) först.','Run the SQL migration (sql/3.17.sql) first.');
+    }
+    if($a==='api_toggle'){
+        $back='api';
+        db()->prepare('UPDATE api_tokens SET enabled=1-enabled WHERE id=?')->execute([(int)($_POST['id']??0)]);
+    }
+    if($a==='api_del'){
+        $back='api';
+        db()->prepare('DELETE FROM api_tokens WHERE id=?')->execute([(int)($_POST['id']??0)]);
+        applog('info','api','API token deleted');
+    }
+    if($a==='mib_upload'){
+        $back='mibs';
+        $ok=0;
+        $bad=[];
+        $F=$_FILES['mibs']??null;
+        if($F&&is_array($F['name'])) foreach($F['name'] as $i=>$nm){
+            if(($F['error'][$i]??4)!==0){
+                if(($F['error'][$i]??4)!==4) $bad[]=$nm;
+                continue;
+            }
+            $data=@file_get_contents($F['tmp_name'][$i]);
+            if($data===false) continue;
+            $items=[];
+            if(preg_match('/\.zip$/i',$nm)&&class_exists('ZipArchive')){
+                $z=new ZipArchive;
+                if($z->open($F['tmp_name'][$i])===true){
+                    for($k=0;$k<min($z->numFiles,3000);$k++){
+                        $en=$z->getNameIndex($k);
+                        if(substr($en,-1)==='/') continue;
+                        $st=$z->statIndex($k);
+                        if(($st['size']??0)>5000000) continue;
+                        $items[basename($en)]=$z->getFromIndex($k);
+                    }
+                    $z->close();
+                }
+            } else $items[$nm]=$data;
+            foreach($items as $fn=>$tx){
+                if(!is_string($tx)||strlen($tx)>5000000) continue;
+                try{
+                    if(mib_add($tx,$fn)) $ok++;
+                    else $bad[]=$fn;
+                }catch(Throwable $e){
+                    $bad[]=$fn;
+                }
+            }
+        }
+        try{
+            [$nn,$un,$uc]=mib_rebuild();
+            $_SESSION['flash']=t("MIB: $ok fil(er) inlästa, $nn namn kända".($uc?", $uc kunde inte lösas upp (saknade MIB-filer, se listan)":'').($bad?'. Kunde inte läsas: '.implode(', ',array_slice($bad,0,8)):''),"MIB: $ok file(s) read, $nn names known".($uc?", $uc could not be resolved (missing MIB files, see the list)":'').($bad?'. Could not read: '.implode(', ',array_slice($bad,0,8)):''));
+            applog('info','settings',"MIB upload: $ok files, $nn names");
+        }catch(Throwable $e){
+            $_SESSION['flash']=t('MIB: databasfel – kör senaste SQL-filen under Uppdatera. ','MIB: database error – run the latest SQL file on the Update tab. ').$e->getMessage();
+        }
+    }
+    if($a==='mib_seed'){
+        $back='mibs';
+        try{
+            $nn=mib_seed();
+            $_SESSION['flash']=$nn===null?t('MIB: den medföljande filen saknas eller zlib saknas.','MIB: the bundled file is missing or zlib is not available.'):t("MIB: $nn moduler inlästa från de medföljande.","MIB: $nn modules loaded from the bundled set.");
+        }catch(Throwable $e){
+            $_SESSION['flash']=t('MIB: databasfel – kör senaste SQL-filen under Uppdatera. ','MIB: database error – run the latest SQL file on the Update tab. ').$e->getMessage();
+        }
+    }
+    if($a==='mib_del'){
+        $back='mibs';
+        db()->prepare('DELETE FROM mib_files WHERE id=?')->execute([(int)($_POST['id']??0)]);
+        try{
+            mib_rebuild();
+        }catch(Throwable $e){}
+    }
+    if(in_array($a,['save_general','save_security','save_snmp_v2','save_snmp_v3','save_oids','save_disc','save_notif'],true)) applog('info','settings','Settings saved: '.$back);
+    if($a==='test'&&!empty($e)) applog('error','notify','Email test: '.$e);
+    if($a==='test_tg') applog($e?'error':'info','notify','Telegram test: '.($e?:'OK'));
+    if($a==='test_wh') applog($e?'error':'info','notify','Webhook test: '.($e?:'OK'));
+    if($a==='test_sms') applog($e?'error':'info','notify','SMS test: '.($e?:'OK'));
+    header('Location: settings.php?v='.$back);
+    exit;
+}
 $v=in_array($_GET['v']??'',['security','snmp','notifications','icons','zabbix','traps','api','mibs'])?$_GET['v']:'general';
-function ib($sv,$en){ return ' <button type="button" class="ib" data-i="'.h(t($sv,$en)).'" aria-label="info">i</button>'; }
-function f($label,$name,$def,$type='text',$extra='',$inf=''){ return '<label class="f"><span>'.$label.$inf.'</span><input name="'.$name.'" type="'.$type.'" value="'.h(setting($name,$def)).'" '.$extra.'></label>'; }
-function sf($label,$name,$extra=''){ return '<label class="f">'.$label.'<input name="'.$name.'" type="password" value="'.(setting($name,'')!==''?'********':'').'" autocomplete="new-password" onfocus="this.select()" '.$extra.'></label>'; }
-function opts($name,$list,$cur){ $o='<select name="'.$name.'">'; foreach($list as $k=>$n) $o.='<option value="'.h(is_int($k)?$n:$k).'"'.((is_int($k)?$n:$k)===$cur?' selected':'').'>'.h($n).'</option>'; return $o.'</select>'; }
-ob_start(function($b){ $f=function($h){ return preg_replace_callback('/<input\b([^>]*)>/i',function($m){ $a=$m[1]; if(preg_match('/type=["\'](hidden|checkbox|radio|submit)["\']/i',$a)) return $m[0]; $x=''; foreach(['data-bwignore="true"','data-1p-ignore','data-lpignore="true"','data-form-type="other"'] as $at){ if(stripos($a,strtok($at,'='))===false) $x.=' '.$at; } if(stripos($a,'autocomplete=')===false) $x.=' autocomplete="off"'; return '<input'.$a.$x.'>'; },$h); }; $p=preg_split('/(<script\b.*?<\/script>)/is',$b,-1,PREG_SPLIT_DELIM_CAPTURE); foreach($p as $i=>$x) if($i%2===0) $p[$i]=$f($x); return implode('',$p); });
-top(t('Inställningar','Settings')); flash(); ?>
+function ib($sv,$en){
+    return ' <button type="button" class="ib" data-i="'.h(t($sv,$en)).'" aria-label="info">i</button>';
+}
+function f($label,$name,$def,$type='text',$extra='',$inf=''){
+    return '<label class="f"><span>'.$label.$inf.'</span><input name="'.$name.'" type="'.$type.'" value="'.h(setting($name,$def)).'" '.$extra.'></label>';
+}
+function sf($label,$name,$extra=''){
+    return '<label class="f">'.$label.'<input name="'.$name.'" type="password" value="'.(setting($name,'')!==''?'********':'').'" autocomplete="new-password" onfocus="this.select()" '.$extra.'></label>';
+}
+function opts($name,$list,$cur){
+    $o='<select name="'.$name.'">';
+    foreach($list as $k=>$n) $o.='<option value="'.h(is_int($k)?$n:$k).'"'.((is_int($k)?$n:$k)===$cur?' selected':'').'>'.h($n).'</option>';
+    return $o.'</select>';
+}
+ob_start(function($b){
+    $f=function($h){
+            return preg_replace_callback('/<input\b([^>]*)>/i',function($m){
+                $a=$m[1];
+                    if(preg_match('/type=["\'](hidden|checkbox|radio|submit)["\']/i',$a)) return $m[0];
+                    $x='';
+                    foreach(['data-bwignore="true"','data-1p-ignore','data-lpignore="true"','data-form-type="other"'] as $at){
+                        if(stripos($a,strtok($at,'='))===false) $x.=' '.$at;
+                    }
+                    if(stripos($a,'autocomplete=')===false) $x.=' autocomplete="off"';
+                    return '<input'.$a.$x.'>';
+                },$h);
+        };
+        $p=preg_split('/(<script\b.*?<\/script>)/is',$b,-1,PREG_SPLIT_DELIM_CAPTURE);
+        foreach($p as $i=>$x) if($i%2===0) $p[$i]=$f($x);
+        return implode('',$p);
+    });
+top(t('Inställningar','Settings'));
+flash();?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs($v); ?>
 <?php if($v==='general'): $wa=time()-(int)setting('worker_beat',0); ?>
@@ -292,7 +599,7 @@ HostMetadata=<?= h($ztok) ?></pre>
 <tr><td><?= t('Beräknad storlek vid ','Estimated size at ') ?><?= $kp ?> <?= t('dagar','days') ?></td><td><?= $days<2?t('för tidigt att beräkna (behöver minst ett par dygn data)','too early to estimate (needs at least a couple of days of data)'):(($perday*$kp)>=1024?round($perday*$kp/1024,1).' GB':round($perday*$kp).' MB') ?></td></tr>
 <tr><td><?= t('Partitioner per dygn','Daily partitions') ?></td><td class="<?= $lst['pi']?'okt':'badt' ?>"><?= $lst['pi']?count($lst['pi']['parts']).' '.t('st','pcs'):t('Nej – kör den senaste SQL-filen (Uppdatera-fliken) så blir tabellen partitionerad. Tills dess raderas gamla rader i omgångar, vilket är långsammare.','No – run the latest SQL file (Update tab) to partition the table. Until then old rows are deleted in batches, which is slower.') ?></td></tr></table>
 <p class="mut"><?= t('Tips för stora volymer (MariaDB/MySQL, i serverns konfiguration): sätt innodb_buffer_pool_size till så mycket minne du kan avvara, innodb_flush_log_at_trx_commit=2 ger snabbare skrivning (men du kan förlora den sista sekunden vid strömavbrott) och lägg databasen på snabb disk. Höj även net.core.rmem_max (till exempel 16777216) så att mottagaren kan ha en stor mottagningsbuffert och inte tappar rader vid toppar.','Tips for large volumes (MariaDB/MySQL, in the server configuration): set innodb_buffer_pool_size to as much memory as you can spare, innodb_flush_log_at_trx_commit=2 gives faster writes (but you may lose the last second on a power failure) and put the database on fast disk. Also raise net.core.rmem_max (for example 16777216) so the receiver can use a large receive buffer and does not lose lines during bursts.') ?></p><?php endif; ?>
-<?php elseif($v==='mibs'): $mf=[]; $mn=0; $mq=trim((string)($_GET['q']??'')); $mr=[]; try{ $mf=db()->query('SELECT id,module,fname,n,uploaded FROM mib_files ORDER BY module')->fetchAll(); 
+<?php elseif($v==='mibs'): $mf=[]; $mn=0; $mq=trim((string)($_GET['q']??'')); $mr=[]; try{ $mf=db()->query('SELECT id,module,fname,n,uploaded FROM mib_files ORDER BY module')->fetchAll();
   if($mq!==''){ if(preg_match('/^\.?\d+(\.\d+)*$/',$mq)){ $o=ltrim($mq,'.'); $st=db()->prepare('SELECT * FROM mib_names WHERE oid=? OR oid LIKE ? ORDER BY oid LIMIT 100'); $st->execute([$o,$o.'.%']); } else { $st=db()->prepare('SELECT * FROM mib_names WHERE name LIKE ? ORDER BY name LIMIT 100'); $st->execute(['%'.addcslashes($mq,'%_\\').'%']); } $mr=$st->fetchAll(); } }catch(Throwable $e){ echo '<p class="card badt">'.t('Tabellerna för MIB saknas – kör senaste SQL-filen under Uppdatera.','The MIB tables are missing – run the latest SQL file on the Update tab.').'</p>'; }
   $have=[]; foreach($mf as $x) $have[$x['module']]=1; $miss=[]; $std=['SNMPv2-SMI','SNMPv2-TC','SNMPv2-CONF','SNMPv2-MIB','RFC1155-SMI','RFC-1212','RFC-1215','RFC1065-SMI','RFC1213-MIB','RFC-1213','RFC1315-MIB'];
   $mk=md5(setting('mib_ver','0').'|'.implode(',',array_column($mf,'id'))); $mc=json_decode((string)setting('mib_miss_cache',''),true); $nc=json_decode((string)setting('mib_n_cache',''),true); if(is_array($nc)&&($nc['k']??'')===$mk) $mn=(int)$nc['n']; else { try{ $mn=(int)db()->query('SELECT COUNT(*) FROM mib_names')->fetchColumn(); set_setting('mib_n_cache',json_encode(['k'=>$mk,'n'=>$mn])); }catch(Throwable $e){} }

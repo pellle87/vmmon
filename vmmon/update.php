@@ -1,104 +1,599 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check();
-if(!is_admin()){ http_response_code(403); exit(t('Endast administratörer.','Administrators only.')); }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if(!is_admin()){
+    http_response_code(403);
+    exit(t('Endast administratörer.','Administrators only.'));
+}
 $APP=__DIR__;
-if(vm_container()){ top(t('Uppdatera','Update')); echo '<h2>'.h(t('Uppdatera','Update')).'</h2><div class="card"><p>'.h(t('VM Monitor körs i en container. Uppdatera genom att hämta den nya imagen och skapa om containern (till exempel docker compose pull && docker compose up -d). Data och inställningar ligger kvar på volymerna.','VM Monitor is running in a container. Update by pulling the new image and recreating the container (for example docker compose pull && docker compose up -d). Data and settings stay on the volumes.')).'</p><p class="mut">'.h(sprintf(t('Installerad version: %s. Sätt miljövariabeln VMMON_CONTAINER=0 om detta är fel.','Installed version: %s. Set the environment variable VMMON_CONTAINER=0 if this is wrong.'),VMMON_VERSION)).'</p></div>'; bottom(); exit; }
+if(vm_container()){
+    top(t('Uppdatera','Update'));
+    echo '<h2>'.h(t('Uppdatera','Update')).'</h2><div class="card"><p>'.h(t('VM Monitor körs i en container. Uppdatera genom att hämta den nya imagen och skapa om containern (till exempel docker compose pull && docker compose up -d). Data och inställningar ligger kvar på volymerna.','VM Monitor is running in a container. Update by pulling the new image and recreating the container (for example docker compose pull && docker compose up -d). Data and settings stay on the volumes.')).'</p><p class="mut">'.h(sprintf(t('Installerad version: %s. Sätt miljövariabeln VMMON_CONTAINER=0 om detta är fel.','Installed version: %s. Set the environment variable VMMON_CONTAINER=0 if this is wrong.'),VMMON_VERSION)).'</p></div>';
+    bottom();
+    exit;
+}
 // ---- helper functions -------------------------------------------------------------------------
-function upd_bdir(){ $p=dirname(__DIR__).'/vmmon-backups'; if((is_dir($p)||@mkdir($p,0750))&&is_writable($p)) return $p;
- $p=__DIR__.'/backups'; if(!is_dir($p)) @mkdir($p,0750); if(is_dir($p)){ @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n"); if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html',''); } return is_dir($p)&&is_writable($p)?$p:null; }
+function upd_bdir(){
+    $p=dirname(__DIR__).'/vmmon-backups';
+    if((is_dir($p)||@mkdir($p,0750))&&is_writable($p)) return $p;
+    $p=__DIR__.'/backups';
+    if(!is_dir($p)) @mkdir($p,0750);
+    if(is_dir($p)){
+        @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n");
+        if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html','');
+    }
+    return is_dir($p)&&is_writable($p)?$p:null;
+}
 // files that are never replaced/backed up: downloaded icons, local configuration, backups, logs
-function upd_skip($rel){ return strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log'; }
-function upd_ver($zf,&$prefix,&$err){ $err=''; $prefix=''; if(!class_exists('ZipArchive')){ $err=t('PHP-tillägget zip (ZipArchive) saknas på servern.','The PHP zip extension (ZipArchive) is missing on the server.'); return null; }
- $z=new ZipArchive; if($z->open($zf)!==true){ $err=t('Filen är ingen giltig zip-fil.','The file is not a valid zip file.'); return null; }
- for($i=0;$i<$z->numFiles;$i++) if(preg_match('~^([^/]+/)?config\.php$~',$z->getNameIndex($i),$m)){ $prefix=$m[1]??''; $c=$z->getFromIndex($i); if(preg_match("~VMMON_VERSION'\s*,\s*'([0-9][0-9.]*)'~",(string)$c,$v)){ $z->close(); return $v[1]; } }
- $z->close(); $err=t('Filen verkar inte vara en VM Monitor-release (config.php med version saknas).','The file does not look like a VM Monitor release (config.php with a version is missing).'); return null; }
-function upd_entry($zf,$name){ $z=new ZipArchive; if($z->open($zf)!==true) return null; $c=$z->getFromName($name); $z->close(); return $c===false?null:$c; }
-function upd_sqlfiles($zf,$prefix,$old,$new){ $z=new ZipArchive; $z->open($zf); $o=[]; for($i=0;$i<$z->numFiles;$i++){ if(preg_match('~^'.preg_quote($prefix,'~').'sql/(\d+\.\d+)\.sql$~',$z->getNameIndex($i),$m)&&version_compare($m[1],$old,'>')&&version_compare($m[1],$new,'<=')) $o[$m[1]]=$z->getNameIndex($i); } $z->close(); uksort($o,'version_compare'); $k=array_slice($o,-1,1,true); return $k; }
-function upd_exec_sql($sql,&$log){ $pdo=db(); $sql=preg_replace('/^\s*--.*$/m','',$sql);
- foreach(preg_split('/;\s*(?:\r?\n|$)/',$sql) as $st){ $st=trim($st); if($st==='') continue; if(preg_match('/^EXECUTE\s+st/i',$st)){ try{ $sv=(string)$pdo->query('SELECT @s')->fetchColumn(); if($sv!==''&&$sv!=='DO 0') upd_prog(t('Kör: ','Running: ').mb_substr($sv,0,90).(mb_strlen($sv)>90?'…':'').' ('.t('kan ta en stund på stora tabeller','can take a while on large tables').')'); }catch(Throwable $e){} } try{ $pdo->exec($st); }catch(PDOException $e){ $c=(int)($e->errorInfo[1]??0); if(in_array($c,[1050,1060,1061,1062,1068,1091],true)){ $log[]='  ↷ '.t('hoppade över (finns redan): ','skipped (already exists): ').substr(preg_replace('/\s+/',' ',$st),0,70); continue; } throw $e; } } }
-function upd_extract($zf,$prefix,$app){ $z=new ZipArchive; if($z->open($zf)!==true) throw new Exception(t('Kan inte öppna zip-filen','Cannot open the zip file')); $n=0;
- for($i=0;$i<$z->numFiles;$i++){ $nm=$z->getNameIndex($i); if($prefix!==''&&strpos($nm,$prefix)!==0) continue; $rel=substr($nm,strlen($prefix)); if($rel===''||substr($rel,-1)==='/') continue;
-  if(strpos($rel,'..')!==false||$rel[0]==='/'||strpos($rel,"\0")!==false||upd_skip($rel)) continue; $dst=$app.'/'.$rel; $dir=dirname($dst);
-  if(!is_dir($dir)&&!@mkdir($dir,0755,true)) throw new Exception(t('Kan inte skapa mappen ','Cannot create folder ').dirname($rel)); $d=$z->getFromIndex($i); if($d===false) throw new Exception('zip: '.$rel);
-  $tf=$dst.'.upd'.getmypid(); $mode=is_file($dst)?(@fileperms($dst)&0777):0664; if(@file_put_contents($tf,$d)===false){ @unlink($tf); if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel); } else { @chmod($tf,$mode?:0664); if(!@rename($tf,$dst)){ @unlink($tf); if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel); } } $n++; }
- $z->close(); return $n; }
+function upd_skip($rel){
+    return strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
+}
+function upd_ver($zf,&$prefix,&$err){
+    $err='';
+    $prefix='';
+    if(!class_exists('ZipArchive')){
+        $err=t('PHP-tillägget zip (ZipArchive) saknas på servern.','The PHP zip extension (ZipArchive) is missing on the server.');
+        return null;
+    }
+    $z=new ZipArchive;
+    if($z->open($zf)!==true){
+        $err=t('Filen är ingen giltig zip-fil.','The file is not a valid zip file.');
+        return null;
+    }
+    for($i=0;$i<$z->numFiles;$i++) if(preg_match('~^([^/]+/)?config\.php$~',$z->getNameIndex($i),$m)){
+        $prefix=$m[1]??'';
+        $c=$z->getFromIndex($i);
+        if(preg_match("~VMMON_VERSION'\s*,\s*'([0-9][0-9.]*)'~",(string)$c,$v)){
+            $z->close();
+            return $v[1];
+        }
+    }
+    $z->close();
+    $err=t('Filen verkar inte vara en VM Monitor-release (config.php med version saknas).','The file does not look like a VM Monitor release (config.php with a version is missing).');
+    return null;
+}
+function upd_entry($zf,$name){
+    $z=new ZipArchive;
+    if($z->open($zf)!==true) return null;
+    $c=$z->getFromName($name);
+    $z->close();
+    return $c===false?null:$c;
+}
+function upd_sqlfiles($zf,$prefix,$old,$new){
+    $z=new ZipArchive;
+    $z->open($zf);
+    $o=[];
+    for($i=0;$i<$z->numFiles;$i++){
+        if(preg_match('~^'.preg_quote($prefix,'~').'sql/(\d+\.\d+)\.sql$~',$z->getNameIndex($i),$m)&&version_compare($m[1],$old,'>')&&version_compare($m[1],$new,'<=')) $o[$m[1]]=$z->getNameIndex($i);
+    }
+    $z->close();
+    uksort($o,'version_compare');
+    $k=array_slice($o,-1,1,true);
+    return $k;
+}
+function upd_exec_sql($sql,&$log){
+    $pdo=db();
+    $sql=preg_replace('/^\s*--.*$/m','',$sql);
+    foreach(preg_split('/;\s*(?:\r?\n|$)/',$sql) as $st){
+        $st=trim($st);
+        if($st==='') continue;
+        if(preg_match('/^EXECUTE\s+st/i',$st)){
+            try{
+                $sv=(string)$pdo->query('SELECT @s')->fetchColumn();
+                if($sv!==''&&$sv!=='DO 0') upd_prog(t('Kör: ','Running: ').mb_substr($sv,0,90).(mb_strlen($sv)>90?'…':'').' ('.t('kan ta en stund på stora tabeller','can take a while on large tables').')');
+            }catch(Throwable $e){}
+        }
+        try{
+            $pdo->exec($st);
+        }catch(PDOException $e){
+            $c=(int)($e->errorInfo[1]??0);
+            if(in_array($c,[1050,1060,1061,1062,1068,1091],true)){
+                $log[]='  ↷ '.t('hoppade över (finns redan): ','skipped (already exists): ').substr(preg_replace('/\s+/',' ',$st),0,70);
+                continue;
+            }
+            throw $e;
+        }
+    }
+}
+function upd_extract($zf,$prefix,$app){
+    $z=new ZipArchive;
+    if($z->open($zf)!==true) throw new Exception(t('Kan inte öppna zip-filen','Cannot open the zip file'));
+    $n=0;
+    for($i=0;$i<$z->numFiles;$i++){
+        $nm=$z->getNameIndex($i);
+        if($prefix!==''&&strpos($nm,$prefix)!==0) continue;
+        $rel=substr($nm,strlen($prefix));
+        if($rel===''||substr($rel,-1)==='/') continue;
+        if(strpos($rel,'..')!==false||$rel[0]==='/'||strpos($rel,"\0")!==false||upd_skip($rel)) continue;
+        $dst=$app.'/'.$rel;
+        $dir=dirname($dst);
+        if(!is_dir($dir)&&!@mkdir($dir,0755,true)) throw new Exception(t('Kan inte skapa mappen ','Cannot create folder ').dirname($rel));
+        $d=$z->getFromIndex($i);
+        if($d===false) throw new Exception('zip: '.$rel);
+        $tf=$dst.'.upd'.getmypid();
+        $mode=is_file($dst)?(@fileperms($dst)&0777):0664;
+        if(@file_put_contents($tf,$d)===false){
+            @unlink($tf);
+            if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel);
+        } else {
+            @chmod($tf,$mode?:0664);
+            if(!@rename($tf,$dst)){
+                @unlink($tf);
+                if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel);
+            }
+        }
+        $n++;
+    }
+    $z->close();
+    return $n;
+}
 // Database dump as plain SQL (one statement per line, so it can be restored row by row without an SQL parser).
 require_once __DIR__.'/dump_lib.php';
-function upd_dump_db($file){ return vm_dump_db($file,'upd_prog'); }
-function upd_restore_db($zipf,&$log){ $z=new ZipArchive; if($z->open($zipf)!==true) throw new Exception(t('Kan inte öppna backupen','Cannot open the backup')); $st=$z->getStream('database.sql'); if(!$st){ $z->close(); throw new Exception(t('Backupen innehåller ingen databas.','The backup contains no database.')); }
- $pdo=db(); $n=0; while(($l=fgets($st))!==false){ $l=rtrim($l,"\r\n"); if($l===''||substr($l,0,2)==='--') continue; $pdo->exec($l); if(++$n%2000===0) upd_prog(sprintf(t('Återställer databasen: %s satser','Restoring the database: %s statements'),number_format($n,0,',',' '))); } fclose($st); $z->close(); $log[]='✔ '.sprintf(t('Databasen återställd (%d satser)','Database restored (%d statements)'),$n); }
-function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false){ $f=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'.zip'; $dump=null; $z=new ZipArchive; if($z->open($f,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new Exception(t('Kan inte skapa backupen','Cannot create the backup'));
- $nf=0; upd_prog(t('Packar filer','Packing files')); $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app,FilesystemIterator::SKIP_DOTS)); foreach($it as $p){ if(!$p->isFile()) continue; $rel=ltrim(str_replace('\\','/',substr($p->getPathname(),strlen($app))),'/'); if(upd_skip($rel)) continue; $z->addFile($p->getPathname(),'vmmon/'.$rel); $nf++; } upd_prog(sprintf(t('%d filer packade','%d files packed'),$nf));
- if($withdb&&$bg&&upd_php_cli()){ $ok=$z->close(); if($ok&&is_file($f)&&upd_bg_start($f)){ upd_prog(t('Filerna är säkerhetskopierade. Databasen dumpas och komprimeras i bakgrunden – du kan följa den under Backuper.','The files are backed up. The database is dumped and compressed in the background – follow it under Backups.')); return $f; } $z=new ZipArchive; if($z->open($f)!==true) throw new Exception(t('Kan inte skapa backupen','Cannot create the backup')); }
- if($withdb){ $td=$bdir.'/tmp'; if(!is_dir($td)) @mkdir($td,0750); $dump=$td.'/dump-'.bin2hex(random_bytes(4)).'.sql'; try{ upd_dump_db($dump); }catch(Throwable $e){ @unlink($dump); $z->close(); @unlink($f); throw new Exception(t('Databasbackupen misslyckades: ','The database backup failed: ').$e->getMessage()); } $z->addFile($dump,'database.sql'); upd_prog(sprintf(t('Databasdump klar (%s MB). Komprimerar backupen – det kan ta en stund','Database dump done (%s MB). Compressing the backup – this can take a while'),round(filesize($dump)/1048576,1))); }
- $ok=$z->close(); if($dump) @unlink($dump); if(!$ok||!is_file($f)) throw new Exception(t('Backupen kunde inte skrivas','The backup could not be written')); upd_prog(sprintf(t('Backup skriven (%s MB)','Backup written (%s MB)'),round(filesize($f)/1048576,1))); return $f; }
-function upd_backups($bdir){ $o=[]; foreach(glob($bdir.'/vmmon-*.zip')?:[] as $f){ if(!preg_match('~/vmmon-([0-9][0-9.]*)-(\d{8}-\d{6})\.zip$~',$f,$m)) continue; $zz=new ZipArchive; $hd=$zz->open($f)===true&&$zz->locateName('database.sql')!==false; $zz->close(); $jb=upd_job($f); $o[]=['f'=>$f,'n'=>basename($f),'v'=>$m[1],'d'=>$m[2],'s'=>filesize($f),'db'=>$hd,'job'=>is_array($jb)?$jb:null]; } usort($o,fn($a,$b)=>strcmp($b['d'],$a['d'])); return $o; }
-function upd_job($f){ $j=@json_decode((string)@file_get_contents($f.'.job'),true); if(!is_array($j)) return null; if(in_array($j['state']??'',['running','queued'],true)){ $pid=(int)($j['pid']??0); if(($pid>0&&is_dir('/proc/1')&&!is_dir('/proc/'.$pid))||(int)($j['t']??0)<time()-43200){ $j['state']='failed'; $j['msg']=t('Bakgrundsjobbet avbröts (processen finns inte längre).','The background job was interrupted (the process no longer exists).'); } } return $j; }
-function upd_prune($bdir,$keep=3){ foreach(array_slice(upd_backups($bdir),$keep) as $b){ if(($b['job']['state']??'')==='running') continue; @unlink($b['f']); @unlink($b['f'].'.job'); } }
+function upd_dump_db($file){
+    return vm_dump_db($file,'upd_prog');
+}
+function upd_restore_db($zipf,&$log){
+    $z=new ZipArchive;
+    if($z->open($zipf)!==true) throw new Exception(t('Kan inte öppna backupen','Cannot open the backup'));
+    $st=$z->getStream('database.sql');
+    if(!$st){
+        $z->close();
+        throw new Exception(t('Backupen innehåller ingen databas.','The backup contains no database.'));
+    }
+    $pdo=db();
+    $n=0;
+    while(($l=fgets($st))!==false){
+        $l=rtrim($l,"\r\n");
+        if($l===''||substr($l,0,2)==='--') continue;
+        $pdo->exec($l);
+        if(++$n%2000===0) upd_prog(sprintf(t('Återställer databasen: %s satser','Restoring the database: %s statements'),number_format($n,0,',',' ')));
+    }
+    fclose($st);
+    $z->close();
+    $log[]='✔ '.sprintf(t('Databasen återställd (%d satser)','Database restored (%d statements)'),$n);
+}
+function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false){
+    $f=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'.zip';
+    $dump=null;
+    $z=new ZipArchive;
+    if($z->open($f,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new Exception(t('Kan inte skapa backupen','Cannot create the backup'));
+    $nf=0;
+    upd_prog(t('Packar filer','Packing files'));
+    $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app,FilesystemIterator::SKIP_DOTS));
+    foreach($it as $p){
+        if(!$p->isFile()) continue;
+        $rel=ltrim(str_replace('\\','/',substr($p->getPathname(),strlen($app))),'/');
+        if(upd_skip($rel)) continue;
+        $z->addFile($p->getPathname(),'vmmon/'.$rel);
+        $nf++;
+    }
+    upd_prog(sprintf(t('%d filer packade','%d files packed'),$nf));
+    if($withdb&&$bg&&upd_php_cli()){
+        $ok=$z->close();
+        if($ok&&is_file($f)&&upd_bg_start($f)){
+            upd_prog(t('Filerna är säkerhetskopierade. Databasen dumpas och komprimeras i bakgrunden – du kan följa den under Backuper.','The files are backed up. The database is dumped and compressed in the background – follow it under Backups.'));
+            return $f;
+        }
+        $z=new ZipArchive;
+        if($z->open($f)!==true) throw new Exception(t('Kan inte skapa backupen','Cannot create the backup'));
+    }
+    if($withdb){
+        $td=$bdir.'/tmp';
+        if(!is_dir($td)) @mkdir($td,0750);
+        $dump=$td.'/dump-'.bin2hex(random_bytes(4)).'.sql';
+        try{
+            upd_dump_db($dump);
+        }catch(Throwable $e){
+            @unlink($dump);
+            $z->close();
+            @unlink($f);
+            throw new Exception(t('Databasbackupen misslyckades: ','The database backup failed: ').$e->getMessage());
+        }
+        $z->addFile($dump,'database.sql');
+        upd_prog(sprintf(t('Databasdump klar (%s MB). Komprimerar backupen – det kan ta en stund','Database dump done (%s MB). Compressing the backup – this can take a while'),round(filesize($dump)/1048576,1)));
+    }
+    $ok=$z->close();
+    if($dump) @unlink($dump);
+    if(!$ok||!is_file($f)) throw new Exception(t('Backupen kunde inte skrivas','The backup could not be written'));
+    upd_prog(sprintf(t('Backup skriven (%s MB)','Backup written (%s MB)'),round(filesize($f)/1048576,1)));
+    return $f;
+}
+function upd_backups($bdir){
+    $o=[];
+    foreach(glob($bdir.'/vmmon-*.zip')?:[] as $f){
+        if(!preg_match('~/vmmon-([0-9][0-9.]*)-(\d{8}-\d{6})\.zip$~',$f,$m)) continue;
+        $zz=new ZipArchive;
+        $hd=$zz->open($f)===true&&$zz->locateName('database.sql')!==false;
+        $zz->close();
+        $jb=upd_job($f);
+        $o[]=['f'=>$f,'n'=>basename($f),'v'=>$m[1],'d'=>$m[2],'s'=>filesize($f),'db'=>$hd,'job'=>is_array($jb)?$jb:null];
+    }
+    usort($o,fn($a,$b)=>strcmp($b['d'],$a['d']));
+    return $o;
+}
+function upd_job($f){
+    $j=@json_decode((string)@file_get_contents($f.'.job'),true);
+    if(!is_array($j)) return null;
+    if(in_array($j['state']??'',['running','queued'],true)){
+        $pid=(int)($j['pid']??0);
+        if(($pid>0&&is_dir('/proc/1')&&!is_dir('/proc/'.$pid))||(int)($j['t']??0)<time()-43200){
+            $j['state']='failed';
+            $j['msg']=t('Bakgrundsjobbet avbröts (processen finns inte längre).','The background job was interrupted (the process no longer exists).');
+        }
+    }
+    return $j;
+}
+function upd_prune($bdir,$keep=3){
+    foreach(array_slice(upd_backups($bdir),$keep) as $b){
+        if(($b['job']['state']??'')==='running') continue;
+        @unlink($b['f']);
+        @unlink($b['f'].'.job');
+    }
+}
 // Background job for the database backup (large databases): the PHP CLI is found and dbbackup.php is started detached
-function upd_php_cli(){ if(!function_exists('exec')||in_array('exec',array_map('trim',explode(',',(string)ini_get('disable_functions'))),true)) return null; foreach([PHP_BINDIR.'/php','/usr/bin/php','/usr/local/bin/php'] as $c){ if(@is_executable($c)){ $o=[]; @exec(escapeshellarg($c).' -r '.escapeshellarg('echo PHP_SAPI;').' 2>&1',$o); if(($o[0]??'')==='cli') return $c; } } return null; }
-function upd_bg_start($f){ $php=upd_php_cli(); if(!$php) return false; @file_put_contents($f.'.job',json_encode(['state'=>'queued','t'=>time(),'msg'=>''])); @exec('nohup '.escapeshellarg($php).' '.escapeshellarg(__DIR__.'/dbbackup.php').' '.escapeshellarg($f).' >/dev/null 2>&1 &'); for($i=0;$i<12;$i++){ usleep(250000); $j=@json_decode((string)@file_get_contents($f.'.job'),true); if(is_array($j)&&in_array($j['state']??'',['running','done'],true)) return true; if(is_array($j)&&($j['state']??'')==='failed') break; } @unlink($f.'.job'); return false; }
-function upd_notes($zf,$prefix,$old){ $r=upd_entry($zf,$prefix.'README.txt'); $o=[]; foreach(preg_split('/\r?\n/',(string)$r) as $l) if(preg_match('/^v(\d+\.\d+):\s*(.*)$/',$l,$m)&&version_compare($m[1],$old,'>')) $o[$m[1]]=$m[2]; uksort($o,fn($a,$b)=>version_compare($b,$a)); return $o; }
-function upd_perms($app){ $bad=[]; $n=0; $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::SELF_FIRST); $dirs=[$app];
- foreach($it as $p){ if($p->isDir()){ $rel=ltrim(str_replace('\\','/',substr($p->getPathname(),strlen($app))),'/').'/'; if(upd_skip($rel)) continue; $dirs[]=$p->getPathname(); } }
- foreach($dirs as $d){ $n++; if(!is_writable($d)||!is_executable($d)) $bad[]=$d; }
- $u=function_exists('posix_geteuid')?(posix_getpwuid(posix_geteuid())['name']??get_current_user()):get_current_user(); $gs=[]; if(function_exists('posix_getgroups')) foreach(posix_getgroups() as $g){ $i=posix_getgrgid($g); if($i) $gs[]=$i['name']; }
- $own=function_exists('posix_getpwuid')?(posix_getpwuid(fileowner($app))['name']??fileowner($app)):fileowner($app); $grp=function_exists('posix_getgrgid')?(posix_getgrgid(filegroup($app))['name']??filegroup($app)):filegroup($app);
- return ['bad'=>$bad,'n'=>$n,'user'=>$u,'groups'=>$gs,'owner'=>$own,'group'=>$grp,'mode'=>substr(sprintf('%o',fileperms($app)),-4)]; }
+function upd_php_cli(){
+    if(!function_exists('exec')||in_array('exec',array_map('trim',explode(',',(string)ini_get('disable_functions'))),true)) return null;
+    foreach([PHP_BINDIR.'/php','/usr/bin/php','/usr/local/bin/php'] as $c){
+        if(@is_executable($c)){
+            $o=[];
+            @exec(escapeshellarg($c).' -r '.escapeshellarg('echo PHP_SAPI;').' 2>&1',$o);
+            if(($o[0]??'')==='cli') return $c;
+        }
+    }
+    return null;
+}
+function upd_bg_start($f){
+    $php=upd_php_cli();
+    if(!$php) return false;
+    @file_put_contents($f.'.job',json_encode(['state'=>'queued','t'=>time(),'msg'=>'']));
+    @exec('nohup '.escapeshellarg($php).' '.escapeshellarg(__DIR__.'/dbbackup.php').' '.escapeshellarg($f).' >/dev/null 2>&1 &');
+    for($i=0;$i<12;$i++){
+        usleep(250000);
+        $j=@json_decode((string)@file_get_contents($f.'.job'),true);
+        if(is_array($j)&&in_array($j['state']??'',['running','done'],true)) return true;
+        if(is_array($j)&&($j['state']??'')==='failed') break;
+    }
+    @unlink($f.'.job');
+    return false;
+}
+function upd_notes($zf,$prefix,$old){
+    $r=upd_entry($zf,$prefix.'README.txt');
+    $o=[];
+    foreach(preg_split('/\r?\n/',(string)$r) as $l) if(preg_match('/^v(\d+\.\d+):\s*(.*)$/',$l,$m)&&version_compare($m[1],$old,'>')) $o[$m[1]]=$m[2];
+    uksort($o,fn($a,$b)=>version_compare($b,$a));
+    return $o;
+}
+function upd_perms($app){
+    $bad=[];
+    $n=0;
+    $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::SELF_FIRST);
+    $dirs=[$app];
+    foreach($it as $p){
+        if($p->isDir()){
+            $rel=ltrim(str_replace('\\','/',substr($p->getPathname(),strlen($app))),'/').'/';
+            if(upd_skip($rel)) continue;
+            $dirs[]=$p->getPathname();
+        }
+    }
+    foreach($dirs as $d){
+        $n++;
+        if(!is_writable($d)||!is_executable($d)) $bad[]=$d;
+    }
+    $u=function_exists('posix_geteuid')?(posix_getpwuid(posix_geteuid())['name']??get_current_user()):get_current_user();
+    $gs=[];
+    if(function_exists('posix_getgroups')) foreach(posix_getgroups() as $g){
+        $i=posix_getgrgid($g);
+        if($i) $gs[]=$i['name'];
+    }
+    $own=function_exists('posix_getpwuid')?(posix_getpwuid(fileowner($app))['name']??fileowner($app)):fileowner($app);
+    $grp=function_exists('posix_getgrgid')?(posix_getgrgid(filegroup($app))['name']??filegroup($app)):filegroup($app);
+    return ['bad'=>$bad,'n'=>$n,'user'=>$u,'groups'=>$gs,'owner'=>$own,'group'=>$grp,'mode'=>substr(sprintf('%o',fileperms($app)),-4)];
+}
 // Streamed output: the page is sent line by line while the update/backup/restore is running.
-function upd_stream_start($title){ while(ob_get_level()) @ob_end_flush(); @ini_set('zlib.output_compression','0'); @ini_set('output_buffering','0'); @ini_set('implicit_flush','1'); if(!headers_sent()){ header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-cache'); header('X-Accel-Buffering: no'); } top($title); echo '<h2>'.h($title).'</h2><pre id="ul" style="white-space:pre-wrap;margin:0" class="card">'.str_repeat(' ',2048)."\n"; @flush(); }
-function upd_prog($m){ static $t0=null; if($t0===null) $t0=microtime(true); echo '  · '.h(sprintf('[%d s] ',round(microtime(true)-$t0)).$m)."\n"; @flush(); }
-function upd_now($m){ echo h($m)."\n"; @flush(); }
-function upd_say(&$log,&$sent){ for(;$sent<count($log);$sent++) echo h($log[$sent])."\n"; @flush(); }
-function upd_stream_end(){ echo '</pre><p class="mut">'.h(t('Klart – laddar resultatet…','Done – loading the result…')).' <a href="update.php">'.h(t('Fortsätt','Continue')).'</a></p><script>setTimeout(function(){location.replace("update.php")},1500)</script>'; bottom(); exit; }
-function upd_done(){ if(function_exists('opcache_reset')) @opcache_reset(); }
-$bdir=upd_bdir(); $tmp=$bdir?$bdir.'/tmp':null; if($tmp&&!is_dir($tmp)) @mkdir($tmp,0750);
+function upd_stream_start($title){
+    while(ob_get_level()) @ob_end_flush();
+    @ini_set('zlib.output_compression','0');
+    @ini_set('output_buffering','0');
+    @ini_set('implicit_flush','1');
+    if(!headers_sent()){
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-cache');
+        header('X-Accel-Buffering: no');
+    }
+    top($title);
+    echo '<h2>'.h($title).'</h2><pre id="ul" style="white-space:pre-wrap;margin:0" class="card">'.str_repeat(' ',2048)."\n";
+    @flush();
+}
+function upd_prog($m){
+    static $t0=null;
+    if($t0===null) $t0=microtime(true);
+    echo '  · '.h(sprintf('[%d s] ',round(microtime(true)-$t0)).$m)."\n";
+    @flush();
+}
+function upd_now($m){
+    echo h($m)."\n";
+    @flush();
+}
+function upd_say(&$log,&$sent){
+    for(;$sent<count($log);$sent++) echo h($log[$sent])."\n";
+    @flush();
+}
+function upd_stream_end(){
+    echo '</pre><p class="mut">'.h(t('Klart – laddar resultatet…','Done – loading the result…')).' <a href="update.php">'.h(t('Fortsätt','Continue')).'</a></p><script>setTimeout(function(){location.replace("update.php")},1500)</script>';
+    bottom();
+    exit;
+}
+function upd_done(){
+    if(function_exists('opcache_reset')) @opcache_reset();
+}
+$bdir=upd_bdir();
+$tmp=$bdir?$bdir.'/tmp':null;
+if($tmp&&!is_dir($tmp)) @mkdir($tmp,0750);
 // ---- backup download
-if(isset($_GET['dl'])&&$bdir){ $n=basename((string)$_GET['dl']); $f=$bdir.'/'.$n; if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)){ header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="'.$n.'"'); header('Content-Length: '.filesize($f)); readfile($f); exit; } http_response_code(404); exit; }
+if(isset($_GET['dl'])&&$bdir){
+    $n=basename((string)$_GET['dl']);
+    $f=$bdir.'/'.$n;
+    if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)){
+        header('Content-Type: application/zip');
+        header('Content-Disposition: attachment; filename="'.$n.'"');
+        header('Content-Length: '.filesize($f));
+        readfile($f);
+        exit;
+    }
+    http_response_code(404);
+    exit;
+}
 // ---- actions
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??'';
- if($a==='upload'){ unset($_SESSION['upd_res']); if(!$tmp){ $_SESSION['upd_err']=t('Ingen skrivbar backupmapp hittades.','No writable backup folder was found.'); header('Location: update.php'); exit; }
-  $fl=$_FILES['zip']??null; if(!$fl||$fl['error']!==UPLOAD_ERR_OK){ $_SESSION['upd_err']=t('Uppladdningen misslyckades (kod ','The upload failed (code ').($fl['error']??'?').t('). Kontrollera upload_max_filesize/post_max_size i php.ini.','). Check upload_max_filesize/post_max_size in php.ini.'); header('Location: update.php'); exit; }
-  foreach(glob($tmp.'/upload-*.zip')?:[] as $o) @unlink($o); $dst=$tmp.'/upload-'.bin2hex(random_bytes(6)).'.zip';
-  if(!move_uploaded_file($fl['tmp_name'],$dst)){ $_SESSION['upd_err']=t('Kunde inte spara den uppladdade filen.','Could not save the uploaded file.'); header('Location: update.php'); exit; }
-  $v=upd_ver($dst,$pf,$er); if($v===null){ @unlink($dst); $_SESSION['upd_err']=$er; header('Location: update.php'); exit; }
-  $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf]; header('Location: update.php'); exit; }
- if($a==='upd_alert'){ foreach(['alert','n_email','n_tg','n_wh','n_signal','n_sms'] as $k) set_setting('upd_'.$k,!empty($_POST[$k])?'1':'0'); $_SESSION['upd_msg']=t('Inställningarna sparades.','Settings saved.'); header('Location: update.php'); exit; }
- if($a==='gh_check'){ unset($_SESSION['upd_res']);
-  if(!$tmp){ $_SESSION['upd_err']=t('Ingen skrivbar backupmapp hittades.','No writable backup folder was found.'); header('Location: update.php'); exit; }
-  $gl=gh_latest($er); if(!$gl){ $_SESSION['upd_err']=$er; header('Location: update.php'); exit; } $tag=$gl['tag']; $url=$gl['url']; set_setting('upd_latest',$tag); set_setting('upd_chk_ts',time()); set_setting('upd_chk_err','');
-  if(!version_compare($tag,VMMON_VERSION,'>')){ $_SESSION['upd_err']=sprintf(t('Du har redan senaste versionen (%s). Senaste på GitHub: %s.','You already have the latest version (%s). Latest on GitHub: %s.'),VMMON_VERSION,$tag); header('Location: update.php'); exit; }
-  if($url===''){ $_SESSION['upd_err']=t('Releasen saknar en zip-fil.','The release has no zip file.'); header('Location: update.php'); exit; }
-  foreach(glob($tmp.'/upload-*.zip')?:[] as $o) @unlink($o); $dst=$tmp.'/upload-'.bin2hex(random_bytes(6)).'.zip'; [$code,,$er]=gh_http($url,$dst);
-  if($code!==200||!is_file($dst)||filesize($dst)<1000){ @unlink($dst); $_SESSION['upd_err']=t('Nedladdningen från GitHub misslyckades: ','The download from GitHub failed: ').($er?:"HTTP $code"); header('Location: update.php'); exit; }
-  $v=upd_ver($dst,$pf,$er); if($v===null){ @unlink($dst); $_SESSION['upd_err']=$er; header('Location: update.php'); exit; }
-  $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf]; header('Location: update.php'); exit; }
- if($a==='cancel'){ if(!empty($_SESSION['upd']['file'])) @unlink($_SESSION['upd']['file']); unset($_SESSION['upd'],$_SESSION['upd_res']); header('Location: update.php'); exit; }
- if($a==='install'&&!empty($_SESSION['upd'])&&$bdir){ set_time_limit(300); ignore_user_abort(true); $U=$_SESSION['upd']; $log=[]; $ok=false; $old=VMMON_VERSION; $new=$U['ver']; $sent=0; upd_stream_start(t('Uppdaterar VM Monitor','Updating VM Monitor'));
-  try{ if(!is_file($U['file'])) throw new Exception(t('Den uppladdade filen finns inte kvar – ladda upp igen.','The uploaded file is gone – upload again.'));
-   if(!version_compare($new,$old,'>')) throw new Exception(t('Den uppladdade versionen är inte nyare än den installerade.','The uploaded version is not newer than the installed one.'));
-   $sq=upd_sqlfiles($U['file'],$U['prefix'],$old,$new); $bgdb=!$sq;
-   upd_now('… '.t('Tar backup av filer och databas','Backing up files and database')); $bk=upd_backup($APP,$bdir,$old,true,$bgdb); $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).($bgdb&&is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':' ('.t('filer + databas','files + database').')'); upd_say($log,$sent);
-   upd_now('… '.t('Ersätter filer','Replacing files')); try{ $n=upd_extract($U['file'],$U['prefix'],$APP); $log[]='✔ '.sprintf(t('%d filer ersatta (ikoner och config.local.php rörs inte)','%d files replaced (icons and config.local.php are untouched)'),$n); upd_say($log,$sent); }
-   catch(Throwable $e){ $log[]='✖ '.$e->getMessage(); try{ upd_extract($bk,'vmmon/',$APP); $log[]='↩ '.t('Filerna återställdes från backupen.','Files restored from the backup.'); }catch(Throwable $e2){ $log[]='✖ '.t('Återställningen misslyckades: ','Restore failed: ').$e2->getMessage(); } upd_say($log,$sent); throw new Exception(t('Uppdateringen avbröts.','The update was aborted.')); }
-   upd_done();
-   foreach($sq as $v=>$nm){ $log[]='▶ sql/'.$v.'.sql'; upd_say($log,$sent); try{ upd_exec_sql((string)upd_entry($U['file'],$nm),$log); $log[]='✔ sql/'.$v.'.sql'; upd_say($log,$sent); }catch(Throwable $e){ $log[]='✖ sql/'.$v.'.sql: '.$e->getMessage(); upd_say($log,$sent); throw new Exception(t('SQL-migreringen misslyckades. Filerna är redan ersatta – åtgärda felet och kör filen manuellt, eller återställ backupen nedan.','The SQL migration failed. The files are already replaced – fix the error and run the file manually, or restore the backup below.')); } }
-   if(!$sq) $log[]='✔ '.t('Inga SQL-migreringar behövdes.','No SQL migrations were needed.'); $ok=true; @unlink($U['file']); unset($_SESSION['upd']); applog('info','config',"Updated VM Monitor $old -> $new"); upd_say($log,$sent);
-  }catch(Throwable $e){ $log[]='✖ '.$e->getMessage(); upd_say($log,$sent); }
-  $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>$old,'new'=>$new]; upd_stream_end(); }
- if($a==='backup'&&$bdir){ set_time_limit(300); $log=[]; $ok=false; $sent=0; upd_stream_start(t('Tar backup','Backing up')); try{ upd_now('… '.t('Packar filer och dumpar databasen','Packing files and dumping the database')); $bk=upd_backup($APP,$bdir,VMMON_VERSION,true,true); $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).(is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':''); $ok=true; applog('info','config','Backup created: '.basename($bk)); }catch(Throwable $e){ $log[]='✖ '.$e->getMessage(); } upd_say($log,$sent); $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1]; upd_stream_end(); }
- if($a==='delete'&&$bdir){ $n=basename((string)($_POST['bk']??'')); $f=$bdir.'/'.$n; $log=[]; $ok=false; if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)&&(($j0=upd_job($f))===null||$j0['state']!=='running'&&$j0['state']!=='queued')&&@unlink($f)&&(@unlink($f.'.job')||true)){ $ok=true; $log[]='✔ '.t('Backup borttagen: ','Backup deleted: ').$n; applog('warning','config','Backup deleted: '.$n); } else $log[]='✖ '.t('Kunde inte ta bort backupen.','Could not delete the backup.'); $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','del'=>1]; header('Location: update.php'); exit; }
- if($a==='restore'&&$bdir){ set_time_limit(300); $n=basename((string)($_POST['bk']??'')); $f=$bdir.'/'.$n; $log=[]; $ok=false; $sent=0; upd_stream_start(t('Återställer backup','Restoring backup'));
-  try{ if(!preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)||!is_file($f)) throw new Exception(t('Backupen finns inte.','The backup does not exist.')); $cur=VMMON_VERSION; upd_now('… '.t('Säkerhetskopierar nuvarande version','Backing up the current version')); $sf=upd_backup($APP,$bdir,$cur); $log[]='✔ '.t('Nuvarande version säkerhetskopierad: ','Current version backed up: ').basename($sf); upd_say($log,$sent); upd_now('… '.t('Återställer filer','Restoring files')); 
-   $c=extract_n($f,$APP); $log[]='✔ '.sprintf(t('%d filer återställda från ','%d files restored from ').'%s',$c,$n); upd_say($log,$sent); upd_done(); $zq=new ZipArchive; $hasdb=$zq->open($f)===true&&$zq->locateName('database.sql')!==false; $zq->close(); if($hasdb){ upd_now('… '.t('Återställer databasen','Restoring the database')); upd_restore_db($f,$log); upd_say($log,$sent); } $ok=true; applog('info','config',"Restored VM Monitor from $n");
-  }catch(Throwable $e){ $log[]='✖ '.$e->getMessage(); } upd_say($log,$sent);
-  $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1]; upd_stream_end(); }
- header('Location: update.php'); exit; }
-function extract_n($f,$app){ return upd_extract($f,'vmmon/',$app); }
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    if($a==='upload'){
+        unset($_SESSION['upd_res']);
+        if(!$tmp){
+            $_SESSION['upd_err']=t('Ingen skrivbar backupmapp hittades.','No writable backup folder was found.');
+            header('Location: update.php');
+            exit;
+        }
+        $fl=$_FILES['zip']??null;
+        if(!$fl||$fl['error']!==UPLOAD_ERR_OK){
+            $_SESSION['upd_err']=t('Uppladdningen misslyckades (kod ','The upload failed (code ').($fl['error']??'?').t('). Kontrollera upload_max_filesize/post_max_size i php.ini.','). Check upload_max_filesize/post_max_size in php.ini.');
+            header('Location: update.php');
+            exit;
+        }
+        foreach(glob($tmp.'/upload-*.zip')?:[] as $o) @unlink($o);
+        $dst=$tmp.'/upload-'.bin2hex(random_bytes(6)).'.zip';
+        if(!move_uploaded_file($fl['tmp_name'],$dst)){
+            $_SESSION['upd_err']=t('Kunde inte spara den uppladdade filen.','Could not save the uploaded file.');
+            header('Location: update.php');
+            exit;
+        }
+        $v=upd_ver($dst,$pf,$er);
+        if($v===null){
+            @unlink($dst);
+            $_SESSION['upd_err']=$er;
+            header('Location: update.php');
+            exit;
+        }
+        $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf];
+        header('Location: update.php');
+        exit;
+    }
+    if($a==='upd_alert'){
+        foreach(['alert','n_email','n_tg','n_wh','n_signal','n_sms'] as $k) set_setting('upd_'.$k,!empty($_POST[$k])?'1':'0');
+        $_SESSION['upd_msg']=t('Inställningarna sparades.','Settings saved.');
+        header('Location: update.php');
+        exit;
+    }
+    if($a==='gh_check'){
+        unset($_SESSION['upd_res']);
+        if(!$tmp){
+            $_SESSION['upd_err']=t('Ingen skrivbar backupmapp hittades.','No writable backup folder was found.');
+            header('Location: update.php');
+            exit;
+        }
+        $gl=gh_latest($er);
+        if(!$gl){
+            $_SESSION['upd_err']=$er;
+            header('Location: update.php');
+            exit;
+        }
+        $tag=$gl['tag'];
+        $url=$gl['url'];
+        set_setting('upd_latest',$tag);
+        set_setting('upd_chk_ts',time());
+        set_setting('upd_chk_err','');
+        if(!version_compare($tag,VMMON_VERSION,'>')){
+            $_SESSION['upd_err']=sprintf(t('Du har redan senaste versionen (%s). Senaste på GitHub: %s.','You already have the latest version (%s). Latest on GitHub: %s.'),VMMON_VERSION,$tag);
+            header('Location: update.php');
+            exit;
+        }
+        if($url===''){
+            $_SESSION['upd_err']=t('Releasen saknar en zip-fil.','The release has no zip file.');
+            header('Location: update.php');
+            exit;
+        }
+        foreach(glob($tmp.'/upload-*.zip')?:[] as $o) @unlink($o);
+        $dst=$tmp.'/upload-'.bin2hex(random_bytes(6)).'.zip';
+        [$code,,$er]=gh_http($url,$dst);
+        if($code!==200||!is_file($dst)||filesize($dst)<1000){
+            @unlink($dst);
+            $_SESSION['upd_err']=t('Nedladdningen från GitHub misslyckades: ','The download from GitHub failed: ').($er?:"HTTP $code");
+            header('Location: update.php');
+            exit;
+        }
+        $v=upd_ver($dst,$pf,$er);
+        if($v===null){
+            @unlink($dst);
+            $_SESSION['upd_err']=$er;
+            header('Location: update.php');
+            exit;
+        }
+        $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf];
+        header('Location: update.php');
+        exit;
+    }
+    if($a==='cancel'){
+        if(!empty($_SESSION['upd']['file'])) @unlink($_SESSION['upd']['file']);
+        unset($_SESSION['upd'],$_SESSION['upd_res']);
+        header('Location: update.php');
+        exit;
+    }
+    if($a==='install'&&!empty($_SESSION['upd'])&&$bdir){
+        set_time_limit(300);
+        ignore_user_abort(true);
+        $U=$_SESSION['upd'];
+        $log=[];
+        $ok=false;
+        $old=VMMON_VERSION;
+        $new=$U['ver'];
+        $sent=0;
+        upd_stream_start(t('Uppdaterar VM Monitor','Updating VM Monitor'));
+        try{
+            if(!is_file($U['file'])) throw new Exception(t('Den uppladdade filen finns inte kvar – ladda upp igen.','The uploaded file is gone – upload again.'));
+            if(!version_compare($new,$old,'>')) throw new Exception(t('Den uppladdade versionen är inte nyare än den installerade.','The uploaded version is not newer than the installed one.'));
+            $sq=upd_sqlfiles($U['file'],$U['prefix'],$old,$new);
+            $bgdb=!$sq;
+            upd_now('… '.t('Tar backup av filer och databas','Backing up files and database'));
+            $bk=upd_backup($APP,$bdir,$old,true,$bgdb);
+            $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).($bgdb&&is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':' ('.t('filer + databas','files + database').')');
+            upd_say($log,$sent);
+            upd_now('… '.t('Ersätter filer','Replacing files'));
+            try{
+                $n=upd_extract($U['file'],$U['prefix'],$APP);
+                $log[]='✔ '.sprintf(t('%d filer ersatta (ikoner och config.local.php rörs inte)','%d files replaced (icons and config.local.php are untouched)'),$n);
+                upd_say($log,$sent);
+            }
+            catch(Throwable $e){
+                $log[]='✖ '.$e->getMessage();
+                try{
+                    upd_extract($bk,'vmmon/',$APP);
+                    $log[]='↩ '.t('Filerna återställdes från backupen.','Files restored from the backup.');
+                }catch(Throwable $e2){
+                    $log[]='✖ '.t('Återställningen misslyckades: ','Restore failed: ').$e2->getMessage();
+                }
+                upd_say($log,$sent);
+                throw new Exception(t('Uppdateringen avbröts.','The update was aborted.'));
+            }
+            upd_done();
+            foreach($sq as $v=>$nm){
+                $log[]='▶ sql/'.$v.'.sql';
+                upd_say($log,$sent);
+                try{
+                    upd_exec_sql((string)upd_entry($U['file'],$nm),$log);
+                    $log[]='✔ sql/'.$v.'.sql';
+                    upd_say($log,$sent);
+                }catch(Throwable $e){
+                    $log[]='✖ sql/'.$v.'.sql: '.$e->getMessage();
+                    upd_say($log,$sent);
+                    throw new Exception(t('SQL-migreringen misslyckades. Filerna är redan ersatta – åtgärda felet och kör filen manuellt, eller återställ backupen nedan.','The SQL migration failed. The files are already replaced – fix the error and run the file manually, or restore the backup below.'));
+                }
+            }
+            if(!$sq) $log[]='✔ '.t('Inga SQL-migreringar behövdes.','No SQL migrations were needed.');
+            $ok=true;
+            @unlink($U['file']);
+            unset($_SESSION['upd']);
+            applog('info','config',"Updated VM Monitor $old -> $new");
+            upd_say($log,$sent);
+        }catch(Throwable $e){
+            $log[]='✖ '.$e->getMessage();
+            upd_say($log,$sent);
+        }
+        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>$old,'new'=>$new];
+        upd_stream_end();
+    }
+    if($a==='backup'&&$bdir){
+        set_time_limit(300);
+        $log=[];
+        $ok=false;
+        $sent=0;
+        upd_stream_start(t('Tar backup','Backing up'));
+        try{
+            upd_now('… '.t('Packar filer och dumpar databasen','Packing files and dumping the database'));
+            $bk=upd_backup($APP,$bdir,VMMON_VERSION,true,true);
+            $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).(is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':'');
+            $ok=true;
+            applog('info','config','Backup created: '.basename($bk));
+        }catch(Throwable $e){
+            $log[]='✖ '.$e->getMessage();
+        }
+        upd_say($log,$sent);
+        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1];
+        upd_stream_end();
+    }
+    if($a==='delete'&&$bdir){
+        $n=basename((string)($_POST['bk']??''));
+        $f=$bdir.'/'.$n;
+        $log=[];
+        $ok=false;
+        if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)&&(($j0=upd_job($f))===null||$j0['state']!=='running'&&$j0['state']!=='queued')&&@unlink($f)&&(@unlink($f.'.job')||true)){
+            $ok=true;
+            $log[]='✔ '.t('Backup borttagen: ','Backup deleted: ').$n;
+            applog('warning','config','Backup deleted: '.$n);
+        } else $log[]='✖ '.t('Kunde inte ta bort backupen.','Could not delete the backup.');
+        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','del'=>1];
+        header('Location: update.php');
+        exit;
+    }
+    if($a==='restore'&&$bdir){
+        set_time_limit(300);
+        $n=basename((string)($_POST['bk']??''));
+        $f=$bdir.'/'.$n;
+        $log=[];
+        $ok=false;
+        $sent=0;
+        upd_stream_start(t('Återställer backup','Restoring backup'));
+        try{
+            if(!preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)||!is_file($f)) throw new Exception(t('Backupen finns inte.','The backup does not exist.'));
+            $cur=VMMON_VERSION;
+            upd_now('… '.t('Säkerhetskopierar nuvarande version','Backing up the current version'));
+            $sf=upd_backup($APP,$bdir,$cur);
+            $log[]='✔ '.t('Nuvarande version säkerhetskopierad: ','Current version backed up: ').basename($sf);
+            upd_say($log,$sent);
+            upd_now('… '.t('Återställer filer','Restoring files'));
+            $c=extract_n($f,$APP);
+            $log[]='✔ '.sprintf(t('%d filer återställda från ','%d files restored from ').'%s',$c,$n);
+            upd_say($log,$sent);
+            upd_done();
+            $zq=new ZipArchive;
+            $hasdb=$zq->open($f)===true&&$zq->locateName('database.sql')!==false;
+            $zq->close();
+            if($hasdb){
+                upd_now('… '.t('Återställer databasen','Restoring the database'));
+                upd_restore_db($f,$log);
+                upd_say($log,$sent);
+            }
+            $ok=true;
+            applog('info','config',"Restored VM Monitor from $n");
+        }catch(Throwable $e){
+            $log[]='✖ '.$e->getMessage();
+        }
+        upd_say($log,$sent);
+        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1];
+        upd_stream_end();
+    }
+    header('Location: update.php');
+    exit;
+}
+function extract_n($f,$app){
+    return upd_extract($f,'vmmon/',$app);
+}
 // ---- page
-$U=$_SESSION['upd']??null; if($U&&!is_file($U['file'])){ unset($_SESSION['upd']); $U=null; }
-$R=$_SESSION['upd_res']??null; unset($_SESSION['upd_res']); $E=$_SESSION['upd_err']??''; unset($_SESSION['upd_err']); $M=$_SESSION['upd_msg']??''; unset($_SESSION['upd_msg']);
-$zipOk=class_exists('ZipArchive'); $PM=upd_perms($APP); $wr=!$PM['bad']; 
-top(t('Uppdatera VM Monitor','Update VM Monitor')); ?>
+$U=$_SESSION['upd']??null;
+if($U&&!is_file($U['file'])){
+    unset($_SESSION['upd']);
+    $U=null;
+}
+$R=$_SESSION['upd_res']??null;
+unset($_SESSION['upd_res']);
+$E=$_SESSION['upd_err']??'';
+unset($_SESSION['upd_err']);
+$M=$_SESSION['upd_msg']??'';
+unset($_SESSION['upd_msg']);
+$zipOk=class_exists('ZipArchive');
+$PM=upd_perms($APP);
+$wr=!$PM['bad'];
+top(t('Uppdatera VM Monitor','Update VM Monitor'));?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('update'); ?>
 <?php $ul=setting('upd_latest',''); $uts=(int)setting('upd_chk_ts','0'); $ue=setting('upd_chk_err',''); $nc=notify_cfg(); $hasNew=$ue===''&&$ul!==''&&version_compare($ul,VMMON_VERSION,'>'); ?>

@@ -1,22 +1,81 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-$TY=nw_types(); $RO=nw_roles();
-function nconn0($old){ return ['snmp'=>snmp_param_build($_POST['s_ver']??'2',$_POST,$old['snmp']??'')]; }
-function nconn($old){ return nw_conn_iv(nconn0($old)); }
-function nrole(){ $t=$_POST['type']??''; $r=$_POST['role']??''; return isset(nw_roles()[$r])?$r:(in_array($t,['opnsense','pfsense'],true)?'firewall':'switch'); }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $hid=(int)($_POST['id']??$_POST['cid']??0); $pdo=db(); if(in_array($a,['add','edit'],true)&&($_POST['type']??'')==='auto') nw_resolve_post('nw'); if($a==='edit') nw_reidentify('nw',$hid);
- if($a==='add'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){ $h=trim($_POST['host']);
-  $pdo->prepare('INSERT INTO servers(name,host,nw_type,nw_role,nw_conn) VALUES(?,?,?,?,?)')->execute([trim($_POST['name']??'')?:$h,$h,$_POST['type'],nrole(),json_encode(nconn([]))]); $nid=$pdo->lastInsertId();
-  $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label,interval_sec) VALUES(?,'tcp','ping','','Ping',?)")->execute([$nid,iv_post('ping_iv')]); applog('info','config','Network device added: '.$h); $_SESSION['flash']=t('Enhet tillagd – första SNMP-avläsningen sker inom en minut (klicka på Testa nu för att se felmeddelanden direkt).','Device added – the first SNMP reading happens within a minute (click Test now to see any error right away).'); }
- if($a==='edit'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){ if(array_key_exists('ping_iv',$_POST)) $pdo->prepare("UPDATE server_checks SET interval_sec=? WHERE server_id=? AND source='tcp' AND kind='ping'")->execute([iv_post('ping_iv'),$hid]); $q2=$pdo->prepare('SELECT nw_conn FROM servers WHERE id=?'); $q2->execute([$hid]); $old=json_decode((string)$q2->fetchColumn(),true)?:[]; $h=trim($_POST['host']);
-  $pdo->prepare('UPDATE servers SET name=?,host=?,comment=?,nw_type=?,nw_role=?,nw_conn=?,nw_poll=NULL WHERE id=? AND nw_type IS NOT NULL')->execute([trim($_POST['name']??'')?:$h,$h,trim($_POST['comment']??''),$_POST['type'],nrole(),json_encode(nconn($old)),$hid]); }
- if($a==='test'){ $q=$pdo->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL'); $q->execute([$hid]); if($s=$q->fetch()){ $r=poll_network($s); $_SESSION['flash']=$r['ok']?('✔ '.$s['name'].': CPU '.($r['data']['cpu']!==null?$r['data']['cpu'].'%':'–').', '.t('minne','memory').' '.($r['data']['mem']!==null?$r['data']['mem'].'%':'–').', '.count($r['ifs']).' interface'):('✖ '.$s['name'].': '.$r['error']); } }
- if($a==='toggle'){ $pdo->prepare('UPDATE servers SET enabled=1-enabled,nw_poll=NULL WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]); $pdo->prepare('UPDATE server_checks SET last_check=NULL WHERE server_id=?')->execute([$hid]); }
- if($a==='toggle_dash') $pdo->prepare('UPDATE servers SET dash_hidden=1-dash_hidden WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]);
- if($a==='del'){ applog('warning','config','Network device deleted, id '.$hid); $q=$pdo->prepare('SELECT id FROM server_checks WHERE server_id=?'); $q->execute([$hid]); purge_targets([$hid],array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN))); $pdo->prepare('DELETE FROM servers WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]); }
- header('Location: '.((($_POST['back']??'')==='detail'&&$a!=='del')?'netdev.php?id='.$hid:'network.php'));exit; }
-$ed=null; $ec=[]; if(isset($_GET['edit'])&&is_admin()){ $q=db()->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL'); $q->execute([(int)$_GET['edit']]); $ed=$q->fetch()?:null; $ec=$ed?(json_decode((string)$ed['nw_conn'],true)?:[]):[]; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
+$TY=nw_types();
+$RO=nw_roles();
+function nconn0($old){
+    return ['snmp'=>snmp_param_build($_POST['s_ver']??'2',$_POST,$old['snmp']??'')];
+}
+function nconn($old){
+    return nw_conn_iv(nconn0($old));
+}
+function nrole(){
+    $t=$_POST['type']??'';
+    $r=$_POST['role']??'';
+    return isset(nw_roles()[$r])?$r:(in_array($t,['opnsense','pfsense'],true)?'firewall':'switch');
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $hid=(int)($_POST['id']??$_POST['cid']??0);
+    $pdo=db();
+    if(in_array($a,['add','edit'],true)&&($_POST['type']??'')==='auto') nw_resolve_post('nw');
+    if($a==='edit') nw_reidentify('nw',$hid);
+    if($a==='add'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){
+        $h=trim($_POST['host']);
+        $pdo->prepare('INSERT INTO servers(name,host,nw_type,nw_role,nw_conn) VALUES(?,?,?,?,?)')->execute([trim($_POST['name']??'')?:$h,$h,$_POST['type'],nrole(),json_encode(nconn([]))]);
+        $nid=$pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label,interval_sec) VALUES(?,'tcp','ping','','Ping',?)")->execute([$nid,iv_post('ping_iv')]);
+        applog('info','config','Network device added: '.$h);
+        $_SESSION['flash']=t('Enhet tillagd – första SNMP-avläsningen sker inom en minut (klicka på Testa nu för att se felmeddelanden direkt).','Device added – the first SNMP reading happens within a minute (click Test now to see any error right away).');
+    }
+    if($a==='edit'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){
+        if(array_key_exists('ping_iv',$_POST)) $pdo->prepare("UPDATE server_checks SET interval_sec=? WHERE server_id=? AND source='tcp' AND kind='ping'")->execute([iv_post('ping_iv'),$hid]);
+        $q2=$pdo->prepare('SELECT nw_conn FROM servers WHERE id=?');
+        $q2->execute([$hid]);
+        $old=json_decode((string)$q2->fetchColumn(),true)?:[];
+        $h=trim($_POST['host']);
+        $pdo->prepare('UPDATE servers SET name=?,host=?,comment=?,nw_type=?,nw_role=?,nw_conn=?,nw_poll=NULL WHERE id=? AND nw_type IS NOT NULL')->execute([trim($_POST['name']??'')?:$h,$h,trim($_POST['comment']??''),$_POST['type'],nrole(),json_encode(nconn($old)),$hid]);
+    }
+    if($a==='test'){
+        $q=$pdo->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL');
+        $q->execute([$hid]);
+        if($s=$q->fetch()){
+            $r=poll_network($s);
+            $_SESSION['flash']=$r['ok']?('✔ '.$s['name'].': CPU '.($r['data']['cpu']!==null?$r['data']['cpu'].'%':'–').', '.t('minne','memory').' '.($r['data']['mem']!==null?$r['data']['mem'].'%':'–').', '.count($r['ifs']).' interface'):('✖ '.$s['name'].': '.$r['error']);
+        }
+    }
+    if($a==='toggle'){
+        $pdo->prepare('UPDATE servers SET enabled=1-enabled,nw_poll=NULL WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]);
+        $pdo->prepare('UPDATE server_checks SET last_check=NULL WHERE server_id=?')->execute([$hid]);
+    }
+    if($a==='toggle_dash') $pdo->prepare('UPDATE servers SET dash_hidden=1-dash_hidden WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]);
+    if($a==='del'){
+        applog('warning','config','Network device deleted, id '.$hid);
+        $q=$pdo->prepare('SELECT id FROM server_checks WHERE server_id=?');
+        $q->execute([$hid]);
+        purge_targets([$hid],array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)));
+        $pdo->prepare('DELETE FROM servers WHERE id=? AND nw_type IS NOT NULL')->execute([$hid]);
+    }
+    header('Location: '.((($_POST['back']??'')==='detail'&&$a!=='del')?'netdev.php?id='.$hid:'network.php'));
+    exit;
+}
+$ed=null;
+$ec=[];
+if(isset($_GET['edit'])&&is_admin()){
+    $q=db()->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL');
+    $q->execute([(int)$_GET['edit']]);
+    $ed=$q->fetch()?:null;
+    $ec=$ed?(json_decode((string)$ed['nw_conn'],true)?:[]):[];
+}
 $sp=snmp_param_parse($ec['snmp']??'');
-top(t('Nätverk','Network')); flash(); ?>
+top(t('Nätverk','Network'));
+flash();?>
 <h2><?= t('Nätverk','Network') ?></h2>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit':'add' ?>"><?php if($ed) echo '<input type="hidden" name="id" value="'.$ed['id'].'">'; ?>
 <?php if($ed): ?><input type="hidden" name="type" value="<?= h($ed['nw_type']) ?>"><input type="hidden" name="role" value="<?= h($ed['nw_role']??'switch') ?>"><?php else: ?><input type="hidden" name="type" value="auto"><input type="hidden" name="role" value="auto"><?php endif; ?>

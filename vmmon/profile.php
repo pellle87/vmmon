@@ -1,49 +1,174 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check();
-$uid=(int)$_SESSION['u']['id']; $q=db()->prepare('SELECT * FROM users WHERE id=?'); $q->execute([$uid]); $me=$q->fetch(); if(!$me){ header('Location: logout.php'); exit; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+$uid=(int)$_SESSION['u']['id'];
+$q=db()->prepare('SELECT * FROM users WHERE id=?');
+$q->execute([$uid]);
+$me=$q->fetch();
+if(!$me){
+    header('Location: logout.php');
+    exit;
+}
 $tot=!empty($me['totp_enabled'])&&!empty($me['totp_secret']);
-function pwok($me){ return password_verify((string)($_POST['cur']??''),$me['password_hash']); }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $f='';
- if($a==='pw'){ $n=(string)($_POST['n1']??'');
-  if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
-  elseif(strlen($n)<8) $f=t('Det nya lösenordet måste vara minst 8 tecken.','The new password must be at least 8 characters.');
-  elseif($n!==(string)($_POST['n2']??'')) $f=t('De nya lösenorden är inte lika.','The new passwords do not match.');
-  else { db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($n,PASSWORD_DEFAULT),$uid]); td_clear($uid); applog('info','auth','Password changed by the user: '.$me['username']); $f=t('Lösenordet ändrades.','Password changed.'); } }
- elseif($a==='totp_start'&&!$tot){ $_SESSION['totp_pending']=b32enc(random_bytes(20)); }
- elseif($a==='totp_cancel'){ unset($_SESSION['totp_pending']); }
- elseif($a==='totp_confirm'&&!$tot&&!empty($_SESSION['totp_pending'])){ $sec=$_SESSION['totp_pending']; $st=totp_match($sec,$_POST['code']??'');
-  if($st===false) $f=t('Fel kod – försök igen med den aktuella koden från appen.','Wrong code – try again with the current code from the app.');
-  else { db()->prepare('UPDATE users SET totp_secret=?,totp_enabled=1,totp_last=? WHERE id=?')->execute([secret_enc($sec),$st,$uid]); $_SESSION['rc_show']=recovery_new($uid); unset($_SESSION['totp_pending']); applog('info','auth','Two-step verification enabled: '.$me['username']); $f=t('Tvåstegsverifiering är aktiverad. Spara dina återställningskoder nedan.','Two-step verification is enabled. Save your recovery codes below.'); } }
- elseif($a==='totp_regen'&&$tot){ if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.'); else { $_SESSION['rc_show']=recovery_new($uid); applog('info','auth','New recovery codes created: '.$me['username']); $f=t('Nya återställningskoder skapades. De gamla gäller inte längre.','New recovery codes created. The old ones no longer work.'); } }
- elseif($a==='totp_disable'&&$tot){ if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.'); else { db()->prepare('UPDATE users SET totp_secret=NULL,totp_enabled=0,totp_recovery=NULL,totp_last=NULL WHERE id=?')->execute([$uid]); td_clear($uid); applog('warning','auth','Two-step verification disabled: '.$me['username']); $f=t('Tvåstegsverifiering är avaktiverad.','Two-step verification is disabled.'); } }
- elseif($a==='theme'){ $id=(string)($_POST['theme']??''); $id=($id!==''&&isset(themes_list()[$id]))?$id:null; try{ db()->prepare('UPDATE users SET theme=? WHERE id=?')->execute([$id,$uid]); $_SESSION['u']['theme']=$id; }catch(Throwable $e){ $_SESSION['flash']=t('Kör sql/migrate_v40.sql för att kunna spara tema.','Run sql/migrate_v40.sql to be able to save the theme.'); } }
- elseif($a==='sound'){ $v=(string)($_POST['sound']??''); $v=($v==='off'||isset(snd_types()[$v]))?$v:null; try{ db()->prepare('UPDATE users SET sound=? WHERE id=?')->execute([$v,$uid]); $_SESSION['u']['sound']=$v; }catch(Throwable $e){ $_SESSION['flash']=t('Kör sql/migrate_v40.sql för att kunna spara ljud.','Run sql/migrate_v40.sql to be able to save the sound.'); } }
- elseif($a==='lang'){ $l=($_POST['lang']??'')==='sv'?'sv':'en'; db()->prepare('UPDATE users SET lang=? WHERE id=?')->execute([$l,$uid]); $_SESSION['lang']=$l; $_SESSION['u']['lang']=$l; setcookie('lang',$l,time()+31536000,'/'); }
- elseif($a==='td_clear'){ td_clear($uid); $f=t('Alla ihågkomna enheter glömdes.','All remembered devices were forgotten.'); }
- elseif($a==='email_cancel'){ db()->prepare('UPDATE users SET pending_email=NULL,email_token=NULL,email_exp=NULL WHERE id=?')->execute([$uid]); }
- elseif($a==='email_change'||$a==='email_resend'){ $ne=$a==='email_resend'?(string)$me['pending_email']:trim((string)($_POST['email']??''));
-  if($a==='email_change'&&!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
-  elseif(!filter_var($ne,FILTER_VALIDATE_EMAIL)||strlen($ne)>120) $f=t('Ange en giltig e-postadress.','Enter a valid email address.');
-  elseif(strcasecmp($ne,(string)$me['email'])===0) $f=t('Det är redan din e-postadress.','That is already your email address.');
-  else { $tok=bin2hex(random_bytes(32)); db()->prepare('UPDATE users SET pending_email=?,email_token=?,email_exp=NOW()+INTERVAL 1 DAY WHERE id=?')->execute([$ne,hash('sha256',$tok),$uid]);
-   $link=base_url().'confirm_email.php?t='.$tok;
-   $err=send_mail($ne,t('Bekräfta din nya e-postadress för VM Monitor','Confirm your new email address for VM Monitor'),t("Hej {$me['username']},\n\nDu har bett om att byta e-postadress för ditt konto i VM Monitor. Bekräfta den nya adressen genom att öppna länken nedan (gäller i 24 timmar):\n\n$link\n\nOm det inte var du kan du ignorera det här mejlet.","Hi {$me['username']},\n\nYou asked to change the email address of your VM Monitor account. Confirm the new address by opening the link below (valid for 24 hours):\n\n$link\n\nIf this was not you, you can ignore this email."));
-   if($err===null){ applog('info','auth','Confirmation mail sent for email change: '.$me['username']); $f=t('Ett bekräftelsemejl har skickats till ','A confirmation email has been sent to ').$ne.t('. Klicka på länken i mejlet för att slutföra bytet.','. Click the link in the email to complete the change.'); }
-   else { db()->prepare('UPDATE users SET pending_email=NULL,email_token=NULL,email_exp=NULL WHERE id=?')->execute([$uid]); $f=t('Mejlet kunde inte skickas: ','The email could not be sent: ').$err; } } }
- elseif($a==='lay_copy'){ require_once __DIR__.'/layout_lib.php'; $su=(int)($_POST['src_user']??0); $vw=($_POST['view']??'')==='compact'?'compact':'normal'; $sl=lay_n($_POST['src_lay']??1); $dl=lay_n($_POST['dst_lay']??1);
-  $q=db()->prepare('SELECT username FROM users WHERE id=?'); $q->execute([$su]); $sn=$q->fetchColumn();
-  if($sn===false) $f=t('Användaren finns inte.','The user does not exist.');
-  elseif($su===$uid&&$sl===$dl) $f=t('Källan och målet är samma layout.','The source and the target are the same layout.');
-  else{ try{ $ex=lay_export($su,$sl,$vw); if(!lay_has_content($ex)) $f=sprintf(t('%s har ingen sparad %s-layout %d (den använder standardordningen) – inget kopierades.','%s has no saved %s layout %d (it uses the default order) – nothing was copied.'),$sn,$vw,$sl);
-    else{ lay_import($uid,$dl,$vw,$ex); applog('info','config',"Dashboard layout copied: $sn $vw $sl -> {$me['username']} $dl"); $f=sprintf(t('Kopierade %s-layout %d från %s till din layout %d. Ladda om dashboarden.','Copied %s layout %d from %s to your layout %d. Reload the dashboard.'),$vw,$sl,$sn,$dl); } }
-   catch(Throwable $e){ $f=t('Kopieringen misslyckades: ','The copy failed: ').$e->getMessage(); } } }
- elseif($a==='pk_del'){ db()->prepare('DELETE FROM user_passkeys WHERE id=? AND user_id=?')->execute([(int)($_POST['id']??0),$uid]); applog('info','auth','Passkey removed: '.$me['username']); $f=t('Passkey togs bort.','Passkey removed.'); }
- unset($_SESSION['mfa_t']);
- if($f!=='') $_SESSION['flash']=$f; header('Location: profile.php'); exit; }
-$pend=$_SESSION['totp_pending']??''; $codes=$_SESSION['rc_show']??null; unset($_SESSION['rc_show']);
-try{ $pq=db()->prepare('SELECT * FROM user_passkeys WHERE user_id=? ORDER BY id'); $pq->execute([$uid]); $pks=$pq->fetchAll(); }catch(Throwable $e){ $pks=[]; }
+function pwok($me){
+    return password_verify((string)($_POST['cur']??''),$me['password_hash']);
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $f='';
+    if($a==='pw'){
+        $n=(string)($_POST['n1']??'');
+        if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
+        elseif(strlen($n)<8) $f=t('Det nya lösenordet måste vara minst 8 tecken.','The new password must be at least 8 characters.');
+        elseif($n!==(string)($_POST['n2']??'')) $f=t('De nya lösenorden är inte lika.','The new passwords do not match.');
+        else {
+            db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($n,PASSWORD_DEFAULT),$uid]);
+            td_clear($uid);
+            applog('info','auth','Password changed by the user: '.$me['username']);
+            $f=t('Lösenordet ändrades.','Password changed.');
+        }
+    }
+    elseif($a==='totp_start'&&!$tot){
+        $_SESSION['totp_pending']=b32enc(random_bytes(20));
+    }
+    elseif($a==='totp_cancel'){
+        unset($_SESSION['totp_pending']);
+    }
+    elseif($a==='totp_confirm'&&!$tot&&!empty($_SESSION['totp_pending'])){
+        $sec=$_SESSION['totp_pending'];
+        $st=totp_match($sec,$_POST['code']??'');
+        if($st===false) $f=t('Fel kod – försök igen med den aktuella koden från appen.','Wrong code – try again with the current code from the app.');
+        else {
+            db()->prepare('UPDATE users SET totp_secret=?,totp_enabled=1,totp_last=? WHERE id=?')->execute([secret_enc($sec),$st,$uid]);
+            $_SESSION['rc_show']=recovery_new($uid);
+            unset($_SESSION['totp_pending']);
+            applog('info','auth','Two-step verification enabled: '.$me['username']);
+            $f=t('Tvåstegsverifiering är aktiverad. Spara dina återställningskoder nedan.','Two-step verification is enabled. Save your recovery codes below.');
+        }
+    }
+    elseif($a==='totp_regen'&&$tot){
+        if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
+        else {
+            $_SESSION['rc_show']=recovery_new($uid);
+            applog('info','auth','New recovery codes created: '.$me['username']);
+            $f=t('Nya återställningskoder skapades. De gamla gäller inte längre.','New recovery codes created. The old ones no longer work.');
+        }
+    }
+    elseif($a==='totp_disable'&&$tot){
+        if(!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
+        else {
+            db()->prepare('UPDATE users SET totp_secret=NULL,totp_enabled=0,totp_recovery=NULL,totp_last=NULL WHERE id=?')->execute([$uid]);
+            td_clear($uid);
+            applog('warning','auth','Two-step verification disabled: '.$me['username']);
+            $f=t('Tvåstegsverifiering är avaktiverad.','Two-step verification is disabled.');
+        }
+    }
+    elseif($a==='theme'){
+        $id=(string)($_POST['theme']??'');
+        $id=($id!==''&&isset(themes_list()[$id]))?$id:null;
+        try{
+            db()->prepare('UPDATE users SET theme=? WHERE id=?')->execute([$id,$uid]);
+            $_SESSION['u']['theme']=$id;
+        }catch(Throwable $e){
+            $_SESSION['flash']=t('Kör sql/migrate_v40.sql för att kunna spara tema.','Run sql/migrate_v40.sql to be able to save the theme.');
+        }
+    }
+    elseif($a==='sound'){
+        $v=(string)($_POST['sound']??'');
+        $v=($v==='off'||isset(snd_types()[$v]))?$v:null;
+        try{
+            db()->prepare('UPDATE users SET sound=? WHERE id=?')->execute([$v,$uid]);
+            $_SESSION['u']['sound']=$v;
+        }catch(Throwable $e){
+            $_SESSION['flash']=t('Kör sql/migrate_v40.sql för att kunna spara ljud.','Run sql/migrate_v40.sql to be able to save the sound.');
+        }
+    }
+    elseif($a==='lang'){
+        $l=($_POST['lang']??'')==='sv'?'sv':'en';
+        db()->prepare('UPDATE users SET lang=? WHERE id=?')->execute([$l,$uid]);
+        $_SESSION['lang']=$l;
+        $_SESSION['u']['lang']=$l;
+        setcookie('lang',$l,time()+31536000,'/');
+    }
+    elseif($a==='td_clear'){
+        td_clear($uid);
+        $f=t('Alla ihågkomna enheter glömdes.','All remembered devices were forgotten.');
+    }
+    elseif($a==='email_cancel'){
+        db()->prepare('UPDATE users SET pending_email=NULL,email_token=NULL,email_exp=NULL WHERE id=?')->execute([$uid]);
+    }
+    elseif($a==='email_change'||$a==='email_resend'){
+        $ne=$a==='email_resend'?(string)$me['pending_email']:trim((string)($_POST['email']??''));
+        if($a==='email_change'&&!pwok($me)) $f=t('Nuvarande lösenord är fel.','The current password is wrong.');
+        elseif(!filter_var($ne,FILTER_VALIDATE_EMAIL)||strlen($ne)>120) $f=t('Ange en giltig e-postadress.','Enter a valid email address.');
+        elseif(strcasecmp($ne,(string)$me['email'])===0) $f=t('Det är redan din e-postadress.','That is already your email address.');
+        else {
+            $tok=bin2hex(random_bytes(32));
+            db()->prepare('UPDATE users SET pending_email=?,email_token=?,email_exp=NOW()+INTERVAL 1 DAY WHERE id=?')->execute([$ne,hash('sha256',$tok),$uid]);
+            $link=base_url().'confirm_email.php?t='.$tok;
+            $err=send_mail($ne,t('Bekräfta din nya e-postadress för VM Monitor','Confirm your new email address for VM Monitor'),t("Hej {$me['username']},\n\nDu har bett om att byta e-postadress för ditt konto i VM Monitor. Bekräfta den nya adressen genom att öppna länken nedan (gäller i 24 timmar):\n\n$link\n\nOm det inte var du kan du ignorera det här mejlet.","Hi {$me['username']},\n\nYou asked to change the email address of your VM Monitor account. Confirm the new address by opening the link below (valid for 24 hours):\n\n$link\n\nIf this was not you, you can ignore this email."));
+            if($err===null){
+                applog('info','auth','Confirmation mail sent for email change: '.$me['username']);
+                $f=t('Ett bekräftelsemejl har skickats till ','A confirmation email has been sent to ').$ne.t('. Klicka på länken i mejlet för att slutföra bytet.','. Click the link in the email to complete the change.');
+            }
+            else {
+                db()->prepare('UPDATE users SET pending_email=NULL,email_token=NULL,email_exp=NULL WHERE id=?')->execute([$uid]);
+                $f=t('Mejlet kunde inte skickas: ','The email could not be sent: ').$err;
+            }
+        }
+    }
+    elseif($a==='lay_copy'){
+        require_once __DIR__.'/layout_lib.php';
+        $su=(int)($_POST['src_user']??0);
+        $vw=($_POST['view']??'')==='compact'?'compact':'normal';
+        $sl=lay_n($_POST['src_lay']??1);
+        $dl=lay_n($_POST['dst_lay']??1);
+        $q=db()->prepare('SELECT username FROM users WHERE id=?');
+        $q->execute([$su]);
+        $sn=$q->fetchColumn();
+        if($sn===false) $f=t('Användaren finns inte.','The user does not exist.');
+        elseif($su===$uid&&$sl===$dl) $f=t('Källan och målet är samma layout.','The source and the target are the same layout.');
+        else{
+            try{
+                $ex=lay_export($su,$sl,$vw);
+                if(!lay_has_content($ex)) $f=sprintf(t('%s har ingen sparad %s-layout %d (den använder standardordningen) – inget kopierades.','%s has no saved %s layout %d (it uses the default order) – nothing was copied.'),$sn,$vw,$sl);
+                else{
+                    lay_import($uid,$dl,$vw,$ex);
+                    applog('info','config',"Dashboard layout copied: $sn $vw $sl -> {$me['username']} $dl");
+                    $f=sprintf(t('Kopierade %s-layout %d från %s till din layout %d. Ladda om dashboarden.','Copied %s layout %d from %s to your layout %d. Reload the dashboard.'),$vw,$sl,$sn,$dl);
+                }
+            }
+            catch(Throwable $e){
+                $f=t('Kopieringen misslyckades: ','The copy failed: ').$e->getMessage();
+            }
+        }
+    }
+    elseif($a==='pk_del'){
+        db()->prepare('DELETE FROM user_passkeys WHERE id=? AND user_id=?')->execute([(int)($_POST['id']??0),$uid]);
+        applog('info','auth','Passkey removed: '.$me['username']);
+        $f=t('Passkey togs bort.','Passkey removed.');
+    }
+    unset($_SESSION['mfa_t']);
+    if($f!=='') $_SESSION['flash']=$f;
+    header('Location: profile.php');
+    exit;
+}
+$pend=$_SESSION['totp_pending']??'';
+$codes=$_SESSION['rc_show']??null;
+unset($_SESSION['rc_show']);
+try{
+    $pq=db()->prepare('SELECT * FROM user_passkeys WHERE user_id=? ORDER BY id');
+    $pq->execute([$uid]);
+    $pks=$pq->fetchAll();
+}catch(Throwable $e){
+    $pks=[];
+}
 $enf=setting('enforce_2fa','0')==='1'&&!$tot&&!$pks;
 $left=$tot?count(json_decode((string)$me['totp_recovery'],true)?:[]):0;
-top(t('Min profil','My profile')); flash(); ?>
+top(t('Min profil','My profile'));
+flash();?>
 <h2><?= t('Min profil','My profile') ?> – <?= h($me['username']) ?></h2>
 <?php if($enf): ?><p class="card badt"><?= t('Administratören kräver tvåstegsverifiering. Ställ in TOTP eller lägg till en passkey nedan för att fortsätta använda systemet.','The administrator requires two-step verification. Set up TOTP or add a passkey below to keep using the system.') ?></p><?php endif; ?>
 <h3><?= t('Webbplatsinställningar','Site settings') ?></h3>

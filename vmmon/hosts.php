@@ -1,25 +1,86 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
 $TY=['proxmox'=>'Proxmox VE','vmware'=>'VMware ESXi','hyperv'=>'Hyper-V'];
-function hconn($old){ $t=$_POST['type']??''; $c=[];
- if($t==='proxmox'){ $c['port']=(int)(($_POST['pve_port']??'')?:8006); $c['token']=trim($_POST['pve_token']??''); $sec=$_POST['pve_secret']??''; $c['secret']=($sec===''||$sec==='********')?($old['secret']??''):secret_enc($sec); $c['verify']=!empty($_POST['pve_verify'])?1:0; $c['agent']=!empty($_POST['pve_agent'])?1:0; }
- elseif($t==='vmware') $c['snmp']=snmp_param_build($_POST['s_ver']??'2',$_POST,$old['snmp']??'');
- else $c['port']=(int)(($_POST['hv_port']??'')?:10050);
- return $c; }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $hid=(int)($_POST['id']??$_POST['cid']??0); $pdo=db();
- if($a==='add'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){ $h=trim($_POST['host']);
-  $pdo->prepare('INSERT INTO servers(name,host,hv_type,hv_conn) VALUES(?,?,?,?)')->execute([trim($_POST['name']??'')?:$h,$h,$_POST['type'],json_encode(hconn([]))]); $nid=$pdo->lastInsertId();
-  $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label) VALUES(?,'tcp','ping','','Ping')")->execute([$nid]); applog('info','config','Host added: '.$h); $_SESSION['flash']=t('Host tillagd – första avläsningen sker inom en minut.','Host added – the first reading happens within a minute.'); }
- if($a==='edit'&&trim($_POST['host']??'')!==''){ $q2=$pdo->prepare('SELECT hv_conn FROM servers WHERE id=?'); $q2->execute([$hid]); $old=json_decode((string)$q2->fetchColumn(),true)?:[]; $h=trim($_POST['host']);
-  $pdo->prepare('UPDATE servers SET name=?,host=?,comment=?,hv_conn=?,hv_poll=NULL WHERE id=? AND hv_type IS NOT NULL')->execute([trim($_POST['name']??'')?:$h,$h,trim($_POST['comment']??''),json_encode(hconn($old)),$hid]); }
- if($a==='test'){ $q=$pdo->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL'); $q->execute([$hid]); if($s=$q->fetch()){ $r=poll_host($s); $_SESSION['flash']=$r['ok']?('✔ '.$s['name'].': '.count($r['data']['vms']).' VM, '.count($r['data']['storage']).' storage'):('✖ '.$s['name'].': '.$r['error']); } }
- if($a==='toggle_dash'){ $pdo->prepare('UPDATE servers SET dash_hidden=1-dash_hidden WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]); }
- if($a==='toggle'){ $pdo->prepare('UPDATE servers SET enabled=1-enabled,hv_poll=NULL WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]); }
- if($a==='del'){ applog('warning','config','Host deleted, id '.$hid); $q=$pdo->prepare('SELECT id FROM server_checks WHERE server_id=?'); $q->execute([$hid]); purge_targets([$hid],array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN))); $pdo->prepare('DELETE FROM servers WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]); }
- header('Location: '.((($_POST['back']??'')==='detail'&&$a!=='del')?'host.php?id='.$hid:'hosts.php'));exit; }
-$ed=null; $ec=[]; if(isset($_GET['edit'])&&is_admin()){ $q=db()->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL'); $q->execute([(int)$_GET['edit']]); $ed=$q->fetch()?:null; $ec=$ed?(json_decode((string)$ed['hv_conn'],true)?:[]):[]; }
-$sp=snmp_param_parse($ed&&$ed['hv_type']==='vmware'?($ec['snmp']??''):''); $et=$ed['hv_type']??'proxmox';
-function hfin($v){ return $v!==null&&$v!==''; }
-top(t('Virtualisering','Virtualization')); flash(); ?>
+function hconn($old){
+    $t=$_POST['type']??'';
+    $c=[];
+    if($t==='proxmox'){
+        $c['port']=(int)(($_POST['pve_port']??'')?:8006);
+        $c['token']=trim($_POST['pve_token']??'');
+        $sec=$_POST['pve_secret']??'';
+        $c['secret']=($sec===''||$sec==='********')?($old['secret']??''):secret_enc($sec);
+        $c['verify']=!empty($_POST['pve_verify'])?1:0;
+        $c['agent']=!empty($_POST['pve_agent'])?1:0;
+    }
+    elseif($t==='vmware') $c['snmp']=snmp_param_build($_POST['s_ver']??'2',$_POST,$old['snmp']??'');
+    else $c['port']=(int)(($_POST['hv_port']??'')?:10050);
+    return $c;
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $hid=(int)($_POST['id']??$_POST['cid']??0);
+    $pdo=db();
+    if($a==='add'&&isset($TY[$_POST['type']??''])&&trim($_POST['host']??'')!==''){
+        $h=trim($_POST['host']);
+        $pdo->prepare('INSERT INTO servers(name,host,hv_type,hv_conn) VALUES(?,?,?,?)')->execute([trim($_POST['name']??'')?:$h,$h,$_POST['type'],json_encode(hconn([]))]);
+        $nid=$pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label) VALUES(?,'tcp','ping','','Ping')")->execute([$nid]);
+        applog('info','config','Host added: '.$h);
+        $_SESSION['flash']=t('Host tillagd – första avläsningen sker inom en minut.','Host added – the first reading happens within a minute.');
+    }
+    if($a==='edit'&&trim($_POST['host']??'')!==''){
+        $q2=$pdo->prepare('SELECT hv_conn FROM servers WHERE id=?');
+        $q2->execute([$hid]);
+        $old=json_decode((string)$q2->fetchColumn(),true)?:[];
+        $h=trim($_POST['host']);
+        $pdo->prepare('UPDATE servers SET name=?,host=?,comment=?,hv_conn=?,hv_poll=NULL WHERE id=? AND hv_type IS NOT NULL')->execute([trim($_POST['name']??'')?:$h,$h,trim($_POST['comment']??''),json_encode(hconn($old)),$hid]);
+    }
+    if($a==='test'){
+        $q=$pdo->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL');
+        $q->execute([$hid]);
+        if($s=$q->fetch()){
+            $r=poll_host($s);
+            $_SESSION['flash']=$r['ok']?('✔ '.$s['name'].': '.count($r['data']['vms']).' VM, '.count($r['data']['storage']).' storage'):('✖ '.$s['name'].': '.$r['error']);
+        }
+    }
+    if($a==='toggle_dash'){
+        $pdo->prepare('UPDATE servers SET dash_hidden=1-dash_hidden WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]);
+    }
+    if($a==='toggle'){
+        $pdo->prepare('UPDATE servers SET enabled=1-enabled,hv_poll=NULL WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]);
+    }
+    if($a==='del'){
+        applog('warning','config','Host deleted, id '.$hid);
+        $q=$pdo->prepare('SELECT id FROM server_checks WHERE server_id=?');
+        $q->execute([$hid]);
+        purge_targets([$hid],array_map('intval',$q->fetchAll(PDO::FETCH_COLUMN)));
+        $pdo->prepare('DELETE FROM servers WHERE id=? AND hv_type IS NOT NULL')->execute([$hid]);
+    }
+    header('Location: '.((($_POST['back']??'')==='detail'&&$a!=='del')?'host.php?id='.$hid:'hosts.php'));
+    exit;
+}
+$ed=null;
+$ec=[];
+if(isset($_GET['edit'])&&is_admin()){
+    $q=db()->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL');
+    $q->execute([(int)$_GET['edit']]);
+    $ed=$q->fetch()?:null;
+    $ec=$ed?(json_decode((string)$ed['hv_conn'],true)?:[]):[];
+}
+$sp=snmp_param_parse($ed&&$ed['hv_type']==='vmware'?($ec['snmp']??''):'');
+$et=$ed['hv_type']??'proxmox';
+function hfin($v){
+    return $v!==null&&$v!=='';
+}
+top(t('Virtualisering','Virtualization'));
+flash();?>
 <h2><?= t('Virtualisering','Virtualization') ?></h2>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit':'add' ?>"><?php if($ed) echo '<input type="hidden" name="id" value="'.$ed['id'].'">'; ?>
 <?php if($ed) echo '<input type="hidden" name="type" value="'.h($ed['hv_type']).'"><b style="align-self:center">'.h($TY[$ed['hv_type']]).'</b>'; else { ?><select name="type" id="htype"><?php foreach($TY as $k=>$n) echo '<option value="'.$k.'">'.h($n).'</option>'; ?></select><?php } ?>

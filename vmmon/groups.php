@@ -1,33 +1,105 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check();
-$pdo=db(); $adm=is_admin(); $edit=(int)($_GET['edit']??0);
-if($_SERVER['REQUEST_METHOD']==='POST'&&!$adm){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+$pdo=db();
+$adm=is_admin();
+$edit=(int)($_GET['edit']??0);
+if($_SERVER['REQUEST_METHOD']==='POST'&&!$adm){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
 $ids=fn($k)=>array_values(array_unique(array_filter(array_map('intval',(array)($_POST[$k]??[])))));
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $gid=(int)($_POST['gid']??0); $nm=trim(mb_substr((string)($_POST['name']??''),0,80));
- try{
-  if($a==='create'){ if($nm===''){ $_SESSION['flash']=t('Ange ett gruppnamn.','Enter a group name.'); header('Location: groups.php'); exit; }
-   $mx=(int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM device_groups')->fetchColumn(); $pdo->prepare('INSERT INTO device_groups(name,sort) VALUES(?,?)')->execute([$nm,$mx+1]); header('Location: groups.php?edit='.$pdo->lastInsertId()); exit; }
-  if($a==='save'&&$gid){ if($nm!=='') $pdo->prepare('UPDATE device_groups SET name=? WHERE id=?')->execute([$nm,$gid]); $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]);
-   $ins=$pdo->prepare('INSERT IGNORE INTO device_group_members(group_id,server_id) VALUES(?,?)'); $ex=array_flip($pdo->query('SELECT id FROM servers')->fetchAll(PDO::FETCH_COLUMN)); foreach($ids('dev') as $d) if(isset($ex[$d])) $ins->execute([$gid,$d]); $_SESSION['flash']=t('Gruppen sparades.','Group saved.'); }
-  if($a==='del'&&$gid){ $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]); $pdo->prepare('DELETE FROM device_groups WHERE id=?')->execute([$gid]);
-   // remove the group from the alert rules' target selection; a rule that targeted only that group is switched off so it does not suddenly apply to everything
-   foreach($pdo->query('SELECT id,targets FROM alert_rules WHERE targets IS NOT NULL')->fetchAll() as $r){ $j=json_decode((string)$r['targets'],true); if(!is_array($j)) continue; $n=array_values(array_filter($j,fn($x)=>!(isset($x['g'])&&(int)$x['g']===$gid))); if(count($n)===count($j)) continue;
-    if($n) $pdo->prepare('UPDATE alert_rules SET targets=? WHERE id=?')->execute([json_encode($n),$r['id']]); else $pdo->prepare('UPDATE alert_rules SET targets=NULL,enabled=0 WHERE id=?')->execute([$r['id']]); }
-   $_SESSION['flash']=t('Gruppen togs bort. Larmregler som bara gällde den gruppen har inaktiverats.','Group deleted. Alert rules that only applied to that group were disabled.'); }
-  if($a==='bulk'){ $g=$ids('groups'); $d=$ids('dev'); $mode=($_POST['mode']??'')==='remove'?'remove':'add';
-   if($g&&$d){ $ex=array_flip($pdo->query('SELECT id FROM device_groups')->fetchAll(PDO::FETCH_COLUMN)); $ins=$pdo->prepare('INSERT IGNORE INTO device_group_members(group_id,server_id) VALUES(?,?)'); $del=$pdo->prepare('DELETE FROM device_group_members WHERE group_id=? AND server_id=?');
-    foreach($g as $x){ if(!isset($ex[$x])) continue; foreach($d as $y) ($mode==='add'?$ins:$del)->execute([$x,$y]); } $_SESSION['flash']=$mode==='add'?t('Enheterna lades till i de valda grupperna.','Devices added to the selected groups.'):t('Enheterna togs bort från de valda grupperna.','Devices removed from the selected groups.'); }
-   else $_SESSION['flash']=t('Välj minst en grupp och en enhet.','Select at least one group and one device.'); }
- }catch(Throwable $e){ $_SESSION['flash']=t('Kunde inte spara (har sql/3.17.sql körts?).','Could not save (has sql/3.17.sql been run?).'); }
- header('Location: groups.php'); exit; }
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $gid=(int)($_POST['gid']??0);
+    $nm=trim(mb_substr((string)($_POST['name']??''),0,80));
+    try{
+        if($a==='create'){
+            if($nm===''){
+                $_SESSION['flash']=t('Ange ett gruppnamn.','Enter a group name.');
+                header('Location: groups.php');
+                exit;
+            }
+            $mx=(int)$pdo->query('SELECT COALESCE(MAX(sort),0) FROM device_groups')->fetchColumn();
+            $pdo->prepare('INSERT INTO device_groups(name,sort) VALUES(?,?)')->execute([$nm,$mx+1]);
+            header('Location: groups.php?edit='.$pdo->lastInsertId());
+            exit;
+        }
+        if($a==='save'&&$gid){
+            if($nm!=='') $pdo->prepare('UPDATE device_groups SET name=? WHERE id=?')->execute([$nm,$gid]);
+            $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]);
+            $ins=$pdo->prepare('INSERT IGNORE INTO device_group_members(group_id,server_id) VALUES(?,?)');
+            $ex=array_flip($pdo->query('SELECT id FROM servers')->fetchAll(PDO::FETCH_COLUMN));
+            foreach($ids('dev') as $d) if(isset($ex[$d])) $ins->execute([$gid,$d]);
+            $_SESSION['flash']=t('Gruppen sparades.','Group saved.');
+        }
+        if($a==='del'&&$gid){
+            $pdo->prepare('DELETE FROM device_group_members WHERE group_id=?')->execute([$gid]);
+            $pdo->prepare('DELETE FROM device_groups WHERE id=?')->execute([$gid]);
+            // remove the group from the alert rules' target selection; a rule that targeted only that group is switched off so it does not suddenly apply to everything
+            foreach($pdo->query('SELECT id,targets FROM alert_rules WHERE targets IS NOT NULL')->fetchAll() as $r){
+                $j=json_decode((string)$r['targets'],true);
+                if(!is_array($j)) continue;
+                $n=array_values(array_filter($j,fn($x)=>!(isset($x['g'])&&(int)$x['g']===$gid)));
+                if(count($n)===count($j)) continue;
+                if($n) $pdo->prepare('UPDATE alert_rules SET targets=? WHERE id=?')->execute([json_encode($n),$r['id']]);
+                else $pdo->prepare('UPDATE alert_rules SET targets=NULL,enabled=0 WHERE id=?')->execute([$r['id']]);
+            }
+            $_SESSION['flash']=t('Gruppen togs bort. Larmregler som bara gällde den gruppen har inaktiverats.','Group deleted. Alert rules that only applied to that group were disabled.');
+        }
+        if($a==='bulk'){
+            $g=$ids('groups');
+            $d=$ids('dev');
+            $mode=($_POST['mode']??'')==='remove'?'remove':'add';
+            if($g&&$d){
+                $ex=array_flip($pdo->query('SELECT id FROM device_groups')->fetchAll(PDO::FETCH_COLUMN));
+                $ins=$pdo->prepare('INSERT IGNORE INTO device_group_members(group_id,server_id) VALUES(?,?)');
+                $del=$pdo->prepare('DELETE FROM device_group_members WHERE group_id=? AND server_id=?');
+                foreach($g as $x){
+                    if(!isset($ex[$x])) continue;
+                    foreach($d as $y) ($mode==='add'?$ins:$del)->execute([$x,$y]);
+                }
+                $_SESSION['flash']=$mode==='add'?t('Enheterna lades till i de valda grupperna.','Devices added to the selected groups.'):t('Enheterna togs bort från de valda grupperna.','Devices removed from the selected groups.');
+            }
+            else $_SESSION['flash']=t('Välj minst en grupp och en enhet.','Select at least one group and one device.');
+        }
+    }catch(Throwable $e){
+        $_SESSION['flash']=t('Kunde inte spara (har sql/3.17.sql körts?).','Could not save (has sql/3.17.sql been run?).');
+    }
+    header('Location: groups.php');
+    exit;
+}
 // ---- data
-$G=dg_all(); $MB=[]; try{ foreach($pdo->query('SELECT * FROM device_group_members') as $r) $MB[(int)$r['group_id']][(int)$r['server_id']]=1; }catch(Throwable $e){}
-$DEV=[]; $cat=[t('Servrar','Servers')=>[],t('Virtualisering','Virtualization')=>[],t('Nätverk','Network')=>[],t('Lagring','Storage')=>[],'BMC'=>[],t('Tjänster','Services')=>[]]; $ck=array_keys($cat);
-foreach($pdo->query('SELECT * FROM servers ORDER BY name')->fetchAll() as $s){ $s['_t']=srv_title($s); $DEV[(int)$s['id']]=$s;
- $k=!empty($s['is_services'])?5:(!empty($s['hv_type'])?1:(!empty($s['nw_type'])?($s['nw_role']==='bmc'?4:(nw_is_st($s['nw_role'])?3:2)):0)); $cat[$ck[$k]][]=$s; }
-foreach($cat as &$l) usort($l,fn($a,$b)=>strnatcasecmp($a['_t'],$b['_t'])); unset($l);
-function dev_list($cat,$name,$sel=[]){ $o='<div class="dgdev">'; foreach($cat as $gl=>$l){ if(!$l) continue; $o.='<div class="dgh"><b>'.h($gl).'</b> <a href="#" class="dgall" data-on="1">'.t('alla','all').'</a> · <a href="#" class="dgall" data-on="0">'.t('ingen','none').'</a></div><div class="dgl">';
-  foreach($l as $s) $o.='<label class="pl"><input type="checkbox" name="'.$name.'[]" value="'.(int)$s['id'].'"'.(isset($sel[(int)$s['id']])?' checked':'').'> '.h($s['_t']).(empty($s['is_services'])&&$s['host']&&$s['host']!==$s['_t']?' <small>'.h($s['host']).'</small>':'').'</label>'; $o.='</div>'; } return $o.'</div>'; }
-top(t('Enhetsgrupper','Device groups')); flash(); ?>
+$G=dg_all();
+$MB=[];
+try{
+    foreach($pdo->query('SELECT * FROM device_group_members') as $r) $MB[(int)$r['group_id']][(int)$r['server_id']]=1;
+}catch(Throwable $e){}
+$DEV=[];
+$cat=[t('Servrar','Servers')=>[],t('Virtualisering','Virtualization')=>[],t('Nätverk','Network')=>[],t('Lagring','Storage')=>[],'BMC'=>[],t('Tjänster','Services')=>[]];
+$ck=array_keys($cat);
+foreach($pdo->query('SELECT * FROM servers ORDER BY name')->fetchAll() as $s){
+    $s['_t']=srv_title($s);
+    $DEV[(int)$s['id']]=$s;
+    $k=!empty($s['is_services'])?5:(!empty($s['hv_type'])?1:(!empty($s['nw_type'])?($s['nw_role']==='bmc'?4:(nw_is_st($s['nw_role'])?3:2)):0));
+    $cat[$ck[$k]][]=$s;
+}
+foreach($cat as &$l) usort($l,fn($a,$b)=>strnatcasecmp($a['_t'],$b['_t']));
+unset($l);
+function dev_list($cat,$name,$sel=[]){
+    $o='<div class="dgdev">';
+    foreach($cat as $gl=>$l){
+        if(!$l) continue;
+        $o.='<div class="dgh"><b>'.h($gl).'</b> <a href="#" class="dgall" data-on="1">'.t('alla','all').'</a> · <a href="#" class="dgall" data-on="0">'.t('ingen','none').'</a></div><div class="dgl">';
+        foreach($l as $s) $o.='<label class="pl"><input type="checkbox" name="'.$name.'[]" value="'.(int)$s['id'].'"'.(isset($sel[(int)$s['id']])?' checked':'').'> '.h($s['_t']).(empty($s['is_services'])&&$s['host']&&$s['host']!==$s['_t']?' <small>'.h($s['host']).'</small>':'').'</label>';
+        $o.='</div>';
+    }
+    return $o.'</div>';
+}
+top(t('Enhetsgrupper','Device groups'));
+flash();?>
 <?php if($adm): ?><h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('groups'); ?><?php else: ?><h2><?= t('Enhetsgrupper','Device groups') ?></h2><?php endif; ?>
 <?php if($adm): ?><h3><?= t('Enhetsgrupper','Device groups') ?></h3><?php endif; ?>

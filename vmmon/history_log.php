@@ -1,32 +1,159 @@
 <?php // History -> Trap / syslog: the global event list with filters. Included by history.php (v=log).
-require_once __DIR__.'/config.php'; require_once __DIR__.'/lib.php'; require_once __DIR__.'/recv_lib.php'; $LM=(($LOGMODE??'trap')==='syslog')?'syslog':'trap'; $BASE=$LM==='syslog'?'syslog.php':'history.php';
-if(!function_exists('top')||!isset($_SESSION['u'])){ http_response_code(403); exit; }
+require_once __DIR__.'/config.php';
+require_once __DIR__.'/lib.php';
+require_once __DIR__.'/recv_lib.php';
+$LM=(($LOGMODE??'trap')==='syslog')?'syslog':'trap';
+$BASE=$LM==='syslog'?'syslog.php':'history.php';
+if(!function_exists('top')||!isset($_SESSION['u'])){
+    http_response_code(403);
+    exit;
+}
 // Link an unknown sender IP to a device (admin)
-if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['a']??'')==='map'){ csrf_check(); if(!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
- $ip=trim((string)($_POST['ip']??'')); $sid=(int)($_POST['sid']??0); if(filter_var($ip,FILTER_VALIDATE_IP)){ $m=json_decode((string)setting('log_map','{}'),true)?:[]; if($sid>0){ $m[$ip]=$sid; db()->prepare('UPDATE log_events SET server_id=? WHERE src_ip=? AND server_id IS NULL')->execute([$sid,$ip]); } else unset($m[$ip]); set_setting('log_map',json_encode($m)); $_SESSION['flash']=$sid>0?sprintf(t('%s är nu kopplad till enheten. Mottagaren läser om kopplingen inom ~10 sekunder.','%s is now linked to the device. The receiver reloads the mapping within ~10 seconds.'),$ip):t('Koppling borttagen.','Link removed.'); }
- $bk=(string)($_POST['back']??''); header('Location: '.(strpos($bk,$BASE)===0?$bk:($LM==='syslog'?'syslog.php':'history.php?v=log'))); exit; }
-$SV=sev_names(); $err='';
-function lg_dt($k){ $s=trim((string)($_GET[$k]??'')); if(!preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/',$s,$m)) return ''; return strtotime($m[1].' '.$m[2].':00')?$m[1].'T'.$m[2]:''; }
-$from=lg_dt('from'); $to=lg_dt('to'); if(!isset($_GET['from'])&&!isset($_GET['to'])){ $from=date('Y-m-d\TH:i',time()-86400); $to=date('Y-m-d\TH:i'); }
-$fk=in_array($_GET['kind']??'',['trap','syslog'],true)?$_GET['kind']:''; $fk=$LM==='syslog'?'syslog':'trap'; $fs=($_GET['sev']??'')!==''?max(0,min(7,(int)$_GET['sev'])):''; $fd=trim((string)($_GET['dev']??'')); $fq=trim((string)($_GET['q']??'')); $lim=in_array((int)($_GET['n']??0),[200,500,1000,2000],true)?(int)$_GET['n']:500;
-$w=[]; $p=[]; if($from){ $w[]='e.ts>=?'; $p[]=str_replace('T',' ',$from).':00'; } if($to){ $w[]='e.ts<=?'; $p[]=str_replace('T',' ',$to).':59'; }
-if($fk){ $w[]='e.kind=?'; $p[]=$fk; } if($fs!==''){ $w[]='e.sev<=?'; $p[]=$fs; } if($fd==='u') $w[]='e.server_id IS NULL'; elseif(ctype_digit($fd)&&$fd!==''){ $w[]='e.server_id=?'; $p[]=(int)$fd; }
-if($fq!==''){ $w[]='(e.msg LIKE ? OR e.host LIKE ? OR e.prog LIKE ? OR e.oid LIKE ? OR e.src_ip LIKE ?)'; for($i=0;$i<5;$i++) $p[]='%'.$fq.'%'; }
-$FW=['act'=>'act','dir'=>'dir','proto'=>'proto','src'=>'src','sport'=>'sport','dst'=>'dst','dport'=>'dport','in'=>'fin','out'=>'fout','rule'=>'frule']; $ff=[]; foreach($FW as $k=>$g) $ff[$k]=mb_substr(trim((string)($_GET[$g]??'')),0,120);
+if($_SERVER['REQUEST_METHOD']==='POST'&&($_POST['a']??'')==='map'){
+    csrf_check();
+    if(!is_admin()){
+        http_response_code(403);
+        exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+    }
+    $ip=trim((string)($_POST['ip']??''));
+    $sid=(int)($_POST['sid']??0);
+    if(filter_var($ip,FILTER_VALIDATE_IP)){
+        $m=json_decode((string)setting('log_map','{}'),true)?:[];
+        if($sid>0){
+            $m[$ip]=$sid;
+            db()->prepare('UPDATE log_events SET server_id=? WHERE src_ip=? AND server_id IS NULL')->execute([$sid,$ip]);
+        } else unset($m[$ip]);
+        set_setting('log_map',json_encode($m));
+        $_SESSION['flash']=$sid>0?sprintf(t('%s är nu kopplad till enheten. Mottagaren läser om kopplingen inom ~10 sekunder.','%s is now linked to the device. The receiver reloads the mapping within ~10 seconds.'),$ip):t('Koppling borttagen.','Link removed.');
+    }
+    $bk=(string)($_POST['back']??'');
+    header('Location: '.(strpos($bk,$BASE)===0?$bk:($LM==='syslog'?'syslog.php':'history.php?v=log')));
+    exit;
+}
+$SV=sev_names();
+$err='';
+function lg_dt($k){
+    $s=trim((string)($_GET[$k]??''));
+    if(!preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/',$s,$m)) return '';
+    return strtotime($m[1].' '.$m[2].':00')?$m[1].'T'.$m[2]:'';
+}
+$from=lg_dt('from');
+$to=lg_dt('to');
+if(!isset($_GET['from'])&&!isset($_GET['to'])){
+    $from=date('Y-m-d\TH:i',time()-86400);
+    $to=date('Y-m-d\TH:i');
+}
+$fk=in_array($_GET['kind']??'',['trap','syslog'],true)?$_GET['kind']:'';
+$fk=$LM==='syslog'?'syslog':'trap';
+$fs=($_GET['sev']??'')!==''?max(0,min(7,(int)$_GET['sev'])):'';
+$fd=trim((string)($_GET['dev']??''));
+$fq=trim((string)($_GET['q']??''));
+$lim=in_array((int)($_GET['n']??0),[200,500,1000,2000],true)?(int)$_GET['n']:500;
+$w=[];
+$p=[];
+if($from){
+    $w[]='e.ts>=?';
+    $p[]=str_replace('T',' ',$from).':00';
+}
+if($to){
+    $w[]='e.ts<=?';
+    $p[]=str_replace('T',' ',$to).':59';
+}
+if($fk){
+    $w[]='e.kind=?';
+    $p[]=$fk;
+}
+if($fs!==''){
+    $w[]='e.sev<=?';
+    $p[]=$fs;
+}
+if($fd==='u') $w[]='e.server_id IS NULL';
+elseif(ctype_digit($fd)&&$fd!==''){
+    $w[]='e.server_id=?';
+    $p[]=(int)$fd;
+}
+if($fq!==''){
+    $w[]='(e.msg LIKE ? OR e.host LIKE ? OR e.prog LIKE ? OR e.oid LIKE ? OR e.src_ip LIKE ?)';
+    for($i=0;$i<5;$i++) $p[]='%'.$fq.'%';
+}
+$FW=['act'=>'act','dir'=>'dir','proto'=>'proto','src'=>'src','sport'=>'sport','dst'=>'dst','dport'=>'dport','in'=>'fin','out'=>'fout','rule'=>'frule'];
+$ff=[];
+foreach($FW as $k=>$g) $ff[$k]=mb_substr(trim((string)($_GET[$g]??'')),0,120);
 foreach(log_fw_where($ff,$p,'e.') as $x) $w[]=$x;
-$fpg=mb_substr(trim((string)($_GET['prog']??'')),0,60); if($fpg!==''){ $w[]='e.prog LIKE ?'; $p[]=addcslashes($fpg,'%_\\').'%'; }
-$frt=in_array($_GET['rt']??'',['fw','other'],true)?$_GET['rt']:''; if($frt==='fw') $w[]='(e.fw_act IS NOT NULL OR e.fw_proto IS NOT NULL)'; elseif($frt==='other') $w[]='(e.fw_act IS NULL AND e.fw_proto IS NULL)';
-function lg_url($set){ global $LM,$BASE; $q=$_GET; if($LM==='syslog') unset($q['v']); else $q['v']='log'; foreach($set as $k=>$v){ if($v===null) unset($q[$k]); else $q[$k]=$v; } return $BASE.'?'.http_build_query($q); }
-$wh=$w?' WHERE '.implode(' AND ',$w):''; $rows=[]; $tot=0; $devs=[]; $hasU=false;
-$bef=ctype_digit((string)($_GET['before']??''))?(int)$_GET['before']:0; $aft=ctype_digit((string)($_GET['after']??''))?(int)$_GET['after']:0; $CAP=10000; $more=false; $newer=false;
-try{ $c=db()->prepare('SELECT COUNT(*) FROM (SELECT 1 FROM log_events e'.$wh.' LIMIT '.($CAP+1).') x'); $c->execute($p); $tot=(int)$c->fetchColumn();
- $w2=$w; $p2=$p; $ord='DESC'; if($bef){ $w2[]='e.id<?'; $p2[]=$bef; } elseif($aft){ $w2[]='e.id>?'; $p2[]=$aft; $ord='ASC'; }
- $q=db()->prepare('SELECT e.*,s.name sname FROM log_events e LEFT JOIN servers s ON s.id=e.server_id'.($w2?' WHERE '.implode(' AND ',$w2):'').' ORDER BY e.id '.$ord.' LIMIT '.($lim+1)); $q->execute($p2); $rows=$q->fetchAll();
- if(count($rows)>$lim){ array_pop($rows); if($ord==='ASC') $newer=true; else $more=true; } if($ord==='ASC'){ $rows=array_reverse($rows); } if($bef) $newer=true; if($aft) $more=true; $ld=log_devs_all(); $lids=array_map('intval',$ld[$LM==='syslog'?'syslog':'trap']??[]); if(ctype_digit($fd)) $lids[]=(int)$fd; $lids=array_values(array_unique(array_filter($lids))); $devs=$lids?db()->query('SELECT id,name FROM servers WHERE is_services=0 AND id IN ('.implode(',',$lids).') ORDER BY name')->fetchAll():[]; $hasU=in_array(0,array_map('intval',$ld[$LM==='syslog'?'syslog':'trap']??[]),true)||$fd==='u'; }
-catch(Throwable $e){ $err=t('Tabellen log_events saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.','The log_events table is missing – run the latest SQL file (Update tab) first.'); }
-foreach($rows as &$rr) foreach(['fw_act','fw_dir','fw_proto','fw_src','fw_dst','fw_sport','fw_dport','fw_in','fw_out','fw_rule'] as $kk) $rr[$kk]=$rr[$kk]??null; unset($rr);
-$beat=time()-(int)setting('recv_beat',0); $ri=json_decode((string)setting('recv_info',''),true)?:[]; $run=$beat<40&&($LM==='trap'?(int)($ri['trap']??0):((int)($ri['syslog']??0)||(int)($ri['tcp']??0)));
-top($LM==='syslog'?'Syslog':t('Historik','History')); flash(); ?>
+$fpg=mb_substr(trim((string)($_GET['prog']??'')),0,60);
+if($fpg!==''){
+    $w[]='e.prog LIKE ?';
+    $p[]=addcslashes($fpg,'%_\\').'%';
+}
+$frt=in_array($_GET['rt']??'',['fw','other'],true)?$_GET['rt']:'';
+if($frt==='fw') $w[]='(e.fw_act IS NOT NULL OR e.fw_proto IS NOT NULL)';
+elseif($frt==='other') $w[]='(e.fw_act IS NULL AND e.fw_proto IS NULL)';
+function lg_url($set){
+    global $LM,$BASE;
+    $q=$_GET;
+    if($LM==='syslog') unset($q['v']);
+    else $q['v']='log';
+    foreach($set as $k=>$v){
+        if($v===null) unset($q[$k]);
+        else $q[$k]=$v;
+    }
+    return $BASE.'?'.http_build_query($q);
+}
+$wh=$w?' WHERE '.implode(' AND ',$w):'';
+$rows=[];
+$tot=0;
+$devs=[];
+$hasU=false;
+$bef=ctype_digit((string)($_GET['before']??''))?(int)$_GET['before']:0;
+$aft=ctype_digit((string)($_GET['after']??''))?(int)$_GET['after']:0;
+$CAP=10000;
+$more=false;
+$newer=false;
+try{
+    $c=db()->prepare('SELECT COUNT(*) FROM (SELECT 1 FROM log_events e'.$wh.' LIMIT '.($CAP+1).') x');
+    $c->execute($p);
+    $tot=(int)$c->fetchColumn();
+    $w2=$w;
+    $p2=$p;
+    $ord='DESC';
+    if($bef){
+        $w2[]='e.id<?';
+        $p2[]=$bef;
+    } elseif($aft){
+        $w2[]='e.id>?';
+        $p2[]=$aft;
+        $ord='ASC';
+    }
+    $q=db()->prepare('SELECT e.*,s.name sname FROM log_events e LEFT JOIN servers s ON s.id=e.server_id'.($w2?' WHERE '.implode(' AND ',$w2):'').' ORDER BY e.id '.$ord.' LIMIT '.($lim+1));
+    $q->execute($p2);
+    $rows=$q->fetchAll();
+    if(count($rows)>$lim){
+        array_pop($rows);
+        if($ord==='ASC') $newer=true;
+        else $more=true;
+    }
+    if($ord==='ASC'){
+        $rows=array_reverse($rows);
+    }
+    if($bef) $newer=true;
+    if($aft) $more=true;
+    $ld=log_devs_all();
+    $lids=array_map('intval',$ld[$LM==='syslog'?'syslog':'trap']??[]);
+    if(ctype_digit($fd)) $lids[]=(int)$fd;
+    $lids=array_values(array_unique(array_filter($lids)));
+    $devs=$lids?db()->query('SELECT id,name FROM servers WHERE is_services=0 AND id IN ('.implode(',',$lids).') ORDER BY name')->fetchAll():[];
+    $hasU=in_array(0,array_map('intval',$ld[$LM==='syslog'?'syslog':'trap']??[]),true)||$fd==='u';
+}
+catch(Throwable $e){
+    $err=t('Tabellen log_events saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.','The log_events table is missing – run the latest SQL file (Update tab) first.');
+}
+foreach($rows as &$rr) foreach(['fw_act','fw_dir','fw_proto','fw_src','fw_dst','fw_sport','fw_dport','fw_in','fw_out','fw_rule'] as $kk) $rr[$kk]=$rr[$kk]??null;
+unset($rr);
+$beat=time()-(int)setting('recv_beat',0);
+$ri=json_decode((string)setting('recv_info',''),true)?:[];
+$run=$beat<40&&($LM==='trap'?(int)($ri['trap']??0):((int)($ri['syslog']??0)||(int)($ri['tcp']??0)));
+top($LM==='syslog'?'Syslog':t('Historik','History'));
+flash();?>
 <h2><?= $LM==='syslog'?'Syslog':t('Historik','History') ?></h2>
 <?php if($LM==='syslog'): ?><div class="rngn"><a class="btn sm on" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
 <?php else: ?><?php hist_tabs('log'); ?><?php endif; ?>

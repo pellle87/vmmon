@@ -1,66 +1,273 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-function picker_of($m){ if(strpos($m,'sys_')===0) return 'p_sys'; if($m==='offline') return 'p_off'; if(in_array($m,['swap','hw_temp','hw_fan'],true)) return 'p_hw'; if(in_array($m,['cpu','mem','users'],true)) return 'p_cpu'; if($m==='disk') return 'p_disk'; if(in_array($m,['smart','smart_temp'],true)) return 'p_smart'; if($m==='log_event') return 'p_log'; if($m==='src_snmp') return 'p_snmp'; if(in_array($m,['check','check_ms'],true)) return 'p_chk'; if(strpos($m,'net_')===0) return 'p_net'; if(strpos($m,'nw_')===0) return 'p_nw'; if(strpos($m,'st_')===0) return 'p_st'; if(strpos($m,'bmc_')===0) return 'p_bmc'; if(strpos($m,'hv_vm_')===0) return 'p_vm'; if(strpos($m,'hv_')===0) return 'p_hv'; return 'p_srv'; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
+function picker_of($m){
+    if(strpos($m,'sys_')===0) return 'p_sys';
+    if($m==='offline') return 'p_off';
+    if(in_array($m,['swap','hw_temp','hw_fan'],true)) return 'p_hw';
+    if(in_array($m,['cpu','mem','users'],true)) return 'p_cpu';
+    if($m==='disk') return 'p_disk';
+    if(in_array($m,['smart','smart_temp'],true)) return 'p_smart';
+    if($m==='log_event') return 'p_log';
+    if($m==='src_snmp') return 'p_snmp';
+    if(in_array($m,['check','check_ms'],true)) return 'p_chk';
+    if(strpos($m,'net_')===0) return 'p_net';
+    if(strpos($m,'nw_')===0) return 'p_nw';
+    if(strpos($m,'st_')===0) return 'p_st';
+    if(strpos($m,'bmc_')===0) return 'p_bmc';
+    if(strpos($m,'hv_vm_')===0) return 'p_vm';
+    if(strpos($m,'hv_')===0) return 'p_hv';
+    return 'p_srv';
+}
 $M=metric_labels();
-$RG=[]; try{ foreach(db()->query('SELECT id,name FROM alert_rule_groups ORDER BY sort_order,id')->fetchAll() as $g) $RG[(int)$g['id']]=$g['name']; }catch(Throwable $e){}
+$RG=[];
+try{
+    foreach(db()->query('SELECT id,name FROM alert_rule_groups ORDER BY sort_order,id')->fetchAll() as $g) $RG[(int)$g['id']]=$g['name'];
+}catch(Throwable $e){}
 
 $unit=['users'=>'','cpu'=>'%','mem'=>'%','disk'=>'%','net_util'=>'%','check_ms'=>'ms','net_err'=>'/min','net_drop'=>'/min','net_crc'=>'/min','swap'=>'%','hw_temp'=>'°C','hw_fan'=>'RPM','hv_cpu'=>'%','hv_mem'=>'%','hv_storage'=>'%','hv_vm_cpu'=>'%','hv_vm_mem'=>'%','nw_temp'=>'°C','st_temp'=>'°C','bmc_temp'=>'°C','smart_temp'=>'°C','log_event'=>'×'];
 $grp=[t('Resurser','Resources')=>['cpu','mem','swap','disk','users'],t('Hårdvara (servrar och hostar)','Hardware (servers and hosts)')=>['hw_temp','hw_fan'],t('Tjänster','Services')=>['check','check_ms'],t('Servrar','Servers')=>['offline','smart','smart_temp','src_snmp','src_zabbix','zbx','src_pbs'],t('Loggar','Logs')=>['log_event'],t('Nätverk','Network')=>['nw_ping','nw_down','nw_temp','nw_psu','nw_fan','nw_hw'],t('Interface (alla enhetstyper)','Interfaces (all device types)')=>['net_down','net_err','net_crc','net_drop','net_util'],t('Virtualisering','Virtualization')=>['hv_ping','hv_down','hv_cpu','hv_mem','hv_storage','hv_vm_down','hv_vm_cpu','hv_vm_mem'],t('Lagringsenheter','Storage devices')=>['st_ping','st_down','st_temp','st_psu','st_fan','st_hw','st_health'],'BMC'=>['bmc_ping','bmc_down','bmc_temp','bmc_psu','bmc_fan','bmc_hw','bmc_health'],t('VM Monitor själv','VM Monitor itself')=>['sys_worker','sys_zbx','sys_recv']];
 
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $rid=(int)($_POST['rid']??0);
- if(in_array($a,['grp_add','grp_ren','grp_del','grp_up','grp_down','grp_move'],true)){ $gid=(int)($_POST['gid']??0); $gn=mb_substr(trim((string)($_POST['name']??'')),0,80); $ok=true;
-  try{ $pdo=db();
-   if($a==='grp_add'&&$gn!=='') $pdo->prepare('INSERT INTO alert_rule_groups(name,sort_order) VALUES(?,?)')->execute([$gn,(int)$pdo->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM alert_rule_groups')->fetchColumn()]);
-   elseif($a==='grp_ren'&&$gn!==''&&$gid>0) $pdo->prepare('UPDATE alert_rule_groups SET name=? WHERE id=?')->execute([$gn,$gid]);
-   elseif($a==='grp_del'&&$gid>0){ $pdo->prepare('UPDATE alert_rules SET group_id=NULL WHERE group_id=?')->execute([$gid]); $pdo->prepare('DELETE FROM alert_rule_groups WHERE id=?')->execute([$gid]); }
-   elseif(($a==='grp_up'||$a==='grp_down')&&$gid>0){ $ids=$pdo->query('SELECT id FROM alert_rule_groups ORDER BY sort_order,id')->fetchAll(PDO::FETCH_COLUMN); $i=array_search($gid,array_map('intval',$ids),true); $j=$a==='grp_up'?$i-1:$i+1;
-     if($i!==false&&isset($ids[$j])){ $t=$ids[$i]; $ids[$i]=$ids[$j]; $ids[$j]=$t; } foreach($ids as $n=>$x) $pdo->prepare('UPDATE alert_rule_groups SET sort_order=? WHERE id=?')->execute([$n+1,$x]); }
-   elseif($a==='grp_move'&&$rid>0){ if($gid>0&&!$pdo->prepare('SELECT 1 FROM alert_rule_groups WHERE id=?')->execute([$gid])) $ok=false; else { $q=$pdo->prepare('SELECT COUNT(*) FROM alert_rule_groups WHERE id=?'); $q->execute([$gid]); if($gid>0&&!(int)$q->fetchColumn()) $ok=false; else $pdo->prepare('UPDATE alert_rules SET group_id=? WHERE id=?')->execute([$gid>0?$gid:null,$rid]); } }
-  }catch(Throwable $e){ $ok=false; $_SESSION['flash']=t('Kunde inte spara gruppen – kör den senaste SQL-filen under fliken Uppdatera.','Could not save the group – run the latest SQL file on the Update tab.'); }
-  if($a==='grp_move'){ header('Content-Type: application/json'); echo json_encode(['ok'=>$ok]); exit; } header('Location: alerts.php'); exit; }
-  if($a==='pause_all'){ $m=(int)($_POST['mins']??0); set_setting('alerts_paused_until',$m>0?db()->query('SELECT DATE_ADD(NOW(),INTERVAL '.$m.' MINUTE)')->fetchColumn():'9999-12-31 23:59:59'); }
- if($a==='resume_all') set_setting('alerts_paused_until','');
- if($a==='save'){ $m=$_POST['metric']??''; $ne=!empty($_POST['n_email'])?1:0; $nt=!empty($_POST['n_tg'])?1:0; $nw=!empty($_POST['n_wh'])?1:0; $ns=!empty($_POST['n_sms'])?1:0; $ng=!empty($_POST['n_signal'])?1:0; $tg=[]; $net=strpos($m,'net_')===0;
-  $mode=$_POST['mode_'.picker_of($m)]??'all';
-  if($mode==='grp'){ foreach(array_unique(array_map('intval',(array)($_POST['tg']??[]))) as $x) if($x>0) $tg[]=['g'=>$x]; }
-  if($mode==='sel'){ foreach((array)($_POST['ts']??[]) as $x) $tg[]=['s'=>(int)$x]; if(in_array($m,['check','check_ms'],true)) foreach((array)($_POST['tc']??[]) as $x) $tg[]=['c'=>(int)$x]; if($net){ $ti=[]; foreach((array)($_POST['ti']??[]) as $x) if(preg_match('/^(\d+):\d+$/',(string)$x,$mx)){ $tg[]=['i'=>(string)$x]; $ti[$mx[1]]=1; } $tg=array_values(array_filter($tg,fn($y)=>!isset($y['s'])||!isset($ti[$y['s']]))); } if(strpos($m,'hv_vm_')===0) foreach((array)($_POST['tv']??[]) as $x) if(preg_match('/^\d+:.+$/',(string)$x)) $tg[]=['v'=>(string)$x]; }
-  if(!isset($M[$m])||(!$ne&&!$nt&&!$nw&&!$ns&&!$ng)){ $_SESSION['flash']=t('Ogiltig regel – välj minst en kanal (e-post, Telegram eller webhook).','Invalid rule – select at least one channel (email, Telegram or webhook).'); }
-  elseif(in_array($mode,['sel','grp'],true)&&!$tg){ $_SESSION['flash']=t('Välj minst ett objekt, eller välj Alla.','Select at least one item, or choose All.'); }
-  else { $lg=null; if($m==='log_event'){ $lg=json_encode(['src'=>in_array($_POST['lg_src']??'',['trap','syslog'],true)?$_POST['lg_src']:'any','sev'=>max(0,min(7,(int)($_POST['lg_sev']??7))),'pat'=>mb_substr(trim((string)($_POST['lg_pat']??'')),0,200),'win'=>max(1,min(1440,(int)($_POST['lg_win']??10))),'fa'=>mb_substr(trim((string)($_POST['lg_fa']??'')),0,60),'fp'=>mb_substr(trim((string)($_POST['lg_fp']??'')),0,60),'fs'=>mb_substr(trim((string)($_POST['lg_fs']??'')),0,120),'fd'=>mb_substr(trim((string)($_POST['lg_fd']??'')),0,120),'fdp'=>mb_substr(trim((string)($_POST['lg_fdp']??'')),0,120),'grp'=>in_array($_POST['lg_grp']??'',['src','dst'],true)?$_POST['lg_grp']:'','cnt'=>in_array($_POST['lg_cnt']??'',['dport','dst','src'],true)?$_POST['lg_cnt']:'ev'],JSON_UNESCAPED_UNICODE); }
-   $zk=[]; if($m==='zbx'){ $zc=catalog(true)['zabbix']??[]; foreach((array)($_POST['kinds']??[]) as $x) if(isset($zc[$x])) $zk[]=$x; }
-   $s247=!empty($_POST['s_247'])?1:0; $dy=array_unique(array_filter(str_split(preg_replace('/[^1-7]/','',implode('',(array)($_POST['days']??[])))))); sort($dy); $sd=implode('',$dy); $sf=preg_match('/^\d{2}:\d{2}$/',(string)($_POST['s_from']??''))?$_POST['s_from'].':00':'00:00:00'; $st=preg_match('/^\d{2}:\d{2}$/',(string)($_POST['s_to']??''))?$_POST['s_to'].':00':'23:59:00';
-   if(!$s247&&$sd===''){ $_SESSION['flash']=t('Välj minst en dag för larmschemat, eller bocka i 24/7.','Select at least one day for the schedule, or tick 24/7.'); header('Location: alerts.php'.($rid?'?edit='.$rid:''));exit; }
-   $v=[$m,(float)($_POST['threshold']??0),($m==='log_event'?0:max(0,(int)($_POST['minutes']??0))),max(0,(int)($_POST['repeat_min']??0)),'',null,'',$ne,$nt,$nw,$ns,$ng,$tg?json_encode($tg):null,$m==='log_event'?$lg:($zk?implode(',',$zk):null),$s247,$s247?'1234567':$sd,$s247?'00:00:00':$sf,$s247?'23:59:00':$st];
-   if($rid) db()->prepare('UPDATE alert_rules SET metric=?,threshold=?,minutes=?,repeat_min=?,emails=?,server_id=?,iface=?,notify_email=?,notify_tg=?,notify_wh=?,notify_sms=?,notify_signal=?,targets=?,kinds=?,s_247=?,s_days=?,s_from=?,s_to=? WHERE id=?')->execute(array_merge($v,[$rid]));
-   else { db()->prepare('INSERT INTO alert_rules(metric,threshold,minutes,repeat_min,emails,server_id,iface,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,kinds,s_247,s_days,s_from,s_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($v); $rid=(int)db()->lastInsertId(); }
-   if($rid){ try{ $rn=mb_substr(trim((string)($_POST['rname']??'')),0,100); db()->prepare('UPDATE alert_rules SET name=? WHERE id=?')->execute([$rn!==''?$rn:null,$rid]); }catch(Throwable $e){} }
-   if($rid){ try{ db()->prepare('UPDATE alert_rules SET template_id=? WHERE id=?')->execute([(int)($_POST['tpl']??0)>0?(int)$_POST['tpl']:null,$rid]); }catch(Throwable $e){} }
-   if($rid&&isset($_POST['rgroup'])){ try{ db()->prepare('UPDATE alert_rules SET group_id=? WHERE id=?')->execute([(int)$_POST['rgroup']>0?(int)$_POST['rgroup']:null,$rid]); }catch(Throwable $e){} } } }
- if($a==='del') db()->prepare('DELETE FROM alert_rules WHERE id=?')->execute([$rid]);
- if($a==='toggle') db()->prepare('UPDATE alert_rules SET enabled=1-enabled WHERE id=?')->execute([$rid]);
- header('Location: alerts.php');exit; }
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $rid=(int)($_POST['rid']??0);
+    if(in_array($a,['grp_add','grp_ren','grp_del','grp_up','grp_down','grp_move'],true)){
+        $gid=(int)($_POST['gid']??0);
+        $gn=mb_substr(trim((string)($_POST['name']??'')),0,80);
+        $ok=true;
+        try{
+            $pdo=db();
+            if($a==='grp_add'&&$gn!=='') $pdo->prepare('INSERT INTO alert_rule_groups(name,sort_order) VALUES(?,?)')->execute([$gn,(int)$pdo->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM alert_rule_groups')->fetchColumn()]);
+            elseif($a==='grp_ren'&&$gn!==''&&$gid>0) $pdo->prepare('UPDATE alert_rule_groups SET name=? WHERE id=?')->execute([$gn,$gid]);
+            elseif($a==='grp_del'&&$gid>0){
+                $pdo->prepare('UPDATE alert_rules SET group_id=NULL WHERE group_id=?')->execute([$gid]);
+                $pdo->prepare('DELETE FROM alert_rule_groups WHERE id=?')->execute([$gid]);
+            }
+            elseif(($a==='grp_up'||$a==='grp_down')&&$gid>0){
+                $ids=$pdo->query('SELECT id FROM alert_rule_groups ORDER BY sort_order,id')->fetchAll(PDO::FETCH_COLUMN);
+                $i=array_search($gid,array_map('intval',$ids),true);
+                $j=$a==='grp_up'?$i-1:$i+1;
+                if($i!==false&&isset($ids[$j])){
+                    $t=$ids[$i];
+                    $ids[$i]=$ids[$j];
+                    $ids[$j]=$t;
+                }
+                foreach($ids as $n=>$x) $pdo->prepare('UPDATE alert_rule_groups SET sort_order=? WHERE id=?')->execute([$n+1,$x]);
+            }
+            elseif($a==='grp_move'&&$rid>0){
+                if($gid>0&&!$pdo->prepare('SELECT 1 FROM alert_rule_groups WHERE id=?')->execute([$gid])) $ok=false;
+                else {
+                    $q=$pdo->prepare('SELECT COUNT(*) FROM alert_rule_groups WHERE id=?');
+                    $q->execute([$gid]);
+                    if($gid>0&&!(int)$q->fetchColumn()) $ok=false;
+                    else $pdo->prepare('UPDATE alert_rules SET group_id=? WHERE id=?')->execute([$gid>0?$gid:null,$rid]);
+                }
+            }
+        }catch(Throwable $e){
+            $ok=false;
+            $_SESSION['flash']=t('Kunde inte spara gruppen – kör den senaste SQL-filen under fliken Uppdatera.','Could not save the group – run the latest SQL file on the Update tab.');
+        }
+        if($a==='grp_move'){
+            header('Content-Type: application/json');
+            echo json_encode(['ok'=>$ok]);
+            exit;
+        }
+        header('Location: alerts.php');
+        exit;
+    }
+    if($a==='pause_all'){
+        $m=(int)($_POST['mins']??0);
+        set_setting('alerts_paused_until',$m>0?db()->query('SELECT DATE_ADD(NOW(),INTERVAL '.$m.' MINUTE)')->fetchColumn():'9999-12-31 23:59:59');
+    }
+    if($a==='resume_all') set_setting('alerts_paused_until','');
+    if($a==='save'){
+        $m=$_POST['metric']??'';
+        $ne=!empty($_POST['n_email'])?1:0;
+        $nt=!empty($_POST['n_tg'])?1:0;
+        $nw=!empty($_POST['n_wh'])?1:0;
+        $ns=!empty($_POST['n_sms'])?1:0;
+        $ng=!empty($_POST['n_signal'])?1:0;
+        $tg=[];
+        $net=strpos($m,'net_')===0;
+        $mode=$_POST['mode_'.picker_of($m)]??'all';
+        if($mode==='grp'){
+            foreach(array_unique(array_map('intval',(array)($_POST['tg']??[]))) as $x) if($x>0) $tg[]=['g'=>$x];
+        }
+        if($mode==='sel'){
+            foreach((array)($_POST['ts']??[]) as $x) $tg[]=['s'=>(int)$x];
+            if(in_array($m,['check','check_ms'],true)) foreach((array)($_POST['tc']??[]) as $x) $tg[]=['c'=>(int)$x];
+            if($net){
+                $ti=[];
+                foreach((array)($_POST['ti']??[]) as $x) if(preg_match('/^(\d+):\d+$/',(string)$x,$mx)){
+                    $tg[]=['i'=>(string)$x];
+                    $ti[$mx[1]]=1;
+                }
+                $tg=array_values(array_filter($tg,fn($y)=>!isset($y['s'])||!isset($ti[$y['s']])));
+            }
+            if(strpos($m,'hv_vm_')===0) foreach((array)($_POST['tv']??[]) as $x) if(preg_match('/^\d+:.+$/',(string)$x)) $tg[]=['v'=>(string)$x];
+        }
+        if(!isset($M[$m])||(!$ne&&!$nt&&!$nw&&!$ns&&!$ng)){
+            $_SESSION['flash']=t('Ogiltig regel – välj minst en kanal (e-post, Telegram eller webhook).','Invalid rule – select at least one channel (email, Telegram or webhook).');
+        }
+        elseif(in_array($mode,['sel','grp'],true)&&!$tg){
+            $_SESSION['flash']=t('Välj minst ett objekt, eller välj Alla.','Select at least one item, or choose All.');
+        }
+        else {
+            $lg=null;
+            if($m==='log_event'){
+                $lg=json_encode(['src'=>in_array($_POST['lg_src']??'',['trap','syslog'],true)?$_POST['lg_src']:'any','sev'=>max(0,min(7,(int)($_POST['lg_sev']??7))),'pat'=>mb_substr(trim((string)($_POST['lg_pat']??'')),0,200),'win'=>max(1,min(1440,(int)($_POST['lg_win']??10))),'fa'=>mb_substr(trim((string)($_POST['lg_fa']??'')),0,60),'fp'=>mb_substr(trim((string)($_POST['lg_fp']??'')),0,60),'fs'=>mb_substr(trim((string)($_POST['lg_fs']??'')),0,120),'fd'=>mb_substr(trim((string)($_POST['lg_fd']??'')),0,120),'fdp'=>mb_substr(trim((string)($_POST['lg_fdp']??'')),0,120),'grp'=>in_array($_POST['lg_grp']??'',['src','dst'],true)?$_POST['lg_grp']:'','cnt'=>in_array($_POST['lg_cnt']??'',['dport','dst','src'],true)?$_POST['lg_cnt']:'ev'],JSON_UNESCAPED_UNICODE);
+            }
+            $zk=[];
+            if($m==='zbx'){
+                $zc=catalog(true)['zabbix']??[];
+                foreach((array)($_POST['kinds']??[]) as $x) if(isset($zc[$x])) $zk[]=$x;
+            }
+            $s247=!empty($_POST['s_247'])?1:0;
+            $dy=array_unique(array_filter(str_split(preg_replace('/[^1-7]/','',implode('',(array)($_POST['days']??[]))))));
+            sort($dy);
+            $sd=implode('',$dy);
+            $sf=preg_match('/^\d{2}:\d{2}$/',(string)($_POST['s_from']??''))?$_POST['s_from'].':00':'00:00:00';
+            $st=preg_match('/^\d{2}:\d{2}$/',(string)($_POST['s_to']??''))?$_POST['s_to'].':00':'23:59:00';
+            if(!$s247&&$sd===''){
+                $_SESSION['flash']=t('Välj minst en dag för larmschemat, eller bocka i 24/7.','Select at least one day for the schedule, or tick 24/7.');
+                header('Location: alerts.php'.($rid?'?edit='.$rid:''));
+                exit;
+            }
+            $v=[$m,(float)($_POST['threshold']??0),($m==='log_event'?0:max(0,(int)($_POST['minutes']??0))),max(0,(int)($_POST['repeat_min']??0)),'',null,'',$ne,$nt,$nw,$ns,$ng,$tg?json_encode($tg):null,$m==='log_event'?$lg:($zk?implode(',',$zk):null),$s247,$s247?'1234567':$sd,$s247?'00:00:00':$sf,$s247?'23:59:00':$st];
+            if($rid) db()->prepare('UPDATE alert_rules SET metric=?,threshold=?,minutes=?,repeat_min=?,emails=?,server_id=?,iface=?,notify_email=?,notify_tg=?,notify_wh=?,notify_sms=?,notify_signal=?,targets=?,kinds=?,s_247=?,s_days=?,s_from=?,s_to=? WHERE id=?')->execute(array_merge($v,[$rid]));
+            else {
+                db()->prepare('INSERT INTO alert_rules(metric,threshold,minutes,repeat_min,emails,server_id,iface,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,kinds,s_247,s_days,s_from,s_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($v);
+                $rid=(int)db()->lastInsertId();
+            }
+            if($rid){
+                try{
+                    $rn=mb_substr(trim((string)($_POST['rname']??'')),0,100);
+                    db()->prepare('UPDATE alert_rules SET name=? WHERE id=?')->execute([$rn!==''?$rn:null,$rid]);
+                }catch(Throwable $e){}
+            }
+            if($rid){
+                try{
+                    db()->prepare('UPDATE alert_rules SET template_id=? WHERE id=?')->execute([(int)($_POST['tpl']??0)>0?(int)$_POST['tpl']:null,$rid]);
+                }catch(Throwable $e){}
+            }
+            if($rid&&isset($_POST['rgroup'])){
+                try{
+                    db()->prepare('UPDATE alert_rules SET group_id=? WHERE id=?')->execute([(int)$_POST['rgroup']>0?(int)$_POST['rgroup']:null,$rid]);
+                }catch(Throwable $e){}
+            }
+        }
+    }
+    if($a==='del') db()->prepare('DELETE FROM alert_rules WHERE id=?')->execute([$rid]);
+    if($a==='toggle') db()->prepare('UPDATE alert_rules SET enabled=1-enabled WHERE id=?')->execute([$rid]);
+    header('Location: alerts.php');
+    exit;
+}
 // ---- data for the lists
-$servers=db()->query('SELECT * FROM servers ORDER BY is_services,name')->fetchAll(); $ST=[];
-foreach($servers as $s){ $inf=json_decode((string)$s['info'],true)?:[]; $hn=trim((string)($inf['hostname']??'')); if($hn!==''&&!preg_match('/^\d+\.\d+\.\d+\.\d+$/',$hn)) $hn=explode('.',$hn)[0]; $ST[$s['id']]=$s['is_services']?t('Tjänster','Services'):(($s['hv_type']||$s['nw_type'])?($s['name']?:$s['host']):($hn!==''?$hn:($s['host']?:$s['name']))); }
-$cat=catalog(true); $checks=db()->query('SELECT * FROM server_checks ORDER BY server_id,id')->fetchAll(); $CK=[]; $svcOf=[];
-foreach($checks as $c){ $isv=!empty($servers)&&array_filter($servers,fn($s)=>$s['id']==$c['server_id']&&$s['is_services']); $CK[$c['id']]=$isv?(($c['target']?:'?').' – '.($cat[$c['source']][$c['kind']][0]??$c['kind'])):(($ST[$c['server_id']]??'?').' – '.$c['label']); }
-$nifs=db()->query('SELECT server_id,if_index,name,speed_mbps,oper FROM net_if ORDER BY server_id,name')->fetchAll(); $IFN=[]; foreach($nifs as $i) $IFN[$i['server_id'].':'.$i['if_index']]=($ST[$i['server_id']]??'?').' – '.$i['name'];
-$VMN=[]; foreach($servers as $s) if($s['hv_type']){ foreach((json_decode((string)$s['hv_data'],true)['vms']??[]) as $v) $VMN[$s['id'].':'.$v['k']]=$ST[$s['id']].' – '.$v['n']; }
-$ed=null; if(isset($_GET['edit'])&&is_admin()){ $q=db()->prepare('SELECT * FROM alert_rules WHERE id=?'); $q->execute([(int)$_GET['edit']]); $ed=$q->fetch()?:null; }
-$haIds=db()->query("SELECT DISTINCT server_id FROM server_checks WHERE source='ha'")->fetchAll(PDO::FETCH_COLUMN); $hasHa=(bool)$haIds; foreach($servers as $s){ if(strpos((string)$s['info'],'"ha":{')!==false){ $hasHa=true; break; } } if($hasHa||in_array($ed['metric']??'',['ha_state','ha_supported','ha_updates','ha_unavail'],true)){ $gk=t('Servrar','Servers'); $grp[$gk]=array_merge($grp[$gk],['ha_state','ha_supported','ha_updates','ha_unavail']); }
-$tg=$ed?rule_targets($ed,false):['all'=>true,'s'=>[],'c'=>[],'i'=>[],'v'=>[],'g'=>[]]; $emode=$ed&&!$tg['all']&&($tg['s']||$tg['c']||$tg['i']||$tg['v']); $gmode=$ed&&!$tg['all']&&!$emode&&$tg['g']; $DGL=dg_all();
-function sched_txt($r){ if(!array_key_exists('s_247',$r)||!empty($r['s_247'])) return '24/7'; $dn=[1=>t('Mån','Mon'),2=>t('Tis','Tue'),3=>t('Ons','Wed'),4=>t('Tors','Thu'),5=>t('Fre','Fri'),6=>t('Lör','Sat'),7=>t('Sön','Sun')]; $d=(string)$r['s_days'];
- $ds=$d==='1234567'?t('Alla dagar','Every day'):($d==='12345'?t('Mån–Fre','Mon–Fri'):($d==='67'?t('Lör–Sön','Sat–Sun'):implode(', ',array_map(fn($x)=>$dn[(int)$x]??'',str_split($d))))); $f=function($x){ $x=substr((string)$x,0,5); return setting('use24h','1')==='0'?date('g:i A',strtotime($x)):$x; }; return $ds.' '.$f($r['s_from']).'–'.$f($r['s_to']); }
-function rbtn($a,$id,$txt,$cls=''){ return '<form method="post">'.csrf_field().'<input type="hidden" name="a" value="'.$a.'"><input type="hidden" name="rid" value="'.$id.'"><button class="btn sm '.$cls.'">'.$txt.'</button></form>'; }
-function tsum($r,$ST,$CK,$IFN){ global $VMN,$DGL; $tg=rule_targets($r,false); if($tg['all']) return [t('Alla (även nya)','All (including new)'),'']; $p=[]; $n=[];
- if($tg['g']){ $gn=[]; foreach($DGL as $g) if(in_array((int)$g['id'],$tg['g'],true)) $gn[]=$g['name']; $p[]=count($tg['g']).' '.t('grupper','groups'); foreach($gn as $x) $n[]='['.$x.']'; }
- if($tg['s']){ $p[]=count($tg['s']).' '.(in_array($r['metric'],['check','check_ms'],true)?t('servrar (alla tjänster)','servers (all services)'):t('servrar','servers')); foreach($tg['s'] as $x) $n[]=$ST[$x]??$x; }
- if($tg['c']){ $p[]=count($tg['c']).' '.t('tjänster','services'); foreach($tg['c'] as $x) $n[]=$CK[$x]??$x; }
- if($tg['i']){ $p[]=count($tg['i']).' interface'; foreach($tg['i'] as $x) $n[]=$IFN[$x]??$x; }
- if($tg['v']){ $p[]=count($tg['v']).' VM'; foreach($tg['v'] as $x) $n[]=$VMN[$x]??$x; }
- return [implode(' + ',$p),implode(', ',$n)]; }
-function pbox($id,$for,$name,$emode,$list){ $name='mode_'.$id; $G=$GLOBALS['GHTML']??''; $gm=!empty($GLOBALS['gmode']); return '<div class="pickbox" id="'.$id.'" data-for="'.$for.'"><div class="modes"><label><input type="radio" name="'.$name.'" value="all"'.(($emode||$gm)?'':' checked').'> '.t('Alla (även nya)','All (including new)').'</label><label><input type="radio" name="'.$name.'" value="sel"'.($emode?' checked':'').'> '.t('Välj…','Select…').'</label>'.($G!==''?'<label><input type="radio" name="'.$name.'" value="grp"'.($gm?' checked':'').'> '.t('Enhetsgrupper','Device groups').'</label>':'').'</div><div class="pick"'.($emode?'':' style="display:none"').'>'.$list.'</div>'.($G!==''?'<div class="pickg"'.($gm?'':' style="display:none"').'>'.$G.'</div>':'').'</div>'; }
-$gp=setting('alerts_paused_until',''); $gpaused=$gp!==''&&(bool)db()->query('SELECT '.db()->quote($gp).'>NOW()')->fetchColumn();
-top(t('Larm','Alert')); flash(); ?>
+$servers=db()->query('SELECT * FROM servers ORDER BY is_services,name')->fetchAll();
+$ST=[];
+foreach($servers as $s){
+    $inf=json_decode((string)$s['info'],true)?:[];
+    $hn=trim((string)($inf['hostname']??''));
+    if($hn!==''&&!preg_match('/^\d+\.\d+\.\d+\.\d+$/',$hn)) $hn=explode('.',$hn)[0];
+    $ST[$s['id']]=$s['is_services']?t('Tjänster','Services'):(($s['hv_type']||$s['nw_type'])?($s['name']?:$s['host']):($hn!==''?$hn:($s['host']?:$s['name'])));
+}
+$cat=catalog(true);
+$checks=db()->query('SELECT * FROM server_checks ORDER BY server_id,id')->fetchAll();
+$CK=[];
+$svcOf=[];
+foreach($checks as $c){
+    $isv=!empty($servers)&&array_filter($servers,fn($s)=>$s['id']==$c['server_id']&&$s['is_services']);
+    $CK[$c['id']]=$isv?(($c['target']?:'?').' – '.($cat[$c['source']][$c['kind']][0]??$c['kind'])):(($ST[$c['server_id']]??'?').' – '.$c['label']);
+}
+$nifs=db()->query('SELECT server_id,if_index,name,speed_mbps,oper FROM net_if ORDER BY server_id,name')->fetchAll();
+$IFN=[];
+foreach($nifs as $i) $IFN[$i['server_id'].':'.$i['if_index']]=($ST[$i['server_id']]??'?').' – '.$i['name'];
+$VMN=[];
+foreach($servers as $s) if($s['hv_type']){
+    foreach((json_decode((string)$s['hv_data'],true)['vms']??[]) as $v) $VMN[$s['id'].':'.$v['k']]=$ST[$s['id']].' – '.$v['n'];
+}
+$ed=null;
+if(isset($_GET['edit'])&&is_admin()){
+    $q=db()->prepare('SELECT * FROM alert_rules WHERE id=?');
+    $q->execute([(int)$_GET['edit']]);
+    $ed=$q->fetch()?:null;
+}
+$haIds=db()->query("SELECT DISTINCT server_id FROM server_checks WHERE source='ha'")->fetchAll(PDO::FETCH_COLUMN);
+$hasHa=(bool)$haIds;
+foreach($servers as $s){
+    if(strpos((string)$s['info'],'"ha":{')!==false){
+        $hasHa=true;
+        break;
+    }
+}
+if($hasHa||in_array($ed['metric']??'',['ha_state','ha_supported','ha_updates','ha_unavail'],true)){
+    $gk=t('Servrar','Servers');
+    $grp[$gk]=array_merge($grp[$gk],['ha_state','ha_supported','ha_updates','ha_unavail']);
+}
+$tg=$ed?rule_targets($ed,false):['all'=>true,'s'=>[],'c'=>[],'i'=>[],'v'=>[],'g'=>[]];
+$emode=$ed&&!$tg['all']&&($tg['s']||$tg['c']||$tg['i']||$tg['v']);
+$gmode=$ed&&!$tg['all']&&!$emode&&$tg['g'];
+$DGL=dg_all();
+function sched_txt($r){
+    if(!array_key_exists('s_247',$r)||!empty($r['s_247'])) return '24/7';
+    $dn=[1=>t('Mån','Mon'),2=>t('Tis','Tue'),3=>t('Ons','Wed'),4=>t('Tors','Thu'),5=>t('Fre','Fri'),6=>t('Lör','Sat'),7=>t('Sön','Sun')];
+    $d=(string)$r['s_days'];
+    $ds=$d==='1234567'?t('Alla dagar','Every day'):($d==='12345'?t('Mån–Fre','Mon–Fri'):($d==='67'?t('Lör–Sön','Sat–Sun'):implode(', ',array_map(fn($x)=>$dn[(int)$x]??'',str_split($d)))));
+    $f=function($x){
+        $x=substr((string)$x,0,5);
+        return setting('use24h','1')==='0'?date('g:i A',strtotime($x)):$x;
+    };
+    return $ds.' '.$f($r['s_from']).'–'.$f($r['s_to']);
+}
+function rbtn($a,$id,$txt,$cls=''){
+    return '<form method="post">'.csrf_field().'<input type="hidden" name="a" value="'.$a.'"><input type="hidden" name="rid" value="'.$id.'"><button class="btn sm '.$cls.'">'.$txt.'</button></form>';
+}
+function tsum($r,$ST,$CK,$IFN){
+    global $VMN,$DGL;
+    $tg=rule_targets($r,false);
+    if($tg['all']) return [t('Alla (även nya)','All (including new)'),''];
+    $p=[];
+    $n=[];
+    if($tg['g']){
+        $gn=[];
+        foreach($DGL as $g) if(in_array((int)$g['id'],$tg['g'],true)) $gn[]=$g['name'];
+        $p[]=count($tg['g']).' '.t('grupper','groups');
+        foreach($gn as $x) $n[]='['.$x.']';
+    }
+    if($tg['s']){
+        $p[]=count($tg['s']).' '.(in_array($r['metric'],['check','check_ms'],true)?t('servrar (alla tjänster)','servers (all services)'):t('servrar','servers'));
+        foreach($tg['s'] as $x) $n[]=$ST[$x]??$x;
+    }
+    if($tg['c']){
+        $p[]=count($tg['c']).' '.t('tjänster','services');
+        foreach($tg['c'] as $x) $n[]=$CK[$x]??$x;
+    }
+    if($tg['i']){
+        $p[]=count($tg['i']).' interface';
+        foreach($tg['i'] as $x) $n[]=$IFN[$x]??$x;
+    }
+    if($tg['v']){
+        $p[]=count($tg['v']).' VM';
+        foreach($tg['v'] as $x) $n[]=$VMN[$x]??$x;
+    }
+    return [implode(' + ',$p),implode(', ',$n)];
+}
+function pbox($id,$for,$name,$emode,$list){
+    $name='mode_'.$id;
+    $G=$GLOBALS['GHTML']??'';
+    $gm=!empty($GLOBALS['gmode']);
+    return '<div class="pickbox" id="'.$id.'" data-for="'.$for.'"><div class="modes"><label><input type="radio" name="'.$name.'" value="all"'.(($emode||$gm)?'':' checked').'> '.t('Alla (även nya)','All (including new)').'</label><label><input type="radio" name="'.$name.'" value="sel"'.($emode?' checked':'').'> '.t('Välj…','Select…').'</label>'.($G!==''?'<label><input type="radio" name="'.$name.'" value="grp"'.($gm?' checked':'').'> '.t('Enhetsgrupper','Device groups').'</label>':'').'</div><div class="pick"'.($emode?'':' style="display:none"').'>'.$list.'</div>'.($G!==''?'<div class="pickg"'.($gm?'':' style="display:none"').'>'.$G.'</div>':'').'</div>';
+}
+$gp=setting('alerts_paused_until','');
+$gpaused=$gp!==''&&(bool)db()->query('SELECT '.db()->quote($gp).'>NOW()')->fetchColumn();
+top(t('Larm','Alert'));
+flash();?>
 <h2><?= t('Larm','Alert') ?></h2>
 <?php alert_tabs('rules'); ?>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?>

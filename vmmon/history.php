@@ -1,13 +1,57 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user();
-$v=in_array($_GET['v']??'',['svc','srv','evt','log'])?$_GET['v']:'alerts'; if($v==='log'||(($_POST['a']??'')==='map')){ require __DIR__.'/history_log.php'; exit; }
-function fmt_dur($s){ if($s===null) return '–'; $s=(int)$s; if($s<60) return $s.' s'; if($s<3600) return floor($s/60).' min'; if($s<86400) return floor($s/3600).' h '.floor($s%3600/60).' min'; return floor($s/86400).' '.t('d','d').' '.floor($s%86400/3600).' h'; }
-if($v==='evt'){ // All warning/critical events with the reason a notification was (not) sent
- $fs=($_GET['sev']??'')==='critical'?'critical':(($_GET['sev']??'')==='warning'?'warning':''); $fn=in_array($_GET['nt']??'',['0','1'],true)?$_GET['nt']:''; $fq=trim((string)($_GET['q']??'')); $fd=max(1,min(365,(int)($_GET['d']??7))); $LIMe=500;
- $w=['started>=NOW()-INTERVAL '.$fd.' DAY']; $p=[]; if($fs){ $w[]='sev=?'; $p[]=$fs; } if($fn!==''){ $w[]='notified=?'; $p[]=(int)$fn; } if($fq!==''){ $w[]='(server_name LIKE ? OR kind LIKE ? OR detail LIKE ? OR reason LIKE ?)'; for($i=0;$i<4;$i++) $p[]='%'.$fq.'%'; }
- $wh=' WHERE '.implode(' AND ',$w); $rows=[]; $tot=0; $err='';
- try{ $c=db()->prepare('SELECT COUNT(*) FROM alert_events'.$wh); $c->execute($p); $tot=(int)$c->fetchColumn(); $q=db()->prepare('SELECT *,TIMESTAMPDIFF(SECOND,started,NOW()) age FROM alert_events'.$wh.' ORDER BY id DESC LIMIT '.$LIMe); $q->execute($p); $rows=$q->fetchAll(); }catch(Throwable $e){ $err=t('Tabellen alert_events saknas – kör sql/3.17.sql','Table alert_events is missing – run sql/3.17.sql'); }
- $KL=metric_labels();
- top(t('Historik','History')); ?>
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+$v=in_array($_GET['v']??'',['svc','srv','evt','log'])?$_GET['v']:'alerts';
+if($v==='log'||(($_POST['a']??'')==='map')){
+    require __DIR__.'/history_log.php';
+    exit;
+}
+function fmt_dur($s){
+    if($s===null) return '–';
+    $s=(int)$s;
+    if($s<60) return $s.' s';
+    if($s<3600) return floor($s/60).' min';
+    if($s<86400) return floor($s/3600).' h '.floor($s%3600/60).' min';
+    return floor($s/86400).' '.t('d','d').' '.floor($s%86400/3600).' h';
+}
+if($v==='evt'){
+    // All warning/critical events with the reason a notification was (not) sent
+    $fs=($_GET['sev']??'')==='critical'?'critical':(($_GET['sev']??'')==='warning'?'warning':'');
+    $fn=in_array($_GET['nt']??'',['0','1'],true)?$_GET['nt']:'';
+    $fq=trim((string)($_GET['q']??''));
+    $fd=max(1,min(365,(int)($_GET['d']??7)));
+    $LIMe=500;
+    $w=['started>=NOW()-INTERVAL '.$fd.' DAY'];
+    $p=[];
+    if($fs){
+        $w[]='sev=?';
+        $p[]=$fs;
+    }
+    if($fn!==''){
+        $w[]='notified=?';
+        $p[]=(int)$fn;
+    }
+    if($fq!==''){
+        $w[]='(server_name LIKE ? OR kind LIKE ? OR detail LIKE ? OR reason LIKE ?)';
+        for($i=0;$i<4;$i++) $p[]='%'.$fq.'%';
+    }
+    $wh=' WHERE '.implode(' AND ',$w);
+    $rows=[];
+    $tot=0;
+    $err='';
+    try{
+        $c=db()->prepare('SELECT COUNT(*) FROM alert_events'.$wh);
+        $c->execute($p);
+        $tot=(int)$c->fetchColumn();
+        $q=db()->prepare('SELECT *,TIMESTAMPDIFF(SECOND,started,NOW()) age FROM alert_events'.$wh.' ORDER BY id DESC LIMIT '.$LIMe);
+        $q->execute($p);
+        $rows=$q->fetchAll();
+    }catch(Throwable $e){
+        $err=t('Tabellen alert_events saknas – kör sql/3.17.sql','Table alert_events is missing – run sql/3.17.sql');
+    }
+    $KL=metric_labels();
+    top(t('Historik','History'));?>
 <h2><?= t('Historik','History') ?></h2>
 <?php hist_tabs($v); ?>
 <form method="get" class="card hf"><input type="hidden" name="v" value="evt">

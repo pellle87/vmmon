@@ -1,17 +1,87 @@
-<?php require 'config.php'; require 'lib.php'; need_login(true); track_user(); csrf_check();
-function can_lose_admin($id){ $q=db()->prepare('SELECT role FROM users WHERE id=?'); $q->execute([$id]); $t=$q->fetch(); if(!$t||$t['role']!=='admin') return true; $n=db()->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0 AND id<>?"); $n->execute([$id]); return (int)$n->fetchColumn()>0; }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $uid=(int)($_POST['id']??0); $me=(int)$_SESSION['u']['id']; $lock=t('Du kan inte ta bort den sista aktiva administratören.','You cannot remove the last active administrator.');
- if($a==='add'&&strlen($_POST['p'])>=8) try{ db()->prepare('INSERT INTO users(username,email,password_hash,role,lang) VALUES(?,?,?,?,?)')->execute([trim($_POST['u']),trim($_POST['e']),password_hash($_POST['p'],PASSWORD_DEFAULT),$_POST['r']==='admin'?'admin':'user','en']); applog('info','auth','User created: '.trim($_POST['u']).' ('.($_POST['r']==='admin'?'admin':'user').')'); }catch(Exception $e){}
- if($a==='del'){ if($uid===$me) $_SESSION['flash']=t('Du kan inte ta bort dig själv.','You cannot delete yourself.'); elseif(!can_lose_admin($uid)) $_SESSION['flash']=$lock; else { $un=db()->prepare('SELECT username FROM users WHERE id=?'); $un->execute([$uid]); $un=$un->fetchColumn(); db()->prepare('DELETE FROM users WHERE id=?')->execute([$uid]); applog('warning','auth','User deleted: '.$un); } }
- if($a==='pw'){ if(strlen($_POST['p']??'')>=8){ db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($_POST['p'],PASSWORD_DEFAULT),$uid]); $_SESSION['flash']=t('Lösenordet ändrades.','Password changed.'); applog('info','auth','Password changed for user id '.$uid); } else $_SESSION['flash']=t('Lösenordet måste vara minst 8 tecken.','The password must be at least 8 characters.'); }
- if($a==='role'&&$uid===$me) $_SESSION['flash']=t('Du kan inte ändra din egen roll.','You cannot change your own role.');
- elseif($a==='role'){ $r=($_POST['r']??'')==='admin'?'admin':'user'; if($r==='user'&&!can_lose_admin($uid)) $_SESSION['flash']=$lock; else { db()->prepare('UPDATE users SET role=? WHERE id=?')->execute([$r,$uid]); $_SESSION['flash']=t('Rollen ändrades.','Role changed.'); applog('info','auth','Role changed for user id '.$uid.' → '.$r); } }
- if($a==='unlock'){ try{ db()->prepare('UPDATE users SET locked_until=NULL WHERE id=?')->execute([$uid]); db()->prepare('DELETE FROM login_fail WHERE user_id=?')->execute([$uid]); }catch(Throwable $e){} $_SESSION['flash']=t('Kontot är upplåst.','Account unlocked.'); applog('info','auth','Account unlocked, id '.$uid); }
- if($a==='totp_reset'){ try{ db()->prepare('UPDATE users SET totp_secret=NULL,totp_enabled=0,totp_recovery=NULL,totp_last=NULL WHERE id=?')->execute([$uid]); db()->prepare('DELETE FROM user_passkeys WHERE user_id=?')->execute([$uid]); td_clear($uid); }catch(Throwable $e){} $_SESSION['flash']=t('Tvåstegsverifieringen återställdes.','Two-step verification was reset.'); applog('warning','auth','2FA reset by admin for user id '.$uid); }
- if($a==='toggle'){ $q=db()->prepare('SELECT disabled FROM users WHERE id=?'); $q->execute([$uid]); $d=$q->fetchColumn();
-  if($uid===$me) $_SESSION['flash']=t('Du kan inte inaktivera dig själv.','You cannot disable yourself.'); elseif($d==0&&!can_lose_admin($uid)) $_SESSION['flash']=$lock; else { db()->prepare('UPDATE users SET disabled=1-disabled,logged_in=0 WHERE id=?')->execute([$uid]); applog('info','auth','User enabled/disabled, id '.$uid); } }
- header('Location: users.php');exit; }
-top(t('Användare','Users')); flash(); ?>
+<?php require 'config.php';
+require 'lib.php';
+need_login(true);
+track_user();
+csrf_check();
+function can_lose_admin($id){
+    $q=db()->prepare('SELECT role FROM users WHERE id=?');
+    $q->execute([$id]);
+    $t=$q->fetch();
+    if(!$t||$t['role']!=='admin') return true;
+    $n=db()->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0 AND id<>?");
+    $n->execute([$id]);
+    return (int)$n->fetchColumn()>0;
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $uid=(int)($_POST['id']??0);
+    $me=(int)$_SESSION['u']['id'];
+    $lock=t('Du kan inte ta bort den sista aktiva administratören.','You cannot remove the last active administrator.');
+    if($a==='add'&&strlen($_POST['p'])>=8) try{
+        db()->prepare('INSERT INTO users(username,email,password_hash,role,lang) VALUES(?,?,?,?,?)')->execute([trim($_POST['u']),trim($_POST['e']),password_hash($_POST['p'],PASSWORD_DEFAULT),$_POST['r']==='admin'?'admin':'user','en']);
+        applog('info','auth','User created: '.trim($_POST['u']).' ('.($_POST['r']==='admin'?'admin':'user').')');
+    }catch(Exception $e){}
+    if($a==='del'){
+        if($uid===$me) $_SESSION['flash']=t('Du kan inte ta bort dig själv.','You cannot delete yourself.');
+        elseif(!can_lose_admin($uid)) $_SESSION['flash']=$lock;
+        else {
+            $un=db()->prepare('SELECT username FROM users WHERE id=?');
+            $un->execute([$uid]);
+            $un=$un->fetchColumn();
+            db()->prepare('DELETE FROM users WHERE id=?')->execute([$uid]);
+            applog('warning','auth','User deleted: '.$un);
+        }
+    }
+    if($a==='pw'){
+        if(strlen($_POST['p']??'')>=8){
+            db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($_POST['p'],PASSWORD_DEFAULT),$uid]);
+            $_SESSION['flash']=t('Lösenordet ändrades.','Password changed.');
+            applog('info','auth','Password changed for user id '.$uid);
+        } else $_SESSION['flash']=t('Lösenordet måste vara minst 8 tecken.','The password must be at least 8 characters.');
+    }
+    if($a==='role'&&$uid===$me) $_SESSION['flash']=t('Du kan inte ändra din egen roll.','You cannot change your own role.');
+    elseif($a==='role'){
+        $r=($_POST['r']??'')==='admin'?'admin':'user';
+        if($r==='user'&&!can_lose_admin($uid)) $_SESSION['flash']=$lock;
+        else {
+            db()->prepare('UPDATE users SET role=? WHERE id=?')->execute([$r,$uid]);
+            $_SESSION['flash']=t('Rollen ändrades.','Role changed.');
+            applog('info','auth','Role changed for user id '.$uid.' → '.$r);
+        }
+    }
+    if($a==='unlock'){
+        try{
+            db()->prepare('UPDATE users SET locked_until=NULL WHERE id=?')->execute([$uid]);
+            db()->prepare('DELETE FROM login_fail WHERE user_id=?')->execute([$uid]);
+        }catch(Throwable $e){}
+        $_SESSION['flash']=t('Kontot är upplåst.','Account unlocked.');
+        applog('info','auth','Account unlocked, id '.$uid);
+    }
+    if($a==='totp_reset'){
+        try{
+            db()->prepare('UPDATE users SET totp_secret=NULL,totp_enabled=0,totp_recovery=NULL,totp_last=NULL WHERE id=?')->execute([$uid]);
+            db()->prepare('DELETE FROM user_passkeys WHERE user_id=?')->execute([$uid]);
+            td_clear($uid);
+        }catch(Throwable $e){}
+        $_SESSION['flash']=t('Tvåstegsverifieringen återställdes.','Two-step verification was reset.');
+        applog('warning','auth','2FA reset by admin for user id '.$uid);
+    }
+    if($a==='toggle'){
+        $q=db()->prepare('SELECT disabled FROM users WHERE id=?');
+        $q->execute([$uid]);
+        $d=$q->fetchColumn();
+        if($uid===$me) $_SESSION['flash']=t('Du kan inte inaktivera dig själv.','You cannot disable yourself.');
+        elseif($d==0&&!can_lose_admin($uid)) $_SESSION['flash']=$lock;
+        else {
+            db()->prepare('UPDATE users SET disabled=1-disabled,logged_in=0 WHERE id=?')->execute([$uid]);
+            applog('info','auth','User enabled/disabled, id '.$uid);
+        }
+    }
+    header('Location: users.php');
+    exit;
+}
+top(t('Användare','Users'));
+flash();?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs('users'); ?>
 <form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="add">

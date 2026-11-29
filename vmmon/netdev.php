@@ -1,13 +1,53 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-$id=(int)($_GET['id']??0); $st=db()->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL'); $st->execute([$id]); $srv=$st->fetch(); if(!$srv){ header('Location: network.php'); exit; }
-$TY=nw_types(true); $RO=nw_roles(true); $isst=nw_is_st($srv['nw_role']);
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; if(server_box_post($id)){ header('Location: '.$_SERVER['REQUEST_URI']);exit; } if_post($id); nw_post($id); checks_post($id);
- if($a==='poll'){ $r=poll_network($srv); $_SESSION['flash']=$r['ok']?'✔ '.t('Uppdaterad.','Updated.'):'✖ '.$r['error']; }
- header("Location: netdev.php?id=$id");exit; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
+$id=(int)($_GET['id']??0);
+$st=db()->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL');
+$st->execute([$id]);
+$srv=$st->fetch();
+if(!$srv){
+    header('Location: network.php');
+    exit;
+}
+$TY=nw_types(true);
+$RO=nw_roles(true);
+$isst=nw_is_st($srv['nw_role']);
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    if(server_box_post($id)){
+        header('Location: '.$_SERVER['REQUEST_URI']);
+        exit;
+    }
+    if_post($id);
+    nw_post($id);
+    checks_post($id);
+    if($a==='poll'){
+        $r=poll_network($srv);
+        $_SESSION['flash']=$r['ok']?'✔ '.t('Uppdaterad.','Updated.'):'✖ '.$r['error'];
+    }
+    header("Location: netdev.php?id=$id");
+    exit;
+}
 $d=json_decode((string)$srv['nw_data'],true)?:[];
-function upt($s){ $s=(int)$s; if($s<=0) return '–'; $dd=floor($s/86400); return ($dd?$dd.'d ':'').floor($s%86400/3600).'h '.floor($s%3600/60).'m'; }
-$pg=db()->prepare("SELECT last_status FROM server_checks WHERE server_id=? AND kind='ping' LIMIT 1"); $pg->execute([$id]); $ping=$pg->fetchColumn();
-$ptitle=srv_title($srv); tc_auto_start('netdev'); top($ptitle); flash(); ?>
+function upt($s){
+    $s=(int)$s;
+    if($s<=0) return '–';
+    $dd=floor($s/86400);
+    return ($dd?$dd.'d ':'').floor($s%86400/3600).'h '.floor($s%3600/60).'m';
+}
+$pg=db()->prepare("SELECT last_status FROM server_checks WHERE server_id=? AND kind='ping' LIMIT 1");
+$pg->execute([$id]);
+$ping=$pg->fetchColumn();
+$ptitle=srv_title($srv);
+tc_auto_start('netdev');
+top($ptitle);
+flash();?>
 <h2><?= dev_icon_html($srv,[],$d['model']??'') ?><?= h($ptitle) ?></h2>
 <?php server_box($srv); ?>
 <?php $tp=$d['temps']??[]; $rows=[[t('Typ','Type'),$isst?($TY[$srv['nw_type']]??''):(($RO[$srv['nw_role']]??'').' · '.($TY[$srv['nw_type']]??''))],[t('Modell','Model'),$d['model']??null],[t('Adress','Address'),$srv['host']],['Hostname',$d['hostname']??null],[t('Serienummer','Serial number'),$d['serial']??null],['Ping',$ping?:null],['SNMP',$srv['nw_status']?$srv['nw_status'].($srv['nw_error']?' – '.$srv['nw_error']:''):null],['CPU',isset($d['cpu'])?$d['cpu'].' %':null],[t('Minne','Memory'),isset($d['mem'])?$d['mem'].' %':null],[t('Temperatur','Temperature'),isset($d['temp'])?round($d['temp']).' °C':null],[t('Effekt','Power draw'),isset($d['watts'])?round($d['watts']).' W':null],['Uptime',!empty($d['uptime'])?upt($d['uptime']):null],['PoE',!empty($d['poe']['use'])?round($d['poe']['use']).(!empty($d['poe']['bud'])?' / '.round($d['poe']['bud']):'').' W':null],[t('Plats','Location'),$d['location']??null],[t('Kontakt','Contact'),$d['contact']??null],[t('Beskrivning','Description'),$d['descr']??null],[t('Kommentar','Comment'),$srv['comment']??null]];

@@ -1,20 +1,72 @@
 <?php // History -> Firewall, summary: daily totals from the table log_fw_daily (filled by the receiver in real time, independent of how long the raw log is kept).
-require_once __DIR__.'/config.php'; require_once __DIR__.'/lib.php';
-if(!function_exists('top')||!isset($_SESSION['u'])){ http_response_code(403); exit; }
-$dv=function($k,$d){ $s=trim((string)($_GET[$k]??'')); return preg_match('/^\d{4}-\d{2}-\d{2}$/',$s)&&strtotime($s)!==false?$s:$d; };
-$from=$dv('from',date('Y-m-d',time()-6*86400)); $to=$dv('to',date('Y-m-d')); if($from>$to){ $x=$from; $from=$to; $to=$x; }
-$fd=trim((string)($_GET['dev']??'')); $fa=in_array($_GET['act']??'block',['block','pass','all'],true)?($_GET['act']??'block'):'block';
-$w=['day>=?','day<=?']; $p=[$from,$to]; if($fd==='u') $w[]='server_id=0'; elseif(ctype_digit($fd)&&$fd!==''){ $w[]='server_id=?'; $p[]=(int)$fd; }
-$wh=' WHERE '.implode(' AND ',$w); $wa=$wh; $pa=$p; if($fa!=='all'){ $wa.=' AND act=?'; $pa[]=$fa; }
-$err=''; $days=[]; $tops=[]; $devs=[]; $any=false;
-try{ $devs=db()->query('SELECT id,name FROM servers WHERE is_services=0 ORDER BY name')->fetchAll();
- $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act ORDER BY day DESC'); $q->execute($p); foreach($q->fetchAll() as $r){ $days[$r['day']][$r['act']]=(int)$r['c']; }
- foreach(['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'] as $k=>$col){ $g=$k==='dport'?'proto,dport':$k; $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".($k==='rule'?"rule<>''":($k==='dport'?'dport>0':"$k<>''"))." GROUP BY $g ORDER BY c DESC LIMIT 15"); $q->execute($pa); $tops[$k]=$q->fetchAll(); }
- $any=(bool)db()->query('SELECT 1 FROM log_fw_daily LIMIT 1')->fetchColumn();
-}catch(Throwable $e){ $err=t('Tabellen log_fw_daily saknas – kör den senaste SQL-filen under fliken Uppdatera.','The table log_fw_daily is missing – run the latest SQL file on the Update tab.'); }
-function ls_link($k,$v,$from,$to,$fd,$fa){ $q=['from'=>$from.'T00:00','to'=>$to.'T23:59']; if($fd!=='') $q['dev']=$fd; if($fa!=='all') $q['act']=$fa;
- if($k==='dport'){ [$pr,$po]=explode('/',$v,2)+['','']; if($pr!=='') $q['proto']=$pr; $q['dport']=$po; } else $q[$k]=$v; return 'syslog.php?'.http_build_query($q); }
-top('Syslog'); flash(); ?>
+require_once __DIR__.'/config.php';
+require_once __DIR__.'/lib.php';
+if(!function_exists('top')||!isset($_SESSION['u'])){
+    http_response_code(403);
+    exit;
+}
+$dv=function($k,$d){
+    $s=trim((string)($_GET[$k]??''));
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/',$s)&&strtotime($s)!==false?$s:$d;
+};
+$from=$dv('from',date('Y-m-d',time()-6*86400));
+$to=$dv('to',date('Y-m-d'));
+if($from>$to){
+    $x=$from;
+    $from=$to;
+    $to=$x;
+}
+$fd=trim((string)($_GET['dev']??''));
+$fa=in_array($_GET['act']??'block',['block','pass','all'],true)?($_GET['act']??'block'):'block';
+$w=['day>=?','day<=?'];
+$p=[$from,$to];
+if($fd==='u') $w[]='server_id=0';
+elseif(ctype_digit($fd)&&$fd!==''){
+    $w[]='server_id=?';
+    $p[]=(int)$fd;
+}
+$wh=' WHERE '.implode(' AND ',$w);
+$wa=$wh;
+$pa=$p;
+if($fa!=='all'){
+    $wa.=' AND act=?';
+    $pa[]=$fa;
+}
+$err='';
+$days=[];
+$tops=[];
+$devs=[];
+$any=false;
+try{
+    $devs=db()->query('SELECT id,name FROM servers WHERE is_services=0 ORDER BY name')->fetchAll();
+    $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act ORDER BY day DESC');
+    $q->execute($p);
+    foreach($q->fetchAll() as $r){
+        $days[$r['day']][$r['act']]=(int)$r['c'];
+    }
+    foreach(['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'] as $k=>$col){
+        $g=$k==='dport'?'proto,dport':$k;
+        $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".($k==='rule'?"rule<>''":($k==='dport'?'dport>0':"$k<>''"))." GROUP BY $g ORDER BY c DESC LIMIT 15");
+        $q->execute($pa);
+        $tops[$k]=$q->fetchAll();
+    }
+    $any=(bool)db()->query('SELECT 1 FROM log_fw_daily LIMIT 1')->fetchColumn();
+}catch(Throwable $e){
+    $err=t('Tabellen log_fw_daily saknas – kör den senaste SQL-filen under fliken Uppdatera.','The table log_fw_daily is missing – run the latest SQL file on the Update tab.');
+}
+function ls_link($k,$v,$from,$to,$fd,$fa){
+    $q=['from'=>$from.'T00:00','to'=>$to.'T23:59'];
+    if($fd!=='') $q['dev']=$fd;
+    if($fa!=='all') $q['act']=$fa;
+    if($k==='dport'){
+        [$pr,$po]=explode('/',$v,2)+['',''];
+        if($pr!=='') $q['proto']=$pr;
+        $q['dport']=$po;
+    } else $q[$k]=$v;
+    return 'syslog.php?'.http_build_query($q);
+}
+top('Syslog');
+flash();?>
 <h2>Syslog</h2>
 <div class="rngn"><a class="btn sm" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm on" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
 <p class="mut"><?= t('Dygnssummor av brandväggstrafik (pass och block) som mottagaren räknar upp löpande. Räknas även när "spara inte pass" är på, och finns kvar länge efter att råloggen rensats. Siffrorna börjar räknas från den dag uppdateringen installerades. Klicka på ett värde för att se råloggraderna.','Daily totals of firewall traffic (pass and block) counted continuously by the receiver. Pass traffic is counted even when "do not store pass" is on, and the totals remain long after the raw log is cleaned. Counting starts the day the update was installed. Click a value to see the raw log lines.') ?></p>

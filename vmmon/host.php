@@ -1,13 +1,62 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-$id=(int)($_GET['id']??0); $st=db()->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL'); $st->execute([$id]); $srv=$st->fetch(); if(!$srv){ header('Location: hosts.php'); exit; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
+$id=(int)($_GET['id']??0);
+$st=db()->prepare('SELECT * FROM servers WHERE id=? AND hv_type IS NOT NULL');
+$st->execute([$id]);
+$srv=$st->fetch();
+if(!$srv){
+    header('Location: hosts.php');
+    exit;
+}
 $TY=['proxmox'=>'Proxmox VE','vmware'=>'VMware ESXi','hyperv'=>'Hyper-V'];
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; if(server_box_post($id)){ header('Location: '.$_SERVER['REQUEST_URI']);exit; } if_post($id); checks_post($id);
- if($a==='toggle_vm'||$a==='toggle_st'||$a==='toggle_node'){ $hh=json_decode((string)$srv['hv_hidden'],true)?:[]; $f=$a==='toggle_vm'?'vms':($a==='toggle_node'?'nodes':'st'); $k=(string)($_POST['key']??''); $l=$hh[$f]??[]; $i=array_search($k,$l,true); if($i===false) $l[]=$k; else array_splice($l,$i,1); $hh[$f]=array_values($l); db()->prepare('UPDATE servers SET hv_hidden=? WHERE id=?')->execute([json_encode($hh),$id]); }
- if($a==='poll'){ $r=poll_host($srv); $_SESSION['flash']=$r['ok']?'✔ '.t('Uppdaterad.','Updated.'):'✖ '.$r['error']; }
- header("Location: host.php?id=$id");exit; }
-$d=json_decode((string)$srv['hv_data'],true)?:[]; $hh=json_decode((string)($srv['hv_hidden']??''),true)?:[]; $GMM=guest_mem_map(); $vms=$d['vms']??[]; $run=count(array_filter($vms,fn($x)=>in_array($x['state']??'',['running','poweredon'],true)));
-function upt($s){ $s=(int)$s; if($s<=0) return '–'; $dd=floor($s/86400); return ($dd?$dd.'d ':'').floor($s%86400/3600).'h '.floor($s%3600/60).'m'; }
-$ptitle=srv_title($srv); tc_auto_start('host'); top($ptitle); flash(); ?>
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    if(server_box_post($id)){
+        header('Location: '.$_SERVER['REQUEST_URI']);
+        exit;
+    }
+    if_post($id);
+    checks_post($id);
+    if($a==='toggle_vm'||$a==='toggle_st'||$a==='toggle_node'){
+        $hh=json_decode((string)$srv['hv_hidden'],true)?:[];
+        $f=$a==='toggle_vm'?'vms':($a==='toggle_node'?'nodes':'st');
+        $k=(string)($_POST['key']??'');
+        $l=$hh[$f]??[];
+        $i=array_search($k,$l,true);
+        if($i===false) $l[]=$k;
+        else array_splice($l,$i,1);
+        $hh[$f]=array_values($l);
+        db()->prepare('UPDATE servers SET hv_hidden=? WHERE id=?')->execute([json_encode($hh),$id]);
+    }
+    if($a==='poll'){
+        $r=poll_host($srv);
+        $_SESSION['flash']=$r['ok']?'✔ '.t('Uppdaterad.','Updated.'):'✖ '.$r['error'];
+    }
+    header("Location: host.php?id=$id");
+    exit;
+}
+$d=json_decode((string)$srv['hv_data'],true)?:[];
+$hh=json_decode((string)($srv['hv_hidden']??''),true)?:[];
+$GMM=guest_mem_map();
+$vms=$d['vms']??[];
+$run=count(array_filter($vms,fn($x)=>in_array($x['state']??'',['running','poweredon'],true)));
+function upt($s){
+    $s=(int)$s;
+    if($s<=0) return '–';
+    $dd=floor($s/86400);
+    return ($dd?$dd.'d ':'').floor($s%86400/3600).'h '.floor($s%3600/60).'m';
+}
+$ptitle=srv_title($srv);
+tc_auto_start('host');
+top($ptitle);
+flash();?>
 <h2><?= dev_icon_html($srv,[],'') ?><?= h($ptitle) ?></h2>
 <?php server_box($srv); ?>
 <?php $rows=[[t('Typ','Type'),($TY[$srv['hv_type']]??'').(!empty($d['version'])?' '.$d['version']:'')],[t('Adress','Address'),$srv['host']],['Status',$srv['hv_status']?$srv['hv_status'].($srv['hv_error']?' – '.$srv['hv_error']:''):null],[t('Värdnamn','Hostname'),!empty($d['nodes'])?implode(', ',array_slice(array_column($d['nodes'],'n'),0,4)).(count($d['nodes'])>4?' +'.(count($d['nodes'])-4):''):null],[t('Kluster','Cluster'),!empty($d['cluster']['name'])?$d['cluster']['name'].(($d['cluster']['quorate']??null)===0?' ('.t('inget quorum','no quorum').')':''):null],[t('Noder','Nodes'),!empty($d['nodes'])?count($d['nodes']):null],[t('Virtuella maskiner','Virtual machines'),$vms?$run.' '.t('igång','running').' / '.count($vms).' '.t('totalt','total'):null],['CPU',isset($d['cpu'])?$d['cpu'].' %':null],[t('Minne','Memory'),isset($d['mem'])?$d['mem'].' % ('.gb($d['mem_u']??0).' / '.gb($d['mem_t']??0).')':null],[t('Kernel','Kernel'),(count($d['nodes']??[])===1)?($d['nodes'][0]['kernel']??null):null],[t('CPU-modell','CPU model'),(count($d['nodes']??[])===1&&!empty($d['nodes'][0]['model']))?$d['nodes'][0]['model'].(!empty($d['nodes'][0]['sockets'])?' – '.$d['nodes'][0]['sockets'].' '.t('socket','socket').($d['nodes'][0]['sockets']>1?'s':'').(!empty($d['nodes'][0]['cores'])?' × '.$d['nodes'][0]['cores'].' '.t('kärnor','cores'):'').(!empty($d['nodes'][0]['threads'])?' ('.$d['nodes'][0]['threads'].' '.t('trådar','threads').')':''):''):null],[t('Belastning','Load'),(count($d['nodes']??[])===1&&!empty($d['nodes'][0]['load']))?implode(' / ',array_map(function($x){ return number_format($x,2,'.',''); },$d['nodes'][0]['load'])):null],[t('Swap','Swap'),(count($d['nodes']??[])===1&&isset($d['nodes'][0]['swap_t']))?gb($d['nodes'][0]['swap']).' / '.gb($d['nodes'][0]['swap_t']):null],[t('Systemdisk','System disk'),(count($d['nodes']??[])===1&&isset($d['nodes'][0]['root_t']))?round($d['nodes'][0]['root']/$d['nodes'][0]['root_t']*100).' % ('.gb($d['nodes'][0]['root']).' / '.gb($d['nodes'][0]['root_t']).')':null],[t('Uptime','Uptime'),(count($d['nodes']??[])===1&&!empty($d['nodes'][0]['up']))?upt($d['nodes'][0]['up']):null],['Guest agent',isset($d['agent'])?$d['agent']['ok'].' / '.($d['agent']['ok']+$d['agent']['fail']).' VM'.($d['agent']['err']?' – '.$d['agent']['err']:''):null],[t('Kommentar','Comment'),$srv['comment']??null]];

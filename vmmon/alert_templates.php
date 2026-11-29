@@ -1,29 +1,112 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-$adm=is_admin(); $ok=true; $TL=[]; try{ db()->query('SELECT 1 FROM alert_templates LIMIT 1'); tpl_seed(); }catch(Throwable $e){ $ok=false; }
-$cut=function($k,$n){ return mb_substr(trim(str_replace("\r",'',(string)($_POST[$k]??''))),0,$n); };
-if($ok&&$_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; $id=(int)($_POST['id']??0); $pdo=db();
- if($a==='save'){ $nm=$cut('name',100); if($nm===''){ $_SESSION['flash']=t('Ange ett namn på mallen.','Enter a name for the template.'); header('Location: alert_templates.php'.($id?'?edit='.$id:'?new=1')); exit; }
-  $v=[$nm,$cut('subject',255),$cut('body',8000),$cut('sms',500)?:null,$cut('ok_subject',255)?:null,$cut('ok_body',8000)?:null];
-  if($id){ $pdo->prepare('UPDATE alert_templates SET name=?,subject=?,body=?,sms=?,ok_subject=?,ok_body=? WHERE id=?')->execute(array_merge($v,[$id])); }
-  else { $pdo->prepare('INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) VALUES(?,?,?,?,?,?)')->execute($v); }
-  $_SESSION['flash']=t('Mallen sparades.','Template saved.'); header('Location: alert_templates.php'); exit; }
- if($a==='copy'&&$id){ $pdo->prepare("INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) SELECT CONCAT(LEFT(name,90),' (copy)'),subject,body,sms,ok_subject,ok_body FROM alert_templates WHERE id=?")->execute([$id]); header('Location: alert_templates.php'); exit; }
- if($a==='del'&&$id){ $pdo->prepare('UPDATE alert_rules SET template_id=NULL WHERE template_id=?')->execute([$id]); $pdo->prepare('DELETE FROM alert_templates WHERE id=?')->execute([$id]); $_SESSION['flash']=t('Mallen togs bort. Regler som använde den använder nu standardtexten.','Template deleted. Rules that used it now use the default text.'); header('Location: alert_templates.php'); exit; }
- if($a==='pubu'){ $u=trim((string)($_POST['public_url']??'')); if($u===''||preg_match('~^https?://[^\s]+$~i',$u)) set_setting('public_url',rtrim($u,'/')); header('Location: alert_templates.php'); exit; }
- if($a==='test'){ $vv=tpl_sample((string)($_POST['name']??''),(string)($_POST['spk']??'')); $sub=trim(tpl_render($cut('subject',255),$vv)); $bd=tpl_render($cut('body',8000),$vv); $sm=trim($cut('sms',500)); $smt=$sm!==''?trim(tpl_render($sm,$vv)):mb_substr($sub.($bd!==''?' – '.str_replace("\n",' ',$bd):''),0,300); $sub='[TEST] '.$sub; $res=[];
-  if(!empty($_POST['n_email'])){ $e=send_mail(setting('alarm_contacts',''),$sub,$bd); $res[]='Email: '.($e?:'OK'); }
-  if(!empty($_POST['n_tg'])){ $e=tg_send('🧪 '.$sub."\n".$bd); $res[]='Telegram: '.($e?:'OK'); }
-  if(!empty($_POST['n_wh'])){ $e=wh_send(['event'=>'test','subject'=>$sub,'message'=>$bd,'time'=>date('c')],$sub."\n".$bd); $res[]='Webhook: '.($e?:'OK'); }
-  if(!empty($_POST['n_signal'])){ $e=signal_send($sub."\n".$bd); $res[]='Signal: '.($e?:'OK'); }
-  if(!empty($_POST['n_sms'])){ $e=sms_send('[TEST] '.$smt); $res[]='SMS: '.($e?:'OK'); }
-  $_SESSION['flash']=$res?t('Testmeddelande (med exempeldata): ','Test message (with sample data): ').implode(', ',$res):t('Välj minst en kanal för testet.','Pick at least one channel for the test.');
-  $_SESSION['tpl_draft']=['id'=>$id,'name'=>$cut('name',100),'subject'=>$cut('subject',255),'body'=>$cut('body',8000),'sms'=>$cut('sms',500),'ok_subject'=>$cut('ok_subject',255),'ok_body'=>$cut('ok_body',8000)]; header('Location: alert_templates.php?'.($id?'edit='.$id:'new=1')); exit; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
 }
-$ed=null; $isNew=!empty($_GET['new']); $eid=(int)($_GET['edit']??0);
-if($ok&&$eid){ $q=db()->prepare('SELECT * FROM alert_templates WHERE id=?'); $q->execute([$eid]); $ed=$q->fetch()?:null; }
-$dr=$_SESSION['tpl_draft']??null; unset($_SESSION['tpl_draft']); if($dr&&(int)$dr['id']===($ed?(int)$ed['id']:0)&&($ed||$isNew)) $ed=array_merge($ed?:[],$dr);
+$adm=is_admin();
+$ok=true;
+$TL=[];
+try{
+    db()->query('SELECT 1 FROM alert_templates LIMIT 1');
+    tpl_seed();
+}catch(Throwable $e){
+    $ok=false;
+}
+$cut=function($k,$n){
+    return mb_substr(trim(str_replace("\r",'',(string)($_POST[$k]??''))),0,$n);
+};
+if($ok&&$_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    $id=(int)($_POST['id']??0);
+    $pdo=db();
+    if($a==='save'){
+        $nm=$cut('name',100);
+        if($nm===''){
+            $_SESSION['flash']=t('Ange ett namn på mallen.','Enter a name for the template.');
+            header('Location: alert_templates.php'.($id?'?edit='.$id:'?new=1'));
+            exit;
+        }
+        $v=[$nm,$cut('subject',255),$cut('body',8000),$cut('sms',500)?:null,$cut('ok_subject',255)?:null,$cut('ok_body',8000)?:null];
+        if($id){
+            $pdo->prepare('UPDATE alert_templates SET name=?,subject=?,body=?,sms=?,ok_subject=?,ok_body=? WHERE id=?')->execute(array_merge($v,[$id]));
+        }
+        else {
+            $pdo->prepare('INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) VALUES(?,?,?,?,?,?)')->execute($v);
+        }
+        $_SESSION['flash']=t('Mallen sparades.','Template saved.');
+        header('Location: alert_templates.php');
+        exit;
+    }
+    if($a==='copy'&&$id){
+        $pdo->prepare("INSERT INTO alert_templates(name,subject,body,sms,ok_subject,ok_body) SELECT CONCAT(LEFT(name,90),' (copy)'),subject,body,sms,ok_subject,ok_body FROM alert_templates WHERE id=?")->execute([$id]);
+        header('Location: alert_templates.php');
+        exit;
+    }
+    if($a==='del'&&$id){
+        $pdo->prepare('UPDATE alert_rules SET template_id=NULL WHERE template_id=?')->execute([$id]);
+        $pdo->prepare('DELETE FROM alert_templates WHERE id=?')->execute([$id]);
+        $_SESSION['flash']=t('Mallen togs bort. Regler som använde den använder nu standardtexten.','Template deleted. Rules that used it now use the default text.');
+        header('Location: alert_templates.php');
+        exit;
+    }
+    if($a==='pubu'){
+        $u=trim((string)($_POST['public_url']??''));
+        if($u===''||preg_match('~^https?://[^\s]+$~i',$u)) set_setting('public_url',rtrim($u,'/'));
+        header('Location: alert_templates.php');
+        exit;
+    }
+    if($a==='test'){
+        $vv=tpl_sample((string)($_POST['name']??''),(string)($_POST['spk']??''));
+        $sub=trim(tpl_render($cut('subject',255),$vv));
+        $bd=tpl_render($cut('body',8000),$vv);
+        $sm=trim($cut('sms',500));
+        $smt=$sm!==''?trim(tpl_render($sm,$vv)):mb_substr($sub.($bd!==''?' – '.str_replace("\n",' ',$bd):''),0,300);
+        $sub='[TEST] '.$sub;
+        $res=[];
+        if(!empty($_POST['n_email'])){
+            $e=send_mail(setting('alarm_contacts',''),$sub,$bd);
+            $res[]='Email: '.($e?:'OK');
+        }
+        if(!empty($_POST['n_tg'])){
+            $e=tg_send('🧪 '.$sub."\n".$bd);
+            $res[]='Telegram: '.($e?:'OK');
+        }
+        if(!empty($_POST['n_wh'])){
+            $e=wh_send(['event'=>'test','subject'=>$sub,'message'=>$bd,'time'=>date('c')],$sub."\n".$bd);
+            $res[]='Webhook: '.($e?:'OK');
+        }
+        if(!empty($_POST['n_signal'])){
+            $e=signal_send($sub."\n".$bd);
+            $res[]='Signal: '.($e?:'OK');
+        }
+        if(!empty($_POST['n_sms'])){
+            $e=sms_send('[TEST] '.$smt);
+            $res[]='SMS: '.($e?:'OK');
+        }
+        $_SESSION['flash']=$res?t('Testmeddelande (med exempeldata): ','Test message (with sample data): ').implode(', ',$res):t('Välj minst en kanal för testet.','Pick at least one channel for the test.');
+        $_SESSION['tpl_draft']=['id'=>$id,'name'=>$cut('name',100),'subject'=>$cut('subject',255),'body'=>$cut('body',8000),'sms'=>$cut('sms',500),'ok_subject'=>$cut('ok_subject',255),'ok_body'=>$cut('ok_body',8000)];
+        header('Location: alert_templates.php?'.($id?'edit='.$id:'new=1'));
+        exit;
+    }
+}
+$ed=null;
+$isNew=!empty($_GET['new']);
+$eid=(int)($_GET['edit']??0);
+if($ok&&$eid){
+    $q=db()->prepare('SELECT * FROM alert_templates WHERE id=?');
+    $q->execute([$eid]);
+    $ed=$q->fetch()?:null;
+}
+$dr=$_SESSION['tpl_draft']??null;
+unset($_SESSION['tpl_draft']);
+if($dr&&(int)$dr['id']===($ed?(int)$ed['id']:0)&&($ed||$isNew)) $ed=array_merge($ed?:[],$dr);
 $form=$ok&&$adm&&($ed||$isNew);
-top(t('Larmmallar','Alert templates')); flash(); ?>
+top(t('Larmmallar','Alert templates'));
+flash();?>
 <h2><?= t('Larm','Alert') ?></h2>
 <?php alert_tabs('templates'); ?>
 <?php if(!$ok): ?><p class="card badt"><?= t('Tabellen alert_templates saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.','The alert_templates table is missing – run the latest SQL file (Update tab) first.') ?></p><?php bottom(); exit; endif; ?>

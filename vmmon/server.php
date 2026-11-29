@@ -1,11 +1,44 @@
-<?php require 'config.php'; require 'lib.php'; need_login(); track_user(); csrf_check(); if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){ http_response_code(403); exit(t('Du har bara läsbehörighet.','You have read-only access.')); }
-$id=(int)($_GET['id']??0); $st=db()->prepare('SELECT * FROM servers WHERE id=?'); $st->execute([$id]); $srv=$st->fetch(); if(!$srv) exit(t('Servern finns inte','Server not found'));
-if($srv['is_services']){ header('Location: services.php');exit; }
-if($_SERVER['REQUEST_METHOD']==='POST'){ $a=$_POST['a']??''; if(server_box_post($id)){ header('Location: '.$_SERVER['REQUEST_URI']);exit; } if_post($id); checks_post($id); header("Location: server.php?id=$id");exit; }
+<?php require 'config.php';
+require 'lib.php';
+need_login();
+track_user();
+csrf_check();
+if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
+    http_response_code(403);
+    exit(t('Du har bara läsbehörighet.','You have read-only access.'));
+}
+$id=(int)($_GET['id']??0);
+$st=db()->prepare('SELECT * FROM servers WHERE id=?');
+$st->execute([$id]);
+$srv=$st->fetch();
+if(!$srv) exit(t('Servern finns inte','Server not found'));
+if($srv['is_services']){
+    header('Location: services.php');
+    exit;
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+    $a=$_POST['a']??'';
+    if(server_box_post($id)){
+        header('Location: '.$_SERVER['REQUEST_URI']);
+        exit;
+    }
+    if_post($id);
+    checks_post($id);
+    header("Location: server.php?id=$id");
+    exit;
+}
 $cs=db()->query("SELECT * FROM server_checks WHERE server_id=$id ORDER BY ".chk_ord())->fetchAll();
 $inf=$srv['info']?json_decode($srv['info'],true):[];
-function fmt_up($s){ $d=floor($s/86400);$hh=floor($s%86400/3600);$m=floor($s%3600/60); return ($d?"$d ".t('dagar','days').' ':'')."$hh h $m min"; }
-$ptitle=srv_title($srv); tc_auto_start('server'); top($ptitle); flash(); ?>
+function fmt_up($s){
+    $d=floor($s/86400);
+    $hh=floor($s%86400/3600);
+    $m=floor($s%3600/60);
+    return ($d?"$d ".t('dagar','days').' ':'')."$hh h $m min";
+}
+$ptitle=srv_title($srv);
+tc_auto_start('server');
+top($ptitle);
+flash();?>
 <h2><?= dev_icon_html($srv,$inf) ?><?= h($ptitle) ?></h2>
 <?php server_box($srv); ?>
 <?php $mt=$inf['mem_total']??null; $inferred=($inf['os_src']??'')==='inferred';

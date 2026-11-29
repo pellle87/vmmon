@@ -504,13 +504,16 @@ write_nginx(){
     fastcgi_read_timeout 90s;
   }'
   local vh=/etc/nginx/sites-available/vmmon
-  # gzip (läggs en gång i egen conf)
-  cat > /etc/nginx/conf.d/vmmon-gzip.conf <<'EOF'
+  # gzip: lägg bara till om nginx inte redan har det (Ubuntu har "gzip on" i nginx.conf, dubbletter ger fel)
+  rm -f /etc/nginx/conf.d/vmmon-gzip.conf
+  if ! grep -Eq '^[[:space:]]*gzip[[:space:]]+on' /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf 2>/dev/null; then
+    cat > /etc/nginx/conf.d/vmmon-gzip.conf <<'EOF'
 gzip on;
-gzip_comp_level 5;
 gzip_min_length 512;
 gzip_types text/css application/javascript application/json image/svg+xml text/plain;
 EOF
+    nginx -t >/dev/null 2>&1 || rm -f /etc/nginx/conf.d/vmmon-gzip.conf
+  fi
   if [[ $VMMON_TLS == selfsigned ]]; then
     make_selfsigned
     cat > "$vh" <<EOF

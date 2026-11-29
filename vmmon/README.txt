@@ -289,3 +289,5 @@ v3.44: Container detection: when VM Monitor runs in a container (Docker, Podman,
 v3.45: Docker: new Dockerfile, docker-compose.yml (web, worker, recv, MariaDB) and a GitHub Container Registry image ghcr.io/pellle87/vmmon (version and latest, amd64+arm64) built by the release workflow. config.php reads the database connection from VMMON_DB_HOST/PORT/NAME/USER/PASS and the encryption key from VMMON_SECRET_KEY when set (config.local.php still wins). No migration.
 
 v3.46: Docker: the image now has a HEALTHCHECK (web: the login page answers; worker, recv and zabbix: the heartbeat in the database is fresh), so docker ps shows healthy or unhealthy. No migration.
+
+v3.47: License: VM Monitor is now open source under the GNU Affero General Public License v3.0 (LICENSE is included in the zip and the Docker image). No migration.

@@ -159,8 +159,7 @@ The server needs outbound HTTPS to `api.github.com` and `github.com` for the in-
 
 ## License
 
-VM Monitor is free to use, for private and commercial use. Copying, redistributing, publishing modified versions and selling it
-are **not** permitted. Source-available, not an OSI open-source licence. See [LICENSE](LICENSE) for the exact terms.
+VM Monitor is free and open source software, licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). You may use, study, modify and share it, including commercially, as long as modified versions (also when offered as a hosted service) are released under the same license with their source code. Copyright (c) 2026 Per Källström.
 
 ## Issues and contributions
 

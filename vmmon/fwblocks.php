@@ -148,7 +148,7 @@ $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JO
         </select>
         <button class="btn danger" <?= $devs ? '' : 'disabled' ?>><?= t('Blockera', 'Block') ?></button>
         <?php if (!$devs): ?>
-            <span class="mut"><?= t('Ingen OPNsense-, pfSense- eller FortiGate-enhet har något aktivt API ännu.', 'No OPNsense, pfSense or FortiGate device has an active API yet.') ?></span>
+            <span class="mut"><?= t('Ingen OPNsense-, pfSense-, FortiGate- eller UniFi-enhet har något aktivt API ännu.', 'No OPNsense, pfSense, FortiGate or UniFi device has an active API yet.') ?></span>
         <?php endif; ?>
     </form>
 

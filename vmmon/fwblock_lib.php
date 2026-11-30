@@ -1,5 +1,5 @@
 <?php
-// Automatic blocking of IP addresses on a firewall (OPNsense, pfSense, FortiGate) through the firewall API.
+// Automatic blocking of IP addresses on a firewall (OPNsense, pfSense, FortiGate, UniFi) through the firewall API.
 //
 // Flow: an alert rule of type "Trap/syslog event" that groups by source IP (brute force, port scan) finds an offending
 // address -> fwb_request() -> the address is added to a block list on the firewall that the device sends its log from.
@@ -24,7 +24,7 @@ const FWB_PLACEHOLDER = '192.0.2.1';
 // Types of firewall that can block.
 function fwb_types()
 {
-    return ['opnsense', 'pfsense', 'fortigate'];
+    return ['opnsense', 'pfsense', 'fortigate', 'unifi'];
 }
 
 function fwb_ttl_options()
@@ -145,7 +145,7 @@ function fwb_device($sid)
 function fwb_devices()
 {
     $o = [];
-    foreach (db()->query("SELECT id,name,nw_type,nw_conn FROM servers WHERE nw_type IN ('opnsense','pfsense','fortigate') ORDER BY name")->fetchAll() as $s) {
+    foreach (db()->query("SELECT id,name,nw_type,nw_conn FROM servers WHERE nw_type IN ('opnsense','pfsense','fortigate','unifi') ORDER BY name")->fetchAll() as $s) {
         $cn = json_decode((string)$s['nw_conn'], true) ?: [];
         if (fw_on($cn)) {
             $o[(int)$s['id']] = $s['name'];
@@ -280,6 +280,9 @@ function fwb_vendor($type, $op, $h, $c, $ip)
         }
         if ($type === 'fortigate') {
             return fwb_fortigate($op, $h, $c, $ip);
+        }
+        if ($type === 'unifi') {
+            return fwb_unifi($op, $h, $c, $ip);
         }
     } catch (Throwable $e) {
         return [false, substr($e->getMessage(), 0, 200)];
@@ -512,6 +515,106 @@ function fwb_fortigate($op, $h, $c, $ip)
         $first = $all['results'][0]['policyid'] ?? null;
         if ($newId !== null && $first !== null && (int)$first !== (int)$newId) {
             fw_http($cmdb . '/policy/' . (int)$newId . '?action=move&before=' . (int)$first, $c, $o + ['method' => 'PUT', 'body' => (object)[]]);
+        }
+    }
+    return [true, ''];
+}
+
+// ---- UniFi Network (Integration API v1, zone-based firewall, version 9 and later) ---------------------------------
+// One block policy per address and destination zone: source zone External + the address, destination every other zone.
+// The policy names are "vmmon-block-<address>-<zone>", which is how they are found again when the block is removed.
+
+function fwb_unifi($op, $h, $c, $ip)
+{
+    $base = fw_base($h, $c, fw_def('unifi')) . '/proxy/network/integration/v1';
+    $o = ['headers' => ['X-API-KEY: ' . secret_dec($c['key'] ?? '')]];
+
+    [$j, $e] = fw_http($base . '/sites', $c, $o);
+    $site = $j['data'][0]['id'] ?? '';
+    if ($e || $site === '') {
+        return [false, 'site: ' . ($e ?: 'no site found')];
+    }
+    $sb = $base . '/sites/' . rawurlencode($site) . '/firewall';
+
+    if ($op === 'remove') {
+        $prefix = 'vmmon-block-' . $ip . '-';
+        $offset = 0;
+        $errs = [];
+        for ($page = 0; $page < 20; $page++) {
+            [$j, $e] = fw_http($sb . '/policies?offset=' . $offset . '&limit=100', $c, $o);
+            if ($e) {
+                return [false, 'policies: ' . $e];
+            }
+            foreach ($j['data'] ?? [] as $p) {
+                if (strpos((string)($p['name'] ?? ''), $prefix) === 0) {
+                    [, $e2] = fw_http($sb . '/policies/' . rawurlencode((string)$p['id']), $c, $o + ['method' => 'DELETE']);
+                    if ($e2) {
+                        $errs[] = $e2;
+                    }
+                }
+            }
+            $count = count($j['data'] ?? []);
+            $offset += $count;
+            if ($count < 100 || $offset >= (int)($j['totalCount'] ?? 0)) {
+                break;
+            }
+        }
+        return $errs ? [false, 'policy: ' . $errs[0]] : [true, ''];
+    }
+
+    [$z, $e] = fw_http($sb . '/zones', $c, $o);
+    if ($e) {
+        return [false, 'zones: ' . $e];
+    }
+    $ext = '';
+    $dst = [];
+    foreach ($z['data'] ?? [] as $zone) {
+        if (strcasecmp((string)($zone['name'] ?? ''), 'External') === 0) {
+            $ext = (string)$zone['id'];
+        } else {
+            $dst[(string)$zone['id']] = (string)($zone['name'] ?? '');
+        }
+    }
+    if ($ext === '' || !$dst) {
+        return [false, 'zones: External zone not found (zone-based firewall needed)'];
+    }
+
+    // existing policies for this address are not created again
+    $have = [];
+    [$j, $e] = fw_http($sb . '/policies?offset=0&limit=200', $c, $o);
+    if ($e) {
+        return [false, 'policies: ' . $e];
+    }
+    foreach ($j['data'] ?? [] as $p) {
+        $have[(string)($p['name'] ?? '')] = 1;
+    }
+    foreach ($dst as $zid => $zname) {
+        $name = 'vmmon-block-' . $ip . '-' . $zname;
+        if (isset($have[$name])) {
+            continue;
+        }
+        [, $e] = fw_http($sb . '/policies', $c, $o + ['body' => [
+            'enabled' => true,
+            'name' => $name,
+            'description' => 'VM Monitor block',
+            'action' => ['type' => 'BLOCK'],
+            'source' => [
+                'zoneId' => $ext,
+                'trafficFilter' => [
+                    'type' => 'IP_ADDRESS',
+                    'ipAddressFilter' => [
+                        'type' => 'IP_ADDRESSES',
+                        'matchOpposite' => false,
+                        'items' => [['type' => 'IP_ADDRESS', 'value' => $ip]],
+                    ],
+                ],
+            ],
+            'destination' => ['zoneId' => $zid],
+            'ipProtocolScope' => ['ipVersion' => 'IPV4'],
+            'loggingEnabled' => false,
+        ]]);
+        if ($e) {
+            return [false, 'policy ' . $zname . ': ' . $e];
         }
     }
     return [true, ''];

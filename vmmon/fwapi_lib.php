@@ -50,6 +50,17 @@ function fw_defs()
                 'Uses ubus over HTTP (LuCI, the uhttpd-mod-ubus package). Enter a port or https:port, for example 80 or https:443.'
             ),
         ],
+        'unifi' => [
+        'label' => 'UniFi Network API',
+            'port' => 443,
+            'https' => 1,
+            'key_ph' => t('API-nyckel (Network-appen)', 'API key (Network application)'),
+            'secret_ph' => '',
+            'help' => t(
+            'Gäller UniFi Network 9 eller senare. Skapa nyckeln i Network-appen under Settings → Control Plane → Integrations (Create API Key). Ange gatewayens adress (UDM, Cloud Gateway eller kontrollern). Används för att blockera adresser (zonbaserad brandvägg).',
+                'For UniFi Network 9 or later. Create the key in the Network application under Settings → Control Plane → Integrations (Create API Key). Enter the address of the gateway (UDM, Cloud Gateway or the controller). Used to block addresses (zone-based firewall).'
+            ),
+        ],
         'fortigate' => [
         'label' => 'FortiGate API',
             'port' => 443,
@@ -230,7 +241,11 @@ function fw_http($url, $c, $o = [])
         } elseif ($code === 404) {
             $hint = ' (' . t('sökvägen finns inte – kontrollera version och att API:t är aktiverat', 'path not found – check the version and that the API is enabled') . ')';
         }
-        return [null, "HTTP $code" . $hint, $code];
+        $detail = '';
+        if (($code === 400 || $code === 409 || $code === 422) && is_string($r) && trim($r) !== '') {
+            $detail = ': ' . substr(preg_replace('/\s+/', ' ', trim($r)), 0, 300);
+        }
+        return [null, "HTTP $code" . $hint . $detail, $code];
     }
     if ($j === null) {
         return [null, t('svaret är inte JSON', 'the response is not JSON'), $code];
@@ -487,6 +502,24 @@ function fw_openwrt($h, $c)
     return $r;
 }
 
+// ---- UniFi Network (Integration API, version 9 and later) -------------------------------------------------------
+
+function fw_unifi($h, $c)
+{
+    $base = fw_base($h, $c, fw_def('unifi'));
+    $o = ['headers' => ['X-API-KEY: ' . secret_dec($c['key'] ?? '')]];
+    $r = fw_result();
+
+    [$info, $e] = fw_http($base . '/proxy/network/integration/v1/info', $c, $o);
+    if (!is_array($info)) {
+        $r['error'] = $e;
+        return $r;
+    }
+    $r['ok'] = true;
+    $r['info']['version'] = trim('UniFi Network ' . (string)($info['applicationVersion'] ?? ''));
+    return $r;
+}
+
 // ---- FortiGate (REST API) ---------------------------------------------------------------------------------------
 
 function fw_fortigate($h, $c)
@@ -552,7 +585,7 @@ function fw_fortigate($h, $c)
 function fw_probe($nwType, $h, $cn)
 {
     $c = $cn['fw'] ?? [];
-    $fn = ['opnsense' => 'fw_opnsense', 'pfsense' => 'fw_pfsense', 'openwrt' => 'fw_openwrt', 'fortigate' => 'fw_fortigate'][$nwType] ?? null;
+    $fn = ['opnsense' => 'fw_opnsense', 'pfsense' => 'fw_pfsense', 'openwrt' => 'fw_openwrt', 'fortigate' => 'fw_fortigate', 'unifi' => 'fw_unifi'][$nwType] ?? null;
     if (!$fn || empty($c['key'])) {
         return array_merge(fw_result(), ['error' => 'no API configured']);
     }

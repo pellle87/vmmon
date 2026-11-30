@@ -4158,6 +4158,20 @@ function meraki_dt($v){
     if($y<2000||$y>2100) return '';
     return sprintf('%04d-%02d-%02d %02d:%02d',$y,ord($b[2]),ord($b[3]),ord($b[4]),ord($b[5]));
 }
+// Meraki devices (with client counts) as last read from the Meraki cloud controller entry, for access points that have their own entry.
+function meraki_stored_devs(){
+    static $all=null;
+    if($all===null){
+        $all=[];
+        try{
+            foreach(db()->query("SELECT nw_data FROM servers WHERE nw_data LIKE '%\"meraki\"%'") as $r){
+                foreach((json_decode((string)$r['nw_data'],true)['meraki']['devs']??[]) as $x) $all[]=$x;
+            }
+        }catch(Throwable $e){
+        }
+    }
+    return $all;
+}
 function meraki_collect($h,$g){
     $B='1.3.6.1.4.1.29671.1.1.';
     $nm=snmp_walk_suffix($h,$g,$B.'4.1.2',2000);
@@ -4992,14 +5006,15 @@ function nw_collect($s,$cn){
     }
     $wifi=($role==='ap'||($v==='unifi'&&$role!=='cloudkey'))?nw_wifi($h,$g,$v):null;
     // Meraki access point: client count (devClientCount) from the Meraki MIB that was just read. The entry with this device's own IP is used, or the only entry if the list has just one.
-    if($wifi===null&&$role==='ap'&&!empty($stx['meraki']['devs'])){
+    if($wifi===null&&$role==='ap'){
         $own=null;
         $hip=preg_replace('/:\d+$/','',(string)$h);
-        foreach($stx['meraki']['devs'] as $x0) if(($x0['ip']??'')===$hip){
+        $mkDevs=!empty($stx['meraki']['devs'])?$stx['meraki']['devs']:meraki_stored_devs();
+        foreach($mkDevs as $x0) if(($x0['ip']??'')===$hip){
             $own=$x0;
             break;
         }
-        if($own===null&&count($stx['meraki']['devs'])===1) $own=$stx['meraki']['devs'][0];
+        if($own===null&&count($mkDevs)===1&&!empty($stx['meraki']['devs'])) $own=$mkDevs[0];
         if($own!==null&&isset($own['cl'])&&$own['cl']!==null) $wifi=['clients'=>(int)$own['cl'],'ssids'=>[],'radios'=>[]];
     }
     $ifr=($role==='ap'||$wifi)?'ap':$role;

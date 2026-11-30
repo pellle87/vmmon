@@ -159,13 +159,69 @@ const beep = () => {
     });
 };
 const ADMIN = !!window.ADMIN;
+// Lists what makes a unit warn or fail, in the same order and with the same limits as state().
+const why = (s) => {
+    const r = [];
+    const add = (sev, text) => {
+        r.push({ sev: sev, text: text });
+    };
+    const lvl2 = (k, p) => {
+        const t = TH[k],
+            n = Math.round(p);
+        return n > t.w ? 2 : n > t.n ? 1 : 0;
+    };
+    (s.checks || []).forEach((c) => {
+        if (c.last_status === "down" && c.mon_up !== 0 && !c.hidden && c.enabled !== 0 && !c.dk) {
+            add(2, `${c.label}: ${T("nere", "down")}`);
+        }
+        const v = msOf(c);
+        if (v !== null) {
+            const q = v > TH.ms.w ? 2 : v > TH.ms.n ? 1 : 0;
+            if (q) add(q, `${c.label}: ${T("svarstid", "response time")} ${Math.round(v)} ms`);
+        }
+    });
+    if (s.offline) add(2, T("Enheten är offline", "Device is offline"));
+    if (!s.svc) {
+        [
+            ["cpu", s.cpu, T("CPU-användning", "CPU usage")],
+            ["mem", s.mem, T("Minnesanvändning", "Memory usage")],
+        ].forEach((x) => {
+            if (x[1] !== null && x[1] !== undefined) {
+                const q = lvl2(x[0], x[1]);
+                if (q) add(q, `${x[2]} ${Math.round(x[1])} %`);
+            }
+        });
+        (s.disks || []).forEach((d) => {
+            const u = used(d),
+                q = lvl2("disk", u);
+            if (q) add(q, `${T("Disk", "Disk")} ${d.n} ${Math.round(u)} %`);
+        });
+        if (s.nw && s.nw.sev) {
+            const n = s.nw;
+            if (n.fan && n.fan[0] < n.fan[1]) add(2, `${T("Fläktar", "Fans")} ${n.fan[0]}/${n.fan[1]} OK`);
+            if (n.psu && n.psu[0] < n.psu[1]) add(2, `${T("Nätdelar", "Power supplies")} ${n.psu[0]}/${n.psu[1]} OK`);
+            if (n.temp !== null && n.temp !== undefined && n.temp >= 65) add(n.temp >= 75 ? 2 : 1, `${T("Temperatur", "Temperature")} ${Math.round(n.temp)}°`);
+        }
+        if (s.smart) {
+            (s.smart.bad || []).forEach((d) => {
+                add(d.s === "fail" ? 2 : 1, `SMART ${d.n}: ${d.s === "fail" ? T("fel", "failing") : T("varning", "warning")}`);
+            });
+        }
+        if (s.health) {
+            (s.health.rows || []).forEach((x) => {
+                if (x.s === "fail" || x.s === "warn") add(x.s === "fail" ? 2 : 1, `${x.n}: ${x.t}`);
+            });
+        }
+    }
+    return r;
+};
 const ign = (s) => {
     if (s.real === "dis" || (s.real === "ok" && !s.maint)) return "";
     const tt = s.maint
         ? T("Larm pausade – klicka för att återuppta", "Alerts paused – click to resume")
-        : T("Pausa larm för detta kort", "Pause alerts for this card");
+        : T("Pausa larm för den här enheten", "Pause alerts for this unit");
     if (!ADMIN) return s.maint ? `<span class="ign on dis" title="${tt}">${T("Pausad", "Paused")}</span>` : "";
-    return `<button type="button" class="ign${s.maint ? " on" : ""}" data-id="${s.sid || s.id}" data-p="${s.maint ? 1 : 0}" title="${tt}">${s.maint ? T("Pausad", "Paused") : T("Pausa", "Pause")}</button>`;
+    return `<button type="button" class="ign${s.maint ? " on" : ""}" data-id="${s.sid || s.id}" data-p="${s.maint ? 1 : 0}" data-ptip="${e(tt)}">${s.maint ? T("Pausad", "Paused") : T("Pausa", "Pause")}</button>`;
 };
 const HT = { proxmox: "Proxmox VE", vmware: "VMware ESXi", hyperv: "Hyper-V" };
 const hvOs = (h) => {
@@ -306,8 +362,8 @@ const ignMini = (s) => {
     if (!ADMIN || s.real === "dis" || (s.real === "ok" && !s.maint)) return "";
     const tt = s.maint
         ? T("Larm pausade – klicka för att återuppta", "Alerts paused – click to resume")
-        : T("Pausa larm för detta kort", "Pause alerts for this card");
-    return `<button type="button" class="ign mini${s.maint ? " on" : ""}" data-id="${s.sid || s.id}" data-p="${s.maint ? 1 : 0}" title="${tt}">${s.maint ? `<svg viewBox="0 0 10 10" width="9" height="9" fill="currentColor"><rect x="2" y="1.5" width="2.2" height="7" rx=".6"/><rect x="5.8" y="1.5" width="2.2" height="7" rx=".6"/></svg>` : `<svg viewBox="0 0 10 10" width="9" height="9" fill="currentColor"><rect x="4.1" y="1" width="1.8" height="5.2" rx=".9"/><circle cx="5" cy="8.2" r="1"/></svg>`}</button>`;
+        : T("Pausa larm för den här enheten", "Pause alerts for this unit");
+    return `<button type="button" class="ign mini${s.maint ? " on" : ""}" data-id="${s.sid || s.id}" data-p="${s.maint ? 1 : 0}" data-ptip="${e(tt)}">${s.maint ? `<svg viewBox="0 0 10 10" width="9" height="9" fill="currentColor"><rect x="2" y="1.5" width="2.2" height="7" rx=".6"/><rect x="5.8" y="1.5" width="2.2" height="7" rx=".6"/></svg>` : `<svg viewBox="0 0 10 10" width="9" height="9" fill="currentColor"><rect x="4.1" y="1" width="1.8" height="5.2" rx=".9"/><circle cx="5" cy="8.2" r="1"/></svg>`}</button>`;
 };
 const rate = (b) => {
     b = +b || 0;
@@ -1859,6 +1915,28 @@ $("#grid")
         hover = false;
         hk++;
         $("#tip").hide().removeClass("sm dkt");
+    });
+$("#grid")
+    .on("mouseenter", ".ign", function (ev) {
+        const sv = D[this.dataset.id] || Object.values(D).find((x) => String(x.sid || x.id) === String(this.dataset.id)),
+            list = sv && this.dataset.p !== "1" ? why(sv) : [];
+        hover = true;
+        hk++;
+        $("#tip")
+            .addClass("sm")
+            .html(
+                `<div><b>${e(this.dataset.ptip || "")}</b></div>${list.map((x) => `<div class="${x.sev === 2 ? "badt" : "warnt"}">${x.sev === 2 ? T("Kritisk", "Critical") : T("Varning", "Warning")}: ${e(x.text)}</div>`).join("")}`,
+            )
+            .show();
+        posTip(ev);
+    })
+    .on("mousemove", ".ign", function (ev) {
+        posTip(ev);
+    })
+    .on("mouseleave", ".ign", function () {
+        hover = false;
+        hk++;
+        $("#tip").hide().removeClass("sm");
     });
 $("#grid").on("click", ".ign:not(.dis)", function (ev) {
     ev.preventDefault();

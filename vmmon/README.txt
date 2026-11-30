@@ -351,3 +351,4 @@ v3.91: The map also maps the management MAC of a switch or access point (from th
 v3.92: New API endpoint api/v1.php?r=health with the status of the database, worker, receiver, Zabbix listener and disk, for the external VM Monitor watchdog container (separate project). Tested with a simulated reply only.
 v3.93: The dashboard no longer jumps to the top when it refreshes: the page position is kept while the cards are redrawn (every 10 seconds). Not tested in a real browser.
 v3.94: The Modify button and its menu are no longer faded on a disabled row (alert rules, device lists).
+v3.95: The pause button now says "Pause alerts for this unit" and, when you hover over it, lists what the unit warns about (for example "Warning: CPU usage 80 %"). Tested as a logic check only, not in a browser.

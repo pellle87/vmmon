@@ -256,62 +256,6 @@ foreach($best as $m=>$bm){
         $links[]=['a'=>(string)$sw,'b'=>(string)$t,'ap'=>$fdbn[$sw][$ix]??($pn[$sw][$ix]??('if '.$ix)),'bp'=>(string)($macif[$m][$t]??''),'m'=>0,'p'=>'MAC'];
     }
 }
-// Links named in port descriptions (for example "Uplink mot KSW-SW01"), only between network devices
-// that LLDP/CDP and the MAC tables did not already connect.
-$netKinds = ['switch', 'router', 'ap', 'firewall'];
-$linked = [];
-foreach ($links as $L) {
-    $linked[$L['a'] . '|' . $L['b']] = 1;
-    $linked[$L['b'] . '|' . $L['a']] = 1;
-}
-$descKeys = [];
-foreach ($byName as $nk => $nid) {
-    if (is_int($nid) && strlen($nk) >= 4 && !filter_var($nk, FILTER_VALIDATE_IP) && in_array($nodes[$nid]['k'] ?? '', $netKinds, true)) {
-        $descKeys[$nk] = $nid;
-    }
-}
-uksort($descKeys, fn($x, $y) => strlen($y) <=> strlen($x));
-$descLinks = [];
-try {
-    foreach ($pdo->query("SELECT server_id,name,alias FROM net_if WHERE alias IS NOT NULL AND alias<>''") as $r) {
-        $from = (int)$r['server_id'];
-        if (!in_array($nodes[$from]['k'] ?? '', $netKinds, true)) {
-            continue;
-        }
-        foreach ($descKeys as $nk => $nid) {
-            if ($nid === $from || !preg_match('/(?<![a-z0-9])' . preg_quote($nk, '/') . '(?![a-z0-9])/i', (string)$r['alias'])) {
-                continue;
-            }
-            $ak = (string)$from;
-            $bk = (string)$nid;
-            $ap = (string)$r['name'];
-            $bp = '';
-            if (strcmp($ak, $bk) > 0) {
-                [$ak, $bk] = [$bk, $ak];
-                [$ap, $bp] = [$bp, $ap];
-            }
-            $pk = $ak . '|' . $bk;
-            if (isset($linked[$pk])) {
-                break;
-            }
-            if (!isset($descLinks[$pk])) {
-                $descLinks[$pk] = ['a' => $ak, 'b' => $bk, 'ap' => $ap, 'bp' => $bp, 'm' => 0, 'p' => 'DESC'];
-            } else {
-                if ($descLinks[$pk]['ap'] === '') {
-                    $descLinks[$pk]['ap'] = $ap;
-                }
-                if ($descLinks[$pk]['bp'] === '') {
-                    $descLinks[$pk]['bp'] = $bp;
-                }
-            }
-            break;
-        }
-    }
-} catch (Throwable $e) {
-}
-foreach ($descLinks as $L) {
-    $links[] = $L;
-}
 // Virtual machines: linked to their hypervisor (by name)
 foreach($nodes as $id=>$nd){
     if(!is_int($id)||$nd['k']!=='server') continue;

@@ -345,3 +345,4 @@ v3.85: NSClient++ now also covers network traffic per interface (net.if.in/out),
 v3.86: Cisco StackWise stacks: a Stack box on the device page lists every member (role, state, priority, MAC) and the stack ports, the card shows Stack ready/total, and the alert box warns when a member is not ready or the stack ring is not redundant. Tested with real SNMP values from a C9300 stack but only through a simulated poll.
 v3.87: The Stack box on the device page is split into two separate tables (members and stack ports) so they no longer run together.
 v3.88: The network map now also draws links that are named in port descriptions (for example "Uplink mot KSW-VP00-SW01") between network devices that LLDP/CDP and the MAC tables did not connect. Tested with a simulated map only.
+v3.89: Removed the map links from port descriptions (v3.88), since port descriptions are often wrong. Links come only from LLDP, CDP and MAC tables again.

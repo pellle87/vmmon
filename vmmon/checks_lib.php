@@ -54,7 +54,7 @@ function parse_check($cat){
 }
 function checks_post($id){
     $a=$_POST['a']??'';
-    if(!in_array($a,['add_check','edit_check','test_check','toggle_disk','toggle_enabled','toggle_hide','del_check','del_tn','test_tn','toggle_tn','dk_hide','test_fw','toggle_fw','del_fw'],true)) return false;
+    if(!in_array($a,['add_check','edit_check','test_check','toggle_disk','toggle_enabled','toggle_hide','del_check','del_tn','test_tn','toggle_tn','dk_hide','test_fw','toggle_fw','del_fw','test_nscp','toggle_nscp','del_nscp'],true)) return false;
     $cat=catalog(true);
     $cid=(int)($_POST['cid']??0);
     $self=basename($_SERVER['SCRIPT_NAME']);
@@ -114,6 +114,33 @@ function checks_post($id){
     if ($a === 'del_fw') {
         fw_del_conn($id);
         $_SESSION['flash'] = t('API borttaget.', 'API removed.');
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'add_check' && ($_POST['source'] ?? '') === 'nscp') {
+        $_SESSION['flash'] = nscp_save_conn($id)
+            ? t('NSClient++ sparad. Lägg till vanliga Zabbix-agent-kontroller (CPU, minne, diskar, tjänster) så läses de via NSClient++.', 'NSClient++ saved. Add the usual Zabbix agent checks (CPU, memory, disks, services) and they are read through NSClient++.')
+            : t('Fyll i NSClient++-lösenord.', 'Enter the NSClient++ password.');
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'test_nscp') {
+        $q = db()->prepare('SELECT host FROM servers WHERE id=?');
+        $q->execute([$id]);
+        $host = (string)$q->fetchColumn();
+        [$ok, $msg] = nscp_probe($id, $host);
+        $_SESSION['flash'] = ($ok ? '✔ NSClient++: ' : '✖ NSClient++: ') . $msg;
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'toggle_nscp') {
+        nscp_toggle_conn($id);
+        header('Location: ' . $self . "?id=$id");
+        exit;
+    }
+    if ($a === 'del_nscp') {
+        nscp_del_conn($id);
+        $_SESSION['flash'] = t('NSClient++ borttaget.', 'NSClient++ removed.');
         header('Location: ' . $self . "?id=$id");
         exit;
     }
@@ -231,7 +258,8 @@ function checks_panel($srv){
     $fwd=fw_def($srv['nw_type']??'');
     $fwc=(json_decode((string)($srv['nw_conn']??''),true)?:[])['fw']??[];
     $tnc=(json_decode((string)($srv['nw_conn']??''),true)?:[])['tn']??[];
-    $sel=$ed['source']??(isset($_GET['edit_api'])&&$istn?'tnapi':(isset($_GET['edit_api'])&&$fwd?'fwapi':'zabbix'));
+    $nsc = nscp_conn($id);
+    $sel=$ed['source']??((($_GET['edit_api'] ?? '') === 'nscp')?'nscp':(isset($_GET['edit_api'])&&$istn?'tnapi':(isset($_GET['edit_api'])&&$fwd?'fwapi':'zabbix')));
     $lab=$ed?h($ed['label']):'';
     $sp=snmp_param_parse($ed&&$ed['source']==='snmp'?$ed['param']:'');
     $pc=pbs_conn($id);
@@ -241,7 +269,7 @@ function checks_panel($srv){
 ?>
 <h3><?= $ed?t('Ändra kontroll: ','Edit check: ').h($ed['label']):t('Tjänster och kontroller','Services and checks') ?></h3>
 <?php if(is_admin()): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="<?= $ed?'edit_check':'add_check' ?>"><?php if($ed) echo '<input type="hidden" name="cid" value="'.$ed['id'].'">'; ?>
-<select name="source" id="src"><?php foreach(['zabbix'=>'Zabbix-agent','snmp'=>'SNMP','tcp'=>'TCP','docker'=>'Docker API','ha'=>'Home Assistant']+($ispbs?['pbs'=>'PBS API']:[])+($istn?['tnapi'=>'TrueNAS API']:[])+($fwd?['fwapi'=>$fwd['label']]:[])+($ed&&$ed['source']==='url'?['url'=>'URL']:[]) as $k=>$n) echo '<option value="'.$k.'"'.($k===$sel?' selected':'').'>'.$n.'</option>'; ?></select>
+<select name="source" id="src"><?php foreach(['zabbix'=>'Zabbix-agent','snmp'=>'SNMP','tcp'=>'TCP','docker'=>'Docker API','ha'=>'Home Assistant']+($ispbs?['pbs'=>'PBS API']:[])+($istn?['tnapi'=>'TrueNAS API']:[])+($fwd?['fwapi'=>$fwd['label']]:[])+['nscp'=>'NSClient++ (REST)']+($ed&&$ed['source']==='url'?['url'=>'URL']:[]) as $k=>$n) echo '<option value="'.$k.'"'.($k===$sel?' selected':'').'>'.$n.'</option>'; ?></select>
 <span class="fg" data-s="zabbix"><?= ksel('z_kind','z_target',$cat['zabbix'],$ed&&$sel==='zabbix'?$ed['kind']:'') ?><input name="z_target" id="z_target" size="34" value="<?= ev($ed,'zabbix','target') ?>"><input name="z_param" size="30" value="<?= ev($ed,'zabbix','param') ?>" placeholder="<?= h(t('Villkor för OK (valfritt): >0  <90  =active  ~text','Condition for OK (optional): >0  <90  =active  ~text')) ?>" title="<?= h(t('Utan villkor används standard för kontrollen. Exempel: <90 (OK om värdet är under 90), >=1, =active, ~running (innehåller), !=0','Without a condition the default for the check is used. Examples: <90 (OK if the value is below 90), >=1, =active, ~running (contains), !=0')) ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="snmp"><select name="s_ver" id="s_ver"><option value="2"<?= $sp['ver']==='2'?' selected':'' ?>>SNMP v2c</option><option value="3"<?= $sp['ver']==='3'?' selected':'' ?>>SNMP v3</option></select><input name="s_port" type="number" min="1" max="65535" style="width:110px" value="<?= h($sp["port"]??"") ?>" placeholder="<?= 'Port' ?>">
 <span id="sv2"><input name="s_comm" value="<?= h($sp['comm']) ?>" placeholder="<?= t('Community (tomt = default)','Community (empty = default)') ?>"></span>
@@ -256,6 +284,12 @@ foreach(ha_opts() as $hk=>$hl) echo '<label class="chk"><input type="checkbox" n
 <span class="fg" data-s="pbs"><input name="p_param" size="22" value="<?= ev($ed,'pbs','param') ?>" placeholder="<?= h(t('Max ålder senaste backup, timmar (48)','Max age of latest backup, hours (48)')) ?>" title="<?= h(t('Kontrollen blir röd om en datastore saknar backup nyare än så här, eller om senaste körning av ett jobb misslyckades. Hämtar CPU, minne, datastores och jobb i ett anrop.','The check turns red if a datastore has no backup newer than this, or if the latest run of a job failed. Fetches CPU, memory, datastores and jobs in one call.')) ?>"><input name="pbs_token" size="26" value="<?= h($pc['token']??'') ?>" placeholder="<?= h(t('API-token: användare@pbs!tokennamn','API token: user@pbs!tokenname')) ?>" title="<?= h(t('Token behöver rollen Audit (Datastore.Audit och Sys.Audit). Gäller alla PBS-kontroller på servern.','The token needs the Audit role (Datastore.Audit and Sys.Audit). Applies to all PBS checks on this server.')) ?>"><input name="pbs_secret" type="password" size="16" autocomplete="new-password" placeholder="<?= h(!empty($pc['secret'])?t('Secret (sparad – tomt = behåll)','Secret (saved – empty = keep)'):'Secret') ?>"><input name="pbs_port" size="6" value="<?= h($pc['port']??'') ?>" placeholder="8007"><label class="chk"><input type="checkbox" name="pbs_verify" value="1"<?= !empty($pc['verify'])?' checked':'' ?>> <?= t('Verifiera certifikat','Verify certificate') ?></label><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"></span>
 <span class="fg" data-s="tnapi"><input type="password" name="tn_key" size="30" autocomplete="new-password" value="<?= !empty($tnc['key'])?'********':'' ?>" placeholder="<?= h(t('TrueNAS API-nyckel','TrueNAS API key')) ?>" title="<?= h(t('Skapa under användarikonen → API Keys i TrueNAS. Hämtar pool-/diskstatus, SMART och larm via REST API (CORE och SCALE).','Create under the user icon → API Keys in TrueNAS. Fetches pool/disk status, SMART and alerts via the REST API (CORE and SCALE).')) ?>"><input name="tn_port" size="5" style="width:80px" value="<?= h($tnc['port']??'') ?>" placeholder="443"><span class="chk-g"><label class="chk"><input type="checkbox" name="tn_verify" value="1"<?= !empty($tnc['verify'])?' checked':'' ?>> <?= t('Verifiera cert','Verify cert') ?></label></span></span>
 <span class="fg" data-s="fwapi"><input type="password" name="fw_key" size="26" autocomplete="new-password" value="<?= !empty($fwc['key']) ? '********' : '' ?>" placeholder="<?= h($fwd['key_ph'] ?? '') ?>" title="<?= h($fwd['help'] ?? '') ?>"><?php if (!empty($fwd['secret_ph'])): ?><input type="password" name="fw_secret" size="26" autocomplete="new-password" value="<?= !empty($fwc['secret']) ? '********' : '' ?>" placeholder="<?= h($fwd['secret_ph']) ?>"><?php endif; ?><input name="fw_port" size="8" style="width:90px" value="<?= h(!empty($fwc['port']) ? ((($fwc['https'] ?? 1) ? 'https:' : 'http:') . $fwc['port']) : '') ?>" placeholder="<?= h(($fwd['https'] ?? 1) ? 'https:' . ($fwd['port'] ?? 443) : (string)($fwd['port'] ?? 80)) ?>"><?php if (in_array($srv['nw_type'] ?? '', fwb_types(), true)): ?><input name="fw_wan" size="8" style="width:100px" value="<?= h($fwc['wan'] ?? '') ?>" placeholder="<?= ($srv['nw_type'] ?? '') === 'fortigate' ? 'wan1' : 'wan' ?>" title="<?= h(t('Namnet på WAN-gränssnittet där blockregeln skapas när VM Monitor blockerar en IP-adress (tomt = standard).', 'Name of the WAN interface where the block rule is created when VM Monitor blocks an IP address (empty = default).')) ?>"><?php endif; ?><span class="chk-g"><label class="chk"><input type="checkbox" name="fw_verify" value="1"<?= !empty($fwc['verify']) ? ' checked' : '' ?>> <?= t('Verifiera cert', 'Verify cert') ?></label></span></span>
+<span class="fg" data-s="nscp">
+    <input name="nscp_user" size="12" value="<?= h($nsc['user'] ?? '') ?>" placeholder="<?= h(t('Användare (admin)', 'User (admin)')) ?>">
+    <input type="password" name="nscp_pw" size="22" autocomplete="new-password" value="<?= !empty($nsc['pw']) ? '********' : '' ?>" placeholder="<?= h(t('NSClient++-lösenord', 'NSClient++ password')) ?>" title="<?= h(t('Lösenordet för WEBServer-modulen i nsclient.ini (REST API, port 8443).', 'The password of the WEBServer module in nsclient.ini (REST API, port 8443).')) ?>">
+    <input name="nscp_port" type="number" min="1" max="65535" style="width:90px" value="<?= h($nsc['port'] ?? '') ?>" placeholder="8443">
+    <span class="chk-g"><label class="chk"><input type="checkbox" name="nscp_verify" value="1"<?= !empty($nsc['verify']) ? ' checked' : '' ?>> <?= t('Verifiera cert', 'Verify cert') ?></label></span>
+</span>
 <span class="fg" data-s="tcp"><?= ksel('t_kind','',$cat['tcp'],$ed&&$sel==='tcp'?$ed['kind']:'') ?><input name="t_port" size="16" value="<?= ev($ed,'tcp','param') ?>" placeholder="<?= t('Port (valfritt)','Port (optional)') ?>"><input name="label" value="<?= $lab ?>" placeholder="<?= t('Visningsnamn (valfritt)','Display name (optional)') ?>"><span class="chk-g"><label class="chk"><input type="checkbox" name="mon_up" value="1"<?= (!$ed||!empty($ed['mon_up']))?' checked':'' ?>> <?= t('Upp/ner','Up/down') ?></label><label class="chk"><input type="checkbox" name="mon_ms" value="1"<?= ($ed&&!empty($ed['mon_ms']))?' checked':'' ?>> <?= t('Svarstid (ms)','Response (ms)') ?></label><?php
 $ms_n=(int)setting('thr_ms_n',200);
 $ms_w=max((int)setting('thr_ms_w',500),$ms_n+1);
@@ -368,6 +402,16 @@ $fwOff = !empty($fwc['off']);
 ?>
 <tr data-cid="fw" class="<?= $fwOff ? 'dim' : ($fwState === 'up' ? 'rs-ok' : ($fwState === 'down' ? 'rs-bad' : '')) ?>"><td><?= chk_grip() ?><?= h($fwd['label']) ?><?= $fwOff ? ' <small>(' . t('inaktiverad', 'disabled') . ')</small>' : '' ?> <small>(<?= t('värd', 'host') ?>)</small></td><td><?= h($fwd['label']) ?></td><td><?= fmt_iv((int)setting('int_snmp', 60)) ?></td><td class="det <?= $fwState === 'up' ? 'okt' : ($fwState ? 'badt' : '') ?>"><?= h($fwOff ? t('inaktiverad', 'disabled') : ($fwState ? ($fwState === 'down' ? 'down – ' . $fwErr : 'up' . (!empty($fwData['fw']['version']) ? ' – ' . $fwData['fw']['version'] : '')) : t('väntar på första kontrollen', 'waiting for first check'))) ?></td><?php foreach (api_uptime($srv, $fwd['label']) as $ux) echo '<td>' . $ux . '</td>'; ?>
 <td class="inline"><?php if (is_admin()): ?><?= $fwOff ? '' : fbtn('test_fw', 0, t('Testa nu', 'Test now')) ?><?= fbtn('toggle_fw', 0, $fwOff ? t('Aktivera', 'Enable') : t('Inaktivera', 'Disable'), $fwOff ? 'go' : 'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit_api=1"><?= t('Ändra', 'Edit') ?></a><?= fbtn('del_fw', 0, t('Ta bort', 'Delete'), 'danger', t('Ta bort API-uppgifterna?', 'Remove the API credentials?')) ?><?php endif; ?></td></tr>
+<?php endif; ?>
+<?php if (nscp_on($nsc) || !empty($nsc['off'])): ?>
+    <?php $nsOff = !empty($nsc['off']); ?>
+    <tr data-cid="nscp" class="<?= $nsOff ? 'dim' : '' ?>">
+        <td><?= chk_grip() ?>NSClient++ (REST)<?= $nsOff ? ' <small>(' . t('inaktiverad', 'disabled') . ')</small>' : '' ?></td>
+        <td>–</td>
+        <td class="det"><?= h(($nsc['user'] ?? 'admin') . ' @ :' . ($nsc['port'] ?? 8443)) ?></td>
+        <td></td><td></td><td></td><td></td><td></td>
+        <td class="inline"><?php if (is_admin()): ?><?= $nsOff ? '' : fbtn('test_nscp', 0, t('Testa nu', 'Test now')) ?><?= fbtn('toggle_nscp', 0, $nsOff ? t('Aktivera', 'Enable') : t('Inaktivera', 'Disable'), $nsOff ? 'go' : 'warn') ?><a class="btn sm" href="<?= $self ?>?id=<?= $id ?>&edit_api=nscp"><?= t('Ändra', 'Edit') ?></a><?= fbtn('del_nscp', 0, t('Ta bort', 'Remove'), 'danger') ?><?php endif; ?></td>
+    </tr>
 <?php endif; ?>
 <?php
 foreach($cs as $c): $u=$up[$c['id']]??null;

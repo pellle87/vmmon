@@ -738,6 +738,19 @@ function smart_row($x){
     if($st==='unk'&&$hl===null&&($re!==null||$pe!==null)) $st='ok';
     return ['n'=>$n,'model'=>trim((string)($x['model']??'')),'serial'=>trim((string)($x['serial']??'')),'st'=>$st,'temp'=>$tp,'poh'=>isset($x['poh'])&&is_numeric($x['poh'])?((int)$x['poh']>0xFFFFFFFF?((int)$x['poh']&0xFFFFFFFF):(int)$x['poh']):null,'realloc'=>$re,'pend'=>$pe,'src'=>(string)($x['src']??'')];
 }
+// True when a disk's reallocated and pending sector counts have been unchanged for at least $days days.
+// The last seen counts and the time they were first seen are kept in the settings table.
+function smart_sectors_stable($serverId,$disk,$days=7){
+    $key='smart_sec_'.md5($serverId.'|'.$disk['n']);
+    $now=time();
+    $cur=(int)($disk['realloc']??0).'/'.(int)($disk['pend']??0);
+    $old=explode('|',(string)setting($key,''));
+    if(($old[0]??'')!==$cur||!isset($old[1])){
+        set_setting($key,$cur.'|'.$now);
+        return false;
+    }
+    return $now-(int)$old[1]>=$days*86400;
+}
 function smart_snmp($h,$c){
     $o=[];
     $id=snmp_walk($h,$c,'1.3.6.1.4.1.6574.2.1.1.2');
@@ -2181,7 +2194,12 @@ function rule_state($r,$cs,$ifs,$tg=null,$sid=0,$srv=null){
         foreach((json_decode((string)($srv['nw_data']??''),true)['smart']??[]) as $x) if(!in_array('s:'.$x['n'],nw_hid($srv),true)) $sm[]=$x;
         $o=[];
         foreach($sm as $x) if($x['st']==='fail') $o[]=$x['n'].' '.($x['model']?'('.$x['model'].') ':'').t('SMART-fel','SMART failing');
-        elseif($x['st']==='warn') $o[]=$x['n'].' '.t('varnar','warning').($x['realloc']?' ('.$x['realloc'].' realloc)':'').($x['pend']?' ('.$x['pend'].' pending)':'').($x['temp']!==null&&$x['temp']>=60?' '.$x['temp'].'°C':'');
+        elseif($x['st']==='warn'){
+            $hot=$x['temp']!==null&&$x['temp']>=60;
+            // Reallocated / pending sectors that have not changed for 7 days no longer raise the alarm.
+            if(!$hot&&smart_sectors_stable($srv['id'],$x)) continue;
+            $o[]=$x['n'].' '.t('varnar','warning').($x['realloc']?' ('.$x['realloc'].' realloc)':'').($x['pend']?' ('.$x['pend'].' pending)':'').($hot?' '.$x['temp'].'°C':'');
+        }
         return [(bool)$o,t('Diskhälsa: ','Disk health: ').implode('; ',$o)];
     }
     if(in_array($m,['src_snmp','src_zabbix','src_pbs'],true)){

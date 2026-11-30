@@ -227,26 +227,23 @@ foreach($vmmac as $vm_m=>$vm_h){
     $vm_t=$byMac[$vm_m]??null;
     if($vm_t!==null&&is_int($vm_t)&&$vm_t!==$vm_h&&!isset($manVm[$vm_t])) $isVm[$vm_t]=$vm_h;
 }
-// A MAC is learned on every switch along the way; the real port is the one with the fewest MACs (the edge port), not the uplinks
-$best=[];
+// A MAC is learned on every switch along the way. For each device the link goes to the edge port: ports that lead to another switch or router
+// (their MAC table holds a switch or router) are only used if the device is not seen anywhere else, and of the rest the port with the fewest MACs wins.
+$trunk=[];
+foreach($fdbs as $sw=>$list) foreach($list as $x){
+    $o=$byMac[$x['m']]??null;
+    if($o!==null&&$o!==$sw&&in_array($nodes[$o]['k']??'',['switch','router'],true)) $trunk[$sw][(int)$x['i']]=1;
+}
+$cand=[];
 foreach($fdbs as $sw=>$list){
     $lldpPorts=[];
     foreach($nbrs[$sw]??[] as $x) if(!empty($x['li'])) $lldpPorts[(int)$x['li']]=1;
     foreach($list as $x){
         if(isset($lldpPorts[(int)$x['i']])||(int)$x['c']>40||!isset($byMac[$x['m']])||$byMac[$x['m']]===$sw) continue;
-        $m=$x['m'];
-        $c=(int)$x['c'];
-        if(!isset($best[$m])||$c<$best[$m]['c']) $best[$m]=['c'=>$c,'e'=>[]];
-        if($c===$best[$m]['c']) $best[$m]['e'][]=[$sw,(int)$x['i']];
+        $t=$byMac[$x['m']];
+        if(isset($isVm[$t])) $t=$isVm[$t];
+        $cand[$t][]=['sw'=>$sw,'ix'=>(int)$x['i'],'c'=>(int)$x['c'],'m'=>$x['m'],'tr'=>isset($trunk[$sw][(int)$x['i']])];
     }
-}
-$seen=[];
-// A device with several MACs (for example an access point's eth0 and bridge MAC) is linked only where its MACs were seen on the fewest-MAC port
-$tbest=[];
-foreach($best as $m=>$bm){
-    $t=$byMac[$m];
-    if(isset($isVm[$t])) $t=$isVm[$t];
-    if(!isset($tbest[$t])||$bm['c']<$tbest[$t]) $tbest[$t]=$bm['c'];
 }
 // A device (other than a switch or router) that already has a LLDP/CDP link is not linked again from the MAC table
 $hasDisc=[];
@@ -254,13 +251,23 @@ foreach($links as $L) if($L['p']!=='MAC'){
     $hasDisc[$L['a']]=1;
     $hasDisc[$L['b']]=1;
 }
-foreach($best as $m=>$bm){
-    $t=$byMac[$m];
-    if(isset($isVm[$t])) $t=$isVm[$t];
-    if($bm['c']>$tbest[$t]) continue;
-    if(isset($hasDisc[(string)$t])&&!in_array($nodes[$t]['k'],['switch','router'],true)) continue;
-    $tNet=in_array($nodes[$t]['k'],['switch','router','ap'],true);
-    foreach($bm['e'] as [$sw,$ix]){
+$seen=[];
+foreach($cand as $t=>$list){
+    $tk=$nodes[$t]['k']??'';
+    $tNet=in_array($tk,['switch','router','ap'],true);
+    if(isset($hasDisc[(string)$t])&&!in_array($tk,['switch','router'],true)) continue;
+    // a switch or router is itself seen on the trunk ports towards it, so the trunk rule is for other devices
+    if(!in_array($tk,['switch','router'],true)){
+        $edge=array_filter($list,fn($e)=>!$e['tr']);
+        if($edge) $list=$edge;
+    }
+    $min=null;
+    foreach($list as $e) if($min===null||$e['c']<$min) $min=$e['c'];
+    foreach($list as $e){
+        if($e['c']!==$min) continue;
+        $sw=$e['sw'];
+        $ix=$e['ix'];
+        $m=$e['m'];
         if($t===$sw) continue;
         // Network devices are linked by MAC too (for example Meraki switches, which give no LLDP/CDP over SNMP), but only from a switch or router
         if($tNet&&!in_array($nodes[$sw]['k']??'',['switch','router'],true)) continue;

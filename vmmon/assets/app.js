@@ -204,7 +204,11 @@ const why = (s) => {
         }
         if (s.smart) {
             (s.smart.bad || []).forEach((d) => {
-                add(d.s === "fail" ? 2 : 1, `SMART ${d.n}: ${d.s === "fail" ? T("fel", "failing") : T("varning", "warning")}`);
+                const det = [];
+                if (d.r > 0) det.push(`${d.r} ${T("omallokerade sektorer", "reallocated sectors")}`);
+                if (d.p > 0) det.push(`${d.p} ${T("väntande sektorer", "pending sectors")}`);
+                if (d.t > 0) det.push(`${d.t}°C`);
+                add(d.s === "fail" ? 2 : 1, `${T("Disk", "Disk")} ${d.n}: ${d.s === "fail" ? T("SMART-fel", "SMART failing") : T("SMART-varning", "SMART warning")}${det.length ? " (" + det.join(", ") + ")" : ""}`);
             });
         }
         if (s.health) {
@@ -1923,7 +1927,7 @@ $("#grid")
         hover = true;
         hk++;
         $("#tip")
-            .addClass("sm")
+            .addClass("sm pt")
             .html(
                 `<div><b>${e(this.dataset.ptip || "")}</b></div>${list.map((x) => `<div class="${x.sev === 2 ? "badt" : "warnt"}">${x.sev === 2 ? T("Kritisk", "Critical") : T("Varning", "Warning")}: ${e(x.text)}</div>`).join("")}`,
             )
@@ -1936,7 +1940,7 @@ $("#grid")
     .on("mouseleave", ".ign", function () {
         hover = false;
         hk++;
-        $("#tip").hide().removeClass("sm");
+        $("#tip").hide().removeClass("sm pt");
     });
 $("#grid").on("click", ".ign:not(.dis)", function (ev) {
     ev.preventDefault();

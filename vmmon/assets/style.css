@@ -511,6 +511,11 @@ main {
 #tip.sm {
     width: 340px;
 }
+/* the pause tip is only as wide as its text */
+#tip.pt {
+    width: max-content;
+    max-width: min(440px, 92vw);
+}
 .chip {
     cursor: help;
 }

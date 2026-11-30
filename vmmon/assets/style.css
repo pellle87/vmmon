@@ -350,8 +350,12 @@ textarea {
 .grid.editing .srv {
     cursor: grab;
 }
-tr.dim {
+tr.dim > td {
     opacity: 0.45;
+}
+/* the action cell (Modify button and its menu) is not faded */
+tr.dim > td.inline {
+    opacity: 1;
 }
 h3 small,
 h2 small {

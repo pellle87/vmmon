@@ -356,3 +356,4 @@ v3.96: The pause tip is only as wide as its text, and SMART problems are describ
 v3.97: Shorter SMART reason in the pause tip (for example "Disk ada0 356 reallocated sectors").
 v3.98: Network map: a device with several MACs (for example an access point) is no longer linked twice from the MAC tables, only where its MACs were seen on the fewest-MAC port, and a non-switch device that already has a LLDP/CDP link is not linked again from the MAC table. Not tested against real data.
 v3.99: Network map: ports that lead to another switch or router are no longer used as the place a device is attached when the device is seen on an edge port (fixes access points that were also linked to the next switch up). Tested with a simulated MAC table only.
+v4.00: Network map: the edge-port rule also covers switch and access point combos (a switch is linked only where no other switch or router is behind the port). Tested with simulated MAC tables only.

@@ -358,3 +358,4 @@ v3.98: Network map: a device with several MACs (for example an access point) is 
 v3.99: Network map: ports that lead to another switch or router are no longer used as the place a device is attached when the device is seen on an edge port (fixes access points that were also linked to the next switch up). Tested with a simulated MAC table only.
 v4.00: Network map: the edge-port rule also covers switch and access point combos (a switch is linked only where no other switch or router is behind the port). Tested with simulated MAC tables only.
 v4.01: Network map: a device connected to two switches (for example a host with a trunk to each) is linked to both, using the port with the fewest MACs on each switch. Tested with simulated MAC tables only.
+v4.02: The URL check type is now called "SSL certificate" (the explanation of the limit is in Settings).

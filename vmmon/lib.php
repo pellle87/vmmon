@@ -19,7 +19,7 @@ function catalog($sa=false){
         'docker'=>['containers'=>[t('Containrar (alla måste köra)','Containers (all must run)'),'','',false]],
         'ha'=>['api'=>['Home Assistant API','','',false]],
         'tcp'=>$tcp,
-        'url'=>['http'=>[t('Svarar (HTTP 200–399)','Responds (HTTP 200–399)'),'https://exempel.se','',true],'status200'=>[t('Svarar exakt HTTP 200','Responds with exactly HTTP 200'),'https://exempel.se','',true],'contains'=>[t('Sidan innehåller text','Page contains text'),'https://exempel.se','',true],'ssl'=>[t('SSL-certifikat (dagar kvar, gräns i Inställningar)','SSL certificate (days left, limit in Settings)'),'https://exempel.se','',true]]];
+        'url'=>['http'=>[t('Svarar (HTTP 200–399)','Responds (HTTP 200–399)'),'https://exempel.se','',true],'status200'=>[t('Svarar exakt HTTP 200','Responds with exactly HTTP 200'),'https://exempel.se','',true],'contains'=>[t('Sidan innehåller text','Page contains text'),'https://exempel.se','',true],'ssl'=>[t('SSL-certifikat','SSL certificate'),'https://exempel.se','',true]]];
 }
 function zbx_items(){
     static $c=null;

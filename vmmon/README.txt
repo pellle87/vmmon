@@ -354,3 +354,4 @@ v3.94: The Modify button and its menu are no longer faded on a disabled row (ale
 v3.95: The pause button now says "Pause alerts for this unit" and, when you hover over it, lists what the unit warns about (for example "Warning: CPU usage 80 %"). Tested as a logic check only, not in a browser.
 v3.96: The pause tip is only as wide as its text, and SMART problems are described per disk (for example "Disk ada0: SMART warning (356 reallocated sectors)").
 v3.97: Shorter SMART reason in the pause tip (for example "Disk ada0 356 reallocated sectors").
+v3.98: Network map: a device with several MACs (for example an access point) is no longer linked twice from the MAC tables, only where its MACs were seen on the fewest-MAC port, and a non-switch device that already has a LLDP/CDP link is not linked again from the MAC table. Not tested against real data.

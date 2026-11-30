@@ -241,9 +241,24 @@ foreach($fdbs as $sw=>$list){
     }
 }
 $seen=[];
+// A device with several MACs (for example an access point's eth0 and bridge MAC) is linked only where its MACs were seen on the fewest-MAC port
+$tbest=[];
 foreach($best as $m=>$bm){
     $t=$byMac[$m];
     if(isset($isVm[$t])) $t=$isVm[$t];
+    if(!isset($tbest[$t])||$bm['c']<$tbest[$t]) $tbest[$t]=$bm['c'];
+}
+// A device (other than a switch or router) that already has a LLDP/CDP link is not linked again from the MAC table
+$hasDisc=[];
+foreach($links as $L) if($L['p']!=='MAC'){
+    $hasDisc[$L['a']]=1;
+    $hasDisc[$L['b']]=1;
+}
+foreach($best as $m=>$bm){
+    $t=$byMac[$m];
+    if(isset($isVm[$t])) $t=$isVm[$t];
+    if($bm['c']>$tbest[$t]) continue;
+    if(isset($hasDisc[(string)$t])&&!in_array($nodes[$t]['k'],['switch','router'],true)) continue;
     $tNet=in_array($nodes[$t]['k'],['switch','router','ap'],true);
     foreach($bm['e'] as [$sw,$ix]){
         if($t===$sw) continue;

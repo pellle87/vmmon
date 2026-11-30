@@ -368,6 +368,8 @@ const usg = (s) => {
             o.push(`<span class="cr" title="${T("Anslutna klienter", "Connected clients")}">${s.nw.wifi.cl}</span>`);
         else if (s.nw.role === "switch" && s.nw.tot > 0)
             o.push(`<span class="cr" title="${T("Portar med länk / totalt", "Ports with link / total")}">${s.nw.up}/${s.nw.tot}</span>`);
+        if (s.nw.stack)
+            o.push(`<span class="cr ${s.nw.stack.n === s.nw.stack.tot ? "" : "badt"}" title="${T("Stackmedlemmar som är redo / totalt", "Stack members ready / total")}">Stack ${s.nw.stack.n}/${s.nw.stack.tot}</span>`);
     } else {
         if (nn(s.cpu)) o.push(sp(lv[lvl("cpu", s.cpu)], `CPU ${Math.round(s.cpu)}%`));
         if (nn(s.mem)) o.push(sp(lv[lvl("mem", s.mem)], `MEM ${Math.round(s.mem)}%`));

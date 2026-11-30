@@ -5046,7 +5046,8 @@ function nw_collect($s,$cn){
         } else $fdb=(array)($prev['fdb']??[]);
     }
     $poe=(!nw_is_st($role)&&$role!=='firewall')?nw_poe($h,$g,$ifs,$v):null;
-    return ['ok'=>true,'ifs'=>$ifs,'data'=>['nbr'=>$nbr,'fdb'=>$fdb,'fdbn'=>$fdbn,'arp'=>$arp,'vendor'=>$v,'role'=>$role,'model'=>substr((string)$model,0,80),'descr'=>substr($sd,0,300),'hostname'=>$idn['hostname'],'serial'=>$idn['serial'],'uptime'=>ticks(sget($h,$g,'1.3.6.1.2.1.25.1.1.0')??sget($h,$g,'1.3.6.1.2.1.1.3.0')),'location'=>$idn['location'],'contact'=>$idn['contact'],'slow_ts'=>$slowTs,'cpu'=>$cpu,'mem'=>$mem,'temp'=>$temp,'temps'=>$temps,'fans'=>$fans,'psu'=>$psu]+($wifi?['wifi'=>$wifi]:[])+($poe?['poe'=>$poe]:[])+$stx];
+    $stack=($v==='cisco'&&$role!=='ap'&&$role!=='firewall')?nw_stack($h,$g,$ifs):null;
+    return ['ok'=>true,'ifs'=>$ifs,'data'=>['nbr'=>$nbr,'fdb'=>$fdb,'fdbn'=>$fdbn,'arp'=>$arp,'vendor'=>$v,'role'=>$role,'model'=>substr((string)$model,0,80),'descr'=>substr($sd,0,300),'hostname'=>$idn['hostname'],'serial'=>$idn['serial'],'uptime'=>ticks(sget($h,$g,'1.3.6.1.2.1.25.1.1.0')??sget($h,$g,'1.3.6.1.2.1.1.3.0')),'location'=>$idn['location'],'contact'=>$idn['contact'],'slow_ts'=>$slowTs,'cpu'=>$cpu,'mem'=>$mem,'temp'=>$temp,'temps'=>$temps,'fans'=>$fans,'psu'=>$psu]+($wifi?['wifi'=>$wifi]:[])+($poe?['poe'=>$poe]:[])+($stack?['stack'=>$stack['data']]+($stack['alerts']?['health'=>$stack['alerts']]:[]):[])+$stx];
 }
 // Wi-Fi data from an access point: UniFi (UBNT-UniFi-MIB, 41112.1.6) - clients per SSID and radio channels. Unknown/missing values are skipped.
 function nw_wifi($h,$g,$v){
@@ -5071,6 +5072,65 @@ function nw_wifi($h,$g,$v){
     return ($o['ssids']||$o['radios'])?$o:null;
 }
 // PoE via the standard POWER-ETHERNET-MIB (pethPsePortDetectionStatus / pethMainPse). The port index is interpreted as ifIndex when possible, otherwise in order among the Ethernet ports.
+// Cisco StackWise (CISCO-STACKWISE-MIB): members with role and state, and the stack ports.
+// Returns null when the device is not a stack. 'alerts' holds health rows for the alert box on the device page.
+function nw_stack($h,$g,$ifs=[]){
+    $base='1.3.6.1.4.1.9.9.500.1.2.1.1.';
+    $num=snmp_table($h,$g,$base.'2');
+    if(count($num)<2){
+        return null;
+    }
+    $role=snmp_table($h,$g,$base.'3');
+    $prio=snmp_table($h,$g,$base.'4');
+    $state=snmp_table($h,$g,$base.'6');
+    $mac=snmp_table($h,$g,$base.'7');
+    $roles=[1=>'master',2=>'member',3=>'notMember',4=>'standby'];
+    $states=[1=>'waiting',2=>'progressing',3=>'added',4=>'ready',5=>'sdmMismatch',6=>'verMismatch',7=>'featureMismatch',8=>'newMasterInit',9=>'provisioned',10=>'invalid',11=>'removed'];
+    $members=[];
+    $byIdx=[];
+    foreach($num as $idx=>$n){
+        $st=(int)($state[$idx]??0);
+        $raw=(string)($mac[$idx]??'');
+        $m=preg_match('/^([0-9a-f]{2}[ :-]?){5}[0-9a-f]{2}\s*$/i',$raw)?strtolower(preg_replace('/[^0-9a-f]/i','',$raw)):bin2hex($raw);
+        $members[]=[
+            'n'=>(int)$n,
+            'role'=>$roles[(int)($role[$idx]??0)]??'?',
+            'state'=>$states[$st]??'?',
+            'ok'=>$st===4,
+            'prio'=>(int)($prio[$idx]??0),
+            'mac'=>strlen($m)===12?implode(':',str_split($m,2)):'',
+        ];
+        $byIdx[$idx]=(int)$n;
+    }
+    usort($members,fn($a,$b)=>$a['n']<=>$b['n']);
+    $names=[];
+    foreach($ifs as $x){
+        $names[(int)($x['idx']??0)]=(string)($x['name']??'');
+    }
+    $pb='1.3.6.1.4.1.9.9.500.1.2.2.1.';
+    $op=snmp_table($h,$g,$pb.'1');
+    $nb=snmp_table($h,$g,$pb.'2');
+    $ports=[];
+    foreach($op as $idx=>$v){
+        $nbr=(int)($nb[$idx]??0);
+        $ports[]=[
+            'n'=>$names[$idx]??('#'.$idx),
+            'up'=>(int)$v===1,
+            'nbr'=>$byIdx[$nbr]??null,
+        ];
+    }
+    $alerts=[];
+    foreach($members as $m){
+        if(!$m['ok']){
+            $alerts[]=st_row('Stack member '.$m['n'],'fail',$m['state'].' ('.$m['role'].')','alert');
+        }
+    }
+    $upN=count(array_filter($ports,fn($x)=>$x['up']));
+    if($ports&&$upN<count($members)*2){
+        $alerts[]=st_row('Stack cables','warn',$upN.' / '.count($ports).' stack ports up – the stack ring is not redundant','alert');
+    }
+    return ['data'=>['members'=>$members,'ports'=>$ports],'alerts'=>$alerts];
+}
 function nw_poe($h,$g,$ifs,$v=''){
     $st=snmp_table($h,$g,'1.3.6.1.2.1.105.1.1.1.6');
     if(!$st) return null;

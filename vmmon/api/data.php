@@ -166,6 +166,9 @@ foreach($pdo->query('SELECT *,(maint_until IS NOT NULL AND maint_until>NOW()) AS
                     usort($c,fn($a,$b)=>strnatcasecmp((string)$a['n'],(string)$b['n']));
                     return array_map(fn($x)=>[preg_match('/(?:cpu|proc\w*)\s*[-_ ]?(\d+)/i',(string)$x['n'],$m)?'CPU'.$m[1]:'CPU',round((float)$x['v'])],$c);
                 })($nd['temps']??[]),'uptime'=>$nd['uptime']??null,'busy'=>$busy,'sev'=>$sev];
+        if(!empty($nd['stack']['members'])){
+            $nwh['stack']=['n'=>count(array_filter($nd['stack']['members'],fn($x)=>!empty($x['ok']))),'tot'=>count($nd['stack']['members'])];
+        }
         if(!empty($nd['poe']['ports'])){
             $pp=$nd['poe']['ports'];
             $nwh['poe']=['n'=>count(array_filter($pp,fn($x)=>($x['s']??0)===3)),'tot'=>count($pp),'use'=>$nd['poe']['use']??null,'bud'=>$nd['poe']['bud']??null];

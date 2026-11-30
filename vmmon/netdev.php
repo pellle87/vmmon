@@ -63,6 +63,48 @@ echo '</dl>';
 ?>
 <?php
 // Device alerts (for example TrueNAS alerts) get their own box above the checks.
+$stack = $d['stack'] ?? null;
+if (!empty($stack['members'])):
+?>
+    <h3><?= t('Stack', 'Stack') ?> <small><?= t('medlemmar och stackportar', 'members and stack ports') ?></small></h3>
+    <div class="sc5">
+        <table class="card">
+            <tr>
+                <th><?= t('Medlem', 'Member') ?></th>
+                <th><?= t('Roll', 'Role') ?></th>
+                <th><?= t('Status', 'Status') ?></th>
+                <th><?= t('Prioritet', 'Priority') ?></th>
+                <th>MAC</th>
+            </tr>
+            <?php foreach ($stack['members'] as $m): ?>
+                <tr>
+                    <td><b><?= (int)$m['n'] ?></b></td>
+                    <td><?= h($m['role']) ?></td>
+                    <td class="<?= $m['ok'] ? 'okt' : 'badt' ?>"><?= h($m['state']) ?></td>
+                    <td><?= (int)$m['prio'] ?></td>
+                    <td><?= h($m['mac']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+        <?php if (!empty($stack['ports'])): ?>
+            <table class="card">
+                <tr>
+                    <th><?= t('Stackport', 'Stack port') ?></th>
+                    <th><?= t('Status', 'Status') ?></th>
+                    <th><?= t('Granne', 'Neighbour') ?></th>
+                </tr>
+                <?php foreach ($stack['ports'] as $p): ?>
+                    <tr>
+                        <td><?= h($p['n']) ?></td>
+                        <td class="<?= $p['up'] ? 'okt' : 'badt' ?>"><?= $p['up'] ? 'up' : 'down' ?></td>
+                        <td><?= $p['nbr'] !== null ? t('Medlem ', 'Member ') . (int)$p['nbr'] : '–' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
+<?php
 $alerts = array_values(array_filter($d['health'] ?? [], fn($x) => ($x['k'] ?? '') === 'alert'));
 $healthRows = array_values(array_filter($d['health'] ?? [], fn($x) => ($x['k'] ?? '') !== 'alert'));
 if ($alerts):

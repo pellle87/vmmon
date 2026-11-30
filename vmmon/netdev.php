@@ -61,6 +61,30 @@ echo '<dl class="card info">';
 foreach($rows as [$l,$x]) if($x!==null&&$x!=='') echo '<dt>'.h($l).'</dt><dd>'.h($x).'</dd>';
 echo '</dl>';
 ?>
+<?php
+// Device alerts (for example TrueNAS alerts) get their own box above the checks.
+$alerts = array_values(array_filter($d['health'] ?? [], fn($x) => ($x['k'] ?? '') === 'alert'));
+$healthRows = array_values(array_filter($d['health'] ?? [], fn($x) => ($x['k'] ?? '') !== 'alert'));
+if ($alerts):
+?>
+    <h3><?= t('Enhetslarm', 'Device alerts') ?> <small><?= count($alerts) ?></small></h3>
+    <div class="sc5">
+        <table class="card">
+            <tr>
+                <th><?= t('Larm', 'Alert') ?></th>
+                <th><?= t('Meddelande', 'Message') ?></th>
+                <th></th>
+            </tr>
+            <?php foreach ($alerts as $x): ?>
+                <tr class="<?= in_array('h:' . $x['n'], nw_hid($srv), true) ? 'dim' : '' ?>">
+                    <td><?= h($x['n']) ?></td>
+                    <td class="<?= $x['st'] === 'ok' ? 'okt' : ($x['st'] === 'warn' ? 'warnt' : 'badt') ?>"><?= h($x['txt']) ?></td>
+                    <td><?= nw_btn($id, $srv, 'h:' . $x['n']) ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    </div>
+<?php endif; ?>
 <?php checks_panel($srv); ?>
 <?php if(!$isst&&($srv['nw_role']??'')!=='ap'&&(json_decode((string)$srv['nw_conn'],true)['snmp']??'')!=='none'): ?>
 <h3><?= t('Routingtabell','Routing table') ?></h3>
@@ -105,8 +129,8 @@ endif;
 ?>
 <?php if(nw_has_disks($srv['nw_role'])&&!empty($d['disks'])): ?><h3><?= t('Volymer','Volumes') ?></h3><div class="sc5"><table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Använt','Used') ?></th><th><?= t('Ledigt','Free') ?></th><th><?= t('Totalt','Total') ?></th><th>%</th><th></th></tr>
 <?php foreach($d['disks'] as $x): $p=$x['t']>0?round(($x['t']-$x['f'])/$x['t']*100):0; ?><tr class="<?= in_array('v:'.$x['n'],nw_hid($srv),true)?'dim':'' ?>"><td><?= h($x['full']?:$x['n']) ?></td><td><?= gb($x['t']-$x['f']) ?></td><td><?= gb($x['f']) ?></td><td><?= gb($x['t']) ?></td><td class="<?= $p>=90?'badt':($p>=80?'warnt':'') ?>"><?= $p ?>%</td><td><?= nw_btn($id,$srv,'v:'.$x['n']) ?></td></tr><?php endforeach; ?></table></div><?php endif; ?>
-<?php if($isst&&!empty($d['health'])): ?><h3><?= t('Lagringsstatus','Storage health') ?> <small>RAID / pool / <?= t('volym','volume') ?></small></h3><div class="sc5"><table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Typ','Type') ?></th><th>Status</th><th></th></tr>
-<?php foreach($d['health'] as $x): ?><tr class="<?= in_array('h:'.$x['n'],nw_hid($srv),true)?'dim':'' ?>"><td><?= h($x['n']) ?></td><td><?= h($x['k']) ?></td><td class="<?= $x['st']==='ok'?'okt':($x['st']==='warn'?'warnt':'badt') ?>"><?= h($x['txt']) ?></td><td><?= nw_btn($id,$srv,'h:'.$x['n']) ?></td></tr><?php endforeach; ?></table></div><?php endif; ?>
+<?php if($isst&&!empty($healthRows)): ?><h3><?= t('Lagringsstatus','Storage health') ?> <small>RAID / pool / <?= t('volym','volume') ?></small></h3><div class="sc5"><table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Typ','Type') ?></th><th>Status</th><th></th></tr>
+<?php foreach($healthRows as $x): ?><tr class="<?= in_array('h:'.$x['n'],nw_hid($srv),true)?'dim':'' ?>"><td><?= h($x['n']) ?></td><td><?= h($x['k']) ?></td><td class="<?= $x['st']==='ok'?'okt':($x['st']==='warn'?'warnt':'badt') ?>"><?= h($x['txt']) ?></td><td><?= nw_btn($id,$srv,'h:'.$x['n']) ?></td></tr><?php endforeach; ?></table></div><?php endif; ?>
 <?php if($isst&&!empty($d['smart'])): ?><h3>SMART <small><?= t('diskhälsa','disk health') ?></small></h3><div class="sc5"><table class="card"><tr><th><?= t('Disk','Drive') ?></th><th><?= t('Modell','Model') ?></th><th><?= t('Serienummer','Serial') ?></th><th><?= t('Hälsa','Health') ?></th><th><?= t('Temp','Temp') ?></th><th><?= t('Drifttimmar','Power-on h') ?></th><th>Reallocated</th><th>Pending</th><th></th></tr>
 <?php foreach($d['smart'] as $x): $cl=$x['st']==='ok'?'okt':($x['st']==='unk'?'':'badt'); ?><tr class="<?= in_array('s:'.$x['n'],nw_hid($srv),true)?'dim':'' ?>"><td><?= h($x['n']) ?></td><td><?= h($x['model']?:'–') ?></td><td><?= h($x['serial']?:'–') ?></td><td class="<?= $cl ?>"><?= $x['st']==='ok'?'OK':($x['st']==='fail'?t('Fel','Failing'):($x['st']==='warn'?t('Varning','Warning'):'–')) ?></td><td><?= $x['temp']!==null?$x['temp'].' °C':'–' ?></td><td><?= $x['poh']!==null?number_format($x['poh'],0,'',' '):'–' ?></td><td><?= $x['realloc']??'–' ?></td><td><?= $x['pend']??'–' ?></td><td><?= nw_btn($id,$srv,'s:'.$x['n']) ?></td></tr><?php endforeach; ?></table></div><?php endif; ?>
 <?php

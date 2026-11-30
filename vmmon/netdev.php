@@ -66,7 +66,7 @@ echo '</dl>';
 $stack = $d['stack'] ?? null;
 if (!empty($stack['members'])):
 ?>
-    <h3><?= t('Stack', 'Stack') ?> <small><?= t('medlemmar och stackportar', 'members and stack ports') ?></small></h3>
+    <h3><?= t('Stackmedlemmar', 'Stack members') ?> <small><?= count($stack['members']) ?></small></h3>
     <div class="sc5">
         <table class="card">
             <tr>
@@ -86,7 +86,10 @@ if (!empty($stack['members'])):
                 </tr>
             <?php endforeach; ?>
         </table>
-        <?php if (!empty($stack['ports'])): ?>
+    </div>
+    <?php if (!empty($stack['ports'])): ?>
+        <h3><?= t('Stackportar', 'Stack ports') ?> <small><?= t('uppkopplade', 'up') ?> <?= count(array_filter($stack['ports'], fn($p) => $p['up'])) ?> / <?= count($stack['ports']) ?></small></h3>
+        <div class="sc5">
             <table class="card">
                 <tr>
                     <th><?= t('Stackport', 'Stack port') ?></th>
@@ -101,8 +104,8 @@ if (!empty($stack['members'])):
                     </tr>
                 <?php endforeach; ?>
             </table>
-        <?php endif; ?>
-    </div>
+        </div>
+    <?php endif; ?>
 <?php endif; ?>
 <?php
 $alerts = array_values(array_filter($d['health'] ?? [], fn($x) => ($x['k'] ?? '') === 'alert'));

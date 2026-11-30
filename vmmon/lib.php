@@ -4225,6 +4225,20 @@ function nw_max($t,$lo=0,$hi=100){
     }
     return $m;
 }
+// Broadcom FASTPATH MIB (enterprise 4413). CPU is a text such as "5 Secs ( 15.8%)   60 Secs ( 11.8%)  300 Secs ( 15.5%)" (the 60 second value is used),
+// memory is free and total in KB, temperature comes from the box services sensor table (degrees Celsius).
+function nw_fastpath($h,$g){
+    $o=['cpu'=>null,'mem'=>null,'temps'=>[]];
+    $txt=(string)sget($h,$g,'1.3.6.1.4.1.4413.1.1.1.1.4.9.0');
+    if(preg_match('/60\s*Secs?\s*\(\s*([\d.]+)\s*%/i',$txt,$m)||preg_match('/5\s*Secs?\s*\(\s*([\d.]+)\s*%/i',$txt,$m)) $o['cpu']=round((float)$m[1],1);
+    $free=nw_num(sget($h,$g,'1.3.6.1.4.1.4413.1.1.1.1.4.1.0'));
+    $tot=nw_num(sget($h,$g,'1.3.6.1.4.1.4413.1.1.1.1.4.2.0'));
+    if($free!==null&&$tot!==null&&$tot>0&&$free>=0&&$free<=$tot) $o['mem']=round(($tot-$free)/$tot*100,1);
+    if($o['cpu']!==null||$o['mem']!==null){
+        foreach(snmp_table($h,$g,'1.3.6.1.4.1.4413.1.1.43.1.8.1.5') as $i=>$x) if(is_numeric($x)&&(float)$x>0&&(float)$x<150) $o['temps'][]=['n'=>'Temp '.$i,'v'=>(float)$x];
+    }
+    return $o;
+}
 function nw_num($v){
     return($v!==null&&is_numeric($v))?(float)$v:null;
 }
@@ -4893,6 +4907,13 @@ function nw_collect($s,$cn){
         }
         $x=nw_num(sget($h,$g,'1.3.6.1.4.1.6574.1.3.0'));
         if($x!==null) $psu[]=['n'=>t('Nätdel','Power supply'),'ok'=>(int)$x===1];
+    }
+    // Broadcom FASTPATH switches (UniFi Switch, EdgeSwitch and others): CPU, memory and temperature in the 4413 branch
+    if($cpu===null||$mem===null||!$temps){
+        $fp=nw_fastpath($h,$g);
+        $cpu??=$fp['cpu'];
+        $mem??=$fp['mem'];
+        if(!$temps) $temps=$fp['temps'];
     }
     if($cpu===null){
         $hc=array_map('floatval',snmp_walk($h,$g,'1.3.6.1.2.1.25.3.3.1.2'));

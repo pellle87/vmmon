@@ -361,3 +361,4 @@ v4.01: Network map: a device connected to two switches (for example a host with 
 v4.02: The URL check type is now called "SSL certificate" (the explanation of the limit is in Settings).
 v4.03: Automatic IP blocking (brute force and port scan) also works on UniFi gateways (UniFi Network 9 or later, zone-based firewall) through the Network API with an API key: one block policy per address and zone. Tested against a simulated API only, not a real UniFi gateway; error answers from the API are now shown in the Blocks list.
 v4.04: Temperature on more network devices over SNMP: older Cisco IOS (CISCO-ENVMON) and MikroTik RouterOS, in addition to the standard sensor tables that were already read. Not tested against real devices.
+v4.05: CPU and memory (and temperature, if the switch reports it) for Broadcom FASTPATH switches such as UniFi Switch and EdgeSwitch via SNMP (enterprise 4413). Not tested against real devices.

@@ -241,9 +241,11 @@ $seen=[];
 foreach($best as $m=>$bm){
     $t=$byMac[$m];
     if(isset($isVm[$t])) $t=$isVm[$t];
-    if(in_array($nodes[$t]['k'],['switch','router','ap'],true)) continue;
+    $tNet=in_array($nodes[$t]['k'],['switch','router','ap'],true);
     foreach($bm['e'] as [$sw,$ix]){
         if($t===$sw) continue;
+        // Network devices are linked by MAC too (for example Meraki switches, which give no LLDP/CDP over SNMP), but only from a switch or router
+        if($tNet&&!in_array($nodes[$sw]['k']??'',['switch','router'],true)) continue;
         $key=$sw.'-'.$ix.'-'.$t;
         if(isset($seen[$key])) continue;
         $seen[$key]=1;

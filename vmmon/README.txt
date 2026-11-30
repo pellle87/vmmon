@@ -346,3 +346,4 @@ v3.86: Cisco StackWise stacks: a Stack box on the device page lists every member
 v3.87: The Stack box on the device page is split into two separate tables (members and stack ports) so they no longer run together.
 v3.88: The network map now also draws links that are named in port descriptions (for example "Uplink mot KSW-VP00-SW01") between network devices that LLDP/CDP and the MAC tables did not connect. Tested with a simulated map only.
 v3.89: Removed the map links from port descriptions (v3.88), since port descriptions are often wrong. Links come only from LLDP, CDP and MAC tables again.
+v3.90: The network map now also links switches, routers and access points through the MAC tables (the closest switch port that has learned the device MAC), for devices that give no LLDP/CDP, such as Meraki switches. LLDP/CDP links still take precedence. Not tested against real MAC tables.

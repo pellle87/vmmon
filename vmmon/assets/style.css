@@ -3837,3 +3837,134 @@ table.tc-meas th {
         margin-left: 0;
     }
 }
+
+/* alarm bell in the main menu (api/bell.php, assets/bell.js) */
+.bh {
+    position: relative;
+    margin-right: 6px;
+}
+.bb {
+    position: relative;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    color: var(--mut);
+    background: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+}
+.bb:hover {
+    color: var(--tx);
+    background: var(--btn);
+    border-color: var(--bd2);
+}
+.bh.has .bb {
+    color: #f59e0b;
+}
+.bh.crit .bb {
+    color: #ef4444;
+}
+.bn {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: #ef4444;
+    color: #fff;
+    font: 700 11px/17px system-ui, sans-serif;
+    text-align: center;
+}
+.bh:not(.crit) .bn {
+    background: #f59e0b;
+    color: #1a1a1a;
+}
+.bn[hidden] {
+    display: none;
+}
+.bp {
+    position: absolute;
+    right: 0;
+    top: 38px;
+    z-index: 60;
+    width: 360px;
+    max-width: 92vw;
+    max-height: 70vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--bd2);
+    border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    color: var(--tx);
+}
+.bp[hidden] {
+    display: none;
+}
+.bp .bt {
+    padding: 10px 14px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--bd);
+}
+.bp .bnone {
+    padding: 14px;
+    color: var(--mut);
+}
+.bp .bi {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--bd);
+    border-left: 3px solid #f59e0b;
+    white-space: normal;
+}
+.bp .bi.c {
+    border-left-color: #ef4444;
+}
+.bp .bh1 {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+}
+.bp .ba {
+    color: var(--mut);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.bp .bx {
+    color: var(--mut);
+    font-size: 13px;
+}
+.bp .bs {
+    font-size: 13px;
+    margin-top: 2px;
+    word-break: break-word;
+}
+.bp .bb2 {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+}
+.bp .bf {
+    display: flex;
+    gap: 16px;
+    padding: 10px 14px;
+}
+.bp .bf a {
+    color: var(--acc, #60a5fa);
+    text-decoration: none;
+}
+@media (max-width: 900px) {
+    .bh {
+        padding: 8px 4px;
+        border-top: 1px solid var(--bd);
+    }
+    .bp {
+        top: 44px;
+        right: auto;
+        left: 4px;
+    }
+}

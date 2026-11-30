@@ -168,7 +168,7 @@ function fwb_log_row($sid, $ip, $ruleId, $status, $reason, $ttl, $mode)
 function fwb_request($sid, $ip, $ruleId, $mode, $ttl, $reason)
 {
     $ip = trim((string)$ip);
-    $q = db()->prepare("SELECT status FROM fw_blocks WHERE server_id=? AND ip=? AND (status IN ('pending','active') OR (status IN ('skipped','failed') AND created>=NOW()-INTERVAL 1 HOUR)) LIMIT 1");
+    $q = db()->prepare("SELECT status FROM fw_blocks WHERE server_id=? AND ip=? AND (status IN ('pending','active') OR (status IN ('skipped','failed') AND created>=NOW()-INTERVAL 1 HOUR) OR (status='rejected' AND created>=NOW()-INTERVAL 24 HOUR)) LIMIT 1");
     $q->execute([(int)$sid, $ip]);
     if ($q->fetchColumn() !== false) {
         return '';

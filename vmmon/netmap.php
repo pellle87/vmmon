@@ -228,7 +228,7 @@ foreach($vmmac as $vm_m=>$vm_h){
     if($vm_t!==null&&is_int($vm_t)&&$vm_t!==$vm_h&&!isset($manVm[$vm_t])) $isVm[$vm_t]=$vm_h;
 }
 // A MAC is learned on every switch along the way. For each device the link goes to the edge port: ports with another switch or router behind them
-// (than the device itself) are only used if the device is not seen anywhere else, and of the rest the port with the fewest MACs wins.
+// (than the device itself) are only used if the device is not seen anywhere else, and of the rest the port with the fewest MACs on each switch is used.
 $portNet=[];
 foreach($fdbs as $sw=>$list) foreach($list as $x){
     $o=$byMac[$x['m']]??null;
@@ -260,10 +260,11 @@ foreach($cand as $t=>$list){
     if(isset($hasDisc[(string)$t])&&!in_array($tk,['switch','router'],true)) continue;
     $edge=array_filter($list,fn($e)=>!$e['tr']);
     if($edge) $list=$edge;
-    $min=null;
-    foreach($list as $e) if($min===null||$e['c']<$min) $min=$e['c'];
+    // per switch the port with the fewest MACs; a device connected to two switches (for example a host with a trunk to each) is linked to both
+    $min=[];
+    foreach($list as $e) if(!isset($min[$e['sw']])||$e['c']<$min[$e['sw']]) $min[$e['sw']]=$e['c'];
     foreach($list as $e){
-        if($e['c']!==$min) continue;
+        if($e['c']!==$min[$e['sw']]) continue;
         $sw=$e['sw'];
         $ix=$e['ix'];
         $m=$e['m'];

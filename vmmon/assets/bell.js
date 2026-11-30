@@ -17,6 +17,7 @@
         since: en ? 'for' : 'sedan',
         alerts: en ? 'Alert rules' : 'Larmregler',
         blocks: en ? 'Blocks' : 'Blockeringar',
+        install: en ? 'Go to Update' : 'Gå till Uppdatera',
         ttl0: en ? 'permanent' : 'permanent',
         err: en ? 'Could not block: ' : 'Kunde inte blockera: '
     };
@@ -57,7 +58,7 @@
             var row = el('div', 'bi ' + (it.sev === 'critical' ? 'c' : 'w'));
             var head = el('div', 'bh1');
             head.appendChild(el('b', '', it.title));
-            head.appendChild(el('span', 'ba', T.since + ' ' + dur(it.age)));
+            if (it.t !== 'update') head.appendChild(el('span', 'ba', T.since + ' ' + dur(it.age)));
             row.appendChild(head);
             if (it.t === 'block') {
                 row.appendChild(el('div', 'bx', T.propose + (it.dev ? ' ' + T.on + ' ' + it.dev : '')));
@@ -73,6 +74,13 @@
                     acts.appendChild(no);
                     row.appendChild(acts);
                 }
+            } else if (it.t === 'update') {
+                row.appendChild(el('div', 'bs', it.text));
+                var go = el('div', 'bb2');
+                var link = el('a', 'btn sm', T.install);
+                link.href = 'update.php';
+                go.appendChild(link);
+                row.appendChild(go);
             } else {
                 if (it.dev) row.appendChild(el('div', 'bx', it.dev));
                 if (it.text) row.appendChild(el('div', 'bs', it.text));

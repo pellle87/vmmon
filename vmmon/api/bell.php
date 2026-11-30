@@ -82,6 +82,22 @@ try {
 } catch (Throwable $e) {
 }
 
+// 4. A newer VM Monitor version is available (admins only; not shown in Docker, where updates are done by pulling the image)
+if ($admin && !vm_container()) {
+    $latest = (string)setting('upd_latest', '');
+    if ($latest !== '' && version_compare($latest, VMMON_VERSION, '>')) {
+        $items[] = [
+            't' => 'update',
+            'id' => 0,
+            'sev' => 'warning',
+            'title' => t('Ny version av VM Monitor', 'New VM Monitor version'),
+            'text' => $latest . ' (' . t('installerad: ', 'installed: ') . VMMON_VERSION . ')',
+            'dev' => '',
+            'age' => 0,
+        ];
+    }
+}
+
 $crit = 0;
 foreach ($items as $i) {
     if ($i['sev'] === 'critical') {

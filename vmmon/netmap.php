@@ -216,7 +216,10 @@ foreach(nm_jget('netmap_links') as $L) if(($L['k']??'')==='vm'&&isset($nodes[(in
 }
 $hasMac=array_flip(array_values($byMac));
 foreach($nodes as $id=>$nd){
-    if(!is_int($id)||isset($hasMac[$id])||in_array($nd['k'],['switch','router','ap'],true)||$nd['ip']===''||empty($arpm[$nd['ip']])) continue;
+    // Switches and access points are included even though they have interface MACs: the MAC they use for their management address
+    // (from the ARP table) is often none of the interface MACs, and it is the one that shows up in the neighbour's MAC table.
+    if(!is_int($id)||$nd['ip']===''||empty($arpm[$nd['ip']])) continue;
+    if(!in_array($nd['k'],['switch','ap'],true)&&(isset($hasMac[$id])||$nd['k']==='router')) continue;
     if(!isset($byMac[$arpm[$nd['ip']]])) $byMac[$arpm[$nd['ip']]]=$id;
 }
 // VM network card MACs (Proxmox API) -> the guest that owns the MAC (via its interface or ARP): safer than names

@@ -4920,6 +4920,21 @@ function nw_collect($s,$cn){
             foreach($ty as $i=>$x) if((int)$x===8&&isset($va[$i])&&(float)$va[$i]>0&&(float)$va[$i]<150) $temps[]=['n'=>trim((string)($nm[$i]??'#'.$i)),'v'=>(float)$va[$i]];
         }
     }
+    // older Cisco IOS: CISCO-ENVMON-MIB temperature table (degrees Celsius)
+    if(!$temps&&$v==='cisco'){
+        $va=snmp_table($h,$g,'1.3.6.1.4.1.9.9.13.1.3.1.3');
+        if($va){
+            $nm=snmp_table($h,$g,'1.3.6.1.4.1.9.9.13.1.3.1.2');
+            foreach($va as $i=>$x) if(is_numeric($x)&&(float)$x>0&&(float)$x<150) $temps[]=['n'=>trim((string)($nm[$i]??''))?:'Temp '.$i,'v'=>(float)$x];
+        }
+    }
+    // MikroTik RouterOS: MIKROTIK-MIB board and CPU temperature (tenths of a degree)
+    if(!$temps&&preg_match('/routeros|mikrotik/i',(string)$sd)){
+        foreach(['1.3.6.1.4.1.14988.1.1.3.10.0'=>t('Moderkort','Board'),'1.3.6.1.4.1.14988.1.1.3.11.0'=>'CPU'] as $o=>$n){
+            $x=nw_num(sget($h,$g,$o));
+            if($x!==null&&$x>0&&$x/10<150) $temps[]=['n'=>$n,'v'=>round($x/10,1)];
+        }
+    }
     if(!$temps||!$fans){
         $sx=snmp_sensors($h,$g);
         if(!$temps) $temps=$sx['temps'];

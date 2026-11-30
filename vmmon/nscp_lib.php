@@ -261,6 +261,104 @@ function nscp_find_drive($drives, $path)
     return null;
 }
 
+// Reads rows from a check command by asking it to print every row between @@ markers, so the
+// output can be split reliably whatever the command's own formatting is.
+// $fields are the filter keys of the command, for example ['name','received','sent'].
+// Returns a list of rows (each a list of strings in the same order) or null on failure.
+function nscp_rows($host, $c, $cmd, $args, $fields)
+{
+    $tpl = '@@' . implode('|', array_map(fn($f) => '${' . $f . '}', $fields)) . '@@';
+    $args += [
+        'detail-syntax' => $tpl,
+        'top-syntax' => '${list}',
+        'ok-syntax' => '${list}',
+        'empty-state' => 'ok',
+    ];
+    $r = nscp_query($host, $c, $cmd, $args);
+    if (!$r) {
+        return null;
+    }
+    $rows = [];
+    foreach ($r['lines'] as $line) {
+        if (preg_match_all('/@@(.*?)@@/s', $line, $m)) {
+            foreach ($m[1] as $row) {
+                $rows[] = explode('|', $row);
+            }
+        }
+    }
+    if (!$rows && $r['state'] === 3) {
+        lasterr(t('NSClient++: kommandot ', 'NSClient++: the command ') . $cmd . t(' finns inte eller kunde inte köras', ' does not exist or could not run'));
+        return null;
+    }
+    return $rows;
+}
+
+// "1.5M", "320 K", "1024" -> number. Plain numbers are returned as they are.
+function nscp_num($v)
+{
+    $v = trim((string)$v);
+    if (!preg_match('/^([\d.,]+)\s*([kKmMgGtT]?)i?[bB]?(\/s)?$/', $v, $m)) {
+        return is_numeric($v) ? (float)$v : null;
+    }
+    $n = (float)str_replace(',', '.', $m[1]);
+    $mul = ['' => 1, 'K' => 1024, 'M' => 1048576, 'G' => 1073741824, 'T' => 1099511627776][strtoupper($m[2])];
+    return $n * $mul;
+}
+
+// Network interface counters: returns ['received'=>, 'sent'=>] (bytes per second as reported by the check) for the named interface.
+function nscp_nic($host, $c, $nic)
+{
+    $rows = nscp_rows($host, $c, 'check_network', [], ['name', 'received', 'sent']);
+    if ($rows === null) {
+        return null;
+    }
+    $want = strtolower(trim((string)$nic));
+    foreach ($rows as $r) {
+        if (strtolower(trim($r[0] ?? '')) === $want) {
+            return ['received' => nscp_num($r[1] ?? ''), 'sent' => nscp_num($r[2] ?? '')];
+        }
+    }
+    foreach ($rows as $r) {
+        if ($want !== '' && stripos((string)($r[0] ?? ''), $want) !== false) {
+            return ['received' => nscp_num($r[1] ?? ''), 'sent' => nscp_num($r[2] ?? '')];
+        }
+    }
+    lasterr(t('NSClient++: nätkortet finns inte: ', 'NSClient++: no such network interface: ') . $nic);
+    return null;
+}
+
+// Zabbix wmi.get / wmi.getall: runs the query through NSClient++ check_wmi (Windows only).
+// wmi.getall returns a JSON list of rows, wmi.get the first column of the first row.
+function nscp_wmi($host, $c, $key)
+{
+    if (!preg_match('/^wmi\.(get|getall)\[\s*([^,]+?)\s*,\s*"?(.*?)"?\s*\]$/s', $key, $m)) {
+        lasterr(t('NSClient++: ogiltig WMI-nyckel', 'NSClient++: invalid WMI key'));
+        return null;
+    }
+    [, $mode, $ns, $query] = $m;
+    if (!preg_match('/^\s*select\s+(.+?)\s+from\s/is', $query, $q) || trim($q[1]) === '*') {
+        lasterr(t('NSClient++: WMI-frågan måste lista kolumnerna (SELECT a,b FROM ...)', 'NSClient++: the WMI query must list its columns (SELECT a,b FROM ...)'));
+        return null;
+    }
+    $cols = array_map('trim', explode(',', $q[1]));
+    $rows = nscp_rows($host, $c, 'check_wmi', ['query' => $query, 'namespace' => $ns], $cols);
+    if ($rows === null) {
+        return null;
+    }
+    if ($mode === 'get') {
+        return isset($rows[0][0]) ? $rows[0][0] : null;
+    }
+    $out = [];
+    foreach ($rows as $r) {
+        $o = [];
+        foreach ($cols as $i => $col) {
+            $o[$col] = $r[$i] ?? '';
+        }
+        $out[] = $o;
+    }
+    return json_encode($out);
+}
+
 // Splits "name[a,b]" into [name, [a, b]].
 function nscp_key($key)
 {
@@ -277,6 +375,9 @@ function nscp_zbx($sid, $host, $key)
     if (!nscp_on($c)) {
         lasterr(t('NSClient++ är inte aktiverat för servern', 'NSClient++ is not enabled for this server'));
         return null;
+    }
+    if (strpos($key, 'wmi.get') === 0) {
+        return nscp_wmi($host, $c, $key);
     }
     [$name, $a] = nscp_key($key);
 
@@ -449,10 +550,35 @@ function nscp_zbx($sid, $host, $key)
             }
             return $r['state'] === 0 ? '1' : '0';
 
+        case 'net.if.in':
+        case 'net.if.out':
+            $n = nscp_nic($host, $c, $a[0] ?? '');
+            if ($n === null) {
+                return null;
+            }
+            $v = $name === 'net.if.in' ? $n['received'] : $n['sent'];
+            return $v === null ? null : (string)round($v);
+
         case 'system.users.num':
+            // Interactive (2) and remote (10) logon sessions. Windows only, through check_wmi.
+            $rows = nscp_rows($host, $c, 'check_wmi', [
+                'query' => 'SELECT LogonId FROM Win32_LogonSession WHERE LogonType = 2 OR LogonType = 10',
+                'namespace' => 'root\\cimv2',
+            ], ['LogonId']);
+            return $rows === null ? null : (string)count($rows);
+
         case 'system.localtime':
-            lasterr(t('NSClient++ stöder inte nyckeln ', 'NSClient++ does not support the key ') . $name);
-            return null;
+            // Windows only (Win32_OperatingSystem.LocalDateTime, for example 20261130143300.000000+060). Returned as a unix time.
+            $rows = nscp_rows($host, $c, 'check_wmi', [
+                'query' => 'SELECT LocalDateTime FROM Win32_OperatingSystem',
+                'namespace' => 'root\\cimv2',
+            ], ['LocalDateTime']);
+            if (!$rows || !preg_match('/^(\d{14})\.\d+([+-]\d+)$/', trim($rows[0][0] ?? ''), $m)) {
+                lasterr(t('NSClient++: lokal tid kunde inte läsas (bara Windows)', 'NSClient++: local time could not be read (Windows only)'));
+                return null;
+            }
+            $dt = DateTime::createFromFormat('YmdHis', $m[1], new DateTimeZone('UTC'));
+            return $dt ? (string)($dt->getTimestamp() - (int)$m[2] * 60) : null;
     }
 
     // Own keys: nscp.metric[system.uptime] reads one flat metric, nscp.state[check_x,arg=value,...] returns the check state.

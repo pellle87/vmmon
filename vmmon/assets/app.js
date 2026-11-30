@@ -207,8 +207,8 @@ const why = (s) => {
                 const det = [];
                 if (d.r > 0) det.push(`${d.r} ${T("omallokerade sektorer", "reallocated sectors")}`);
                 if (d.p > 0) det.push(`${d.p} ${T("väntande sektorer", "pending sectors")}`);
-                if (d.t > 0) det.push(`${d.t}°C`);
-                add(d.s === "fail" ? 2 : 1, `${T("Disk", "Disk")} ${d.n}: ${d.s === "fail" ? T("SMART-fel", "SMART failing") : T("SMART-varning", "SMART warning")}${det.length ? " (" + det.join(", ") + ")" : ""}`);
+                if (!det.length) det.push(d.s === "fail" ? T("SMART-fel", "SMART failing") : T("SMART-varning", "SMART warning"));
+                add(d.s === "fail" ? 2 : 1, `${T("Disk", "Disk")} ${d.n} ${det.join(", ")}`);
             });
         }
         if (s.health) {

@@ -149,6 +149,10 @@ docker run -d --name vmmon-recv --network vmmon --restart unless-stopped --cap-a
 
 Open `http://<host>:8080` and create the admin account. The stack has `web`, `worker`, `recv` (SNMP traps on UDP 162, syslog on 514) and MariaDB. Data lives in the `db-data` and `vmmon-data` volumes. Update with `docker compose pull && docker compose up -d`; the in-app updater is switched off inside containers. The database schema is created and migrated on start. The Docker setup is new and has had little real-world testing.
 
+## Watchdog: monitor the monitor
+
+[vmmon-watchdog](https://github.com/pellle87/vmmon-watchdog) is a small separate container that you run on another machine or at another site. It asks VM Monitor's health API (`api/v1.php?r=health`, version 3.92 or newer) at an interval and alarms by e-mail, webhook (Slack, Teams, Discord), ntfy, Telegram or SMS if VM Monitor stops answering or if its database, worker, receiver, Zabbix listener or disk has a problem. It comes with a ready-made `docker-compose.yml`, see its README. It has had little real-world testing so far.
+
 ## Updating
 
 - **In the app:** *Update* page → **Check for update**. The latest release is downloaded and shown for

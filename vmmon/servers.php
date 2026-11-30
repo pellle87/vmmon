@@ -82,7 +82,7 @@ top(t('Servrar','Servers'));
 <?php
 $IFS=tc_ifs_by_server();
 $UP=tc_ping_up();
-?><table class="card"<?= tc_attr('servers') ?>><tr><th data-k="name"><?= t('Namn','Name') ?></th><th data-k="ip">IP</th><th data-k="os">OS</th><th data-k="ping">Ping</th><th data-k="cpu">CPU</th><th data-k="mem"><?= t('Minne','Memory') ?></th><th data-k="svc" class="ctr"><?= t('Tjänster','Services') ?></th><?= tc_th('upt',t('Uptime','Uptime')) ?><?= tc_th('kern',t('Kernel / build','Kernel / build')) ?><?= tc_th('topif',t('Mest trafikerade interface','Top interface')) ?><?= tc_th('ifs',t('Interface upp','Interfaces up')) ?><?= tc_th('disk',t('Fullaste disk','Fullest disk')) ?><?= tc_th('chk',t('Kontroller med fel','Failing checks')) ?><?= tc_th('host','Hostname') ?><?= tc_th('ips',t('IP-adresser','IP addresses')) ?><?= tc_th('cmt',t('Kommentar','Comment')) ?><?= tc_upths() ?><?= tc_th('grp',t('Grupper','Groups')) ?><?= dg_ths() ?><th></th></tr>
+?><table class="card"<?= tc_attr('servers') ?>><tr><th data-k="name" class="tx"><?= t('Namn','Name') ?></th><th data-k="ip">IP</th><th data-k="os">OS</th><th data-k="ping">Ping</th><th data-k="cpu">CPU</th><th data-k="mem"><?= t('Minne','Memory') ?></th><th data-k="svc" class="ctr"><?= t('Tjänster','Services') ?></th><?= tc_th('upt',t('Uptime','Uptime')) ?><?= tc_th('kern',t('Kernel / build','Kernel / build')) ?><?= tc_th('topif',t('Mest trafikerade interface','Top interface')) ?><?= tc_th('ifs',t('Interface upp','Interfaces up')) ?><?= tc_th('disk',t('Fullaste disk','Fullest disk')) ?><?= tc_th('chk',t('Kontroller med fel','Failing checks')) ?><?= tc_th('host','Hostname',false) ?><?= tc_th('ips',t('IP-adresser','IP addresses')) ?><?= tc_th('cmt',t('Kommentar','Comment')) ?><?= tc_upths() ?><?= tc_th('grp',t('Grupper','Groups')) ?><?= dg_ths() ?><th></th></tr>
 <?php
 $MM=[];
 foreach(db()->query('SELECT c.* FROM server_checks c JOIN servers s ON s.id=c.server_id WHERE s.is_services=0 AND s.hv_type IS NULL AND s.nw_type IS NULL AND c.enabled=1 ORDER BY c.id') as $c) $MM[$c['server_id']][]=$c;
@@ -101,7 +101,8 @@ echo disk_bar_cell($mt['disks']??[]);
 $cl=$MM[$s['id']]??[];
 $cb=count(array_filter($cl,fn($x)=>$x['last_status']==='down'));
 echo $cl?'<td class="'.($cb?'badt':'okt').'" data-sort="'.$cb.'">'.$cb.' / '.count($cl).'</td>':'<td class="mut">–</td>';
-echo tc_td($inf['hostname']??null),tc_td(is_array($inf['ips']??null)?implode(', ',$inf['ips']):($inf['ips']??null)),tc_td($s['comment']??null);
+$ipl=array_values(array_filter((array)($inf['ips']??[]),fn($x)=>trim((string)$x)!==''&&trim((string)$x)!==trim((string)$s['host'])));
+echo tc_td(($inf['hostname']??'')!==''?$inf['hostname']:$s['name']),tc_td($ipl?implode(', ',$ipl):null),tc_td($s['comment']??null);
 ?>
 <?= tc_upcs($UP,$s['id']) ?><?= dg_td($s['id']) ?><?= dg_tds($s['id']) ?><td class="inline"><?php if(is_admin()): ?><a class="btn sm" href="servers.php?edit=<?= $s['id'] ?>"><?= t('Ändra','Edit') ?></a><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="toggle_enabled"><input type="hidden" name="id" value="<?= $s['id'] ?>"><button class="btn sm <?= ($s['enabled']??1)?'warn':'go' ?>"><?= ($s['enabled']??1)?t('Inaktivera','Disable'):t('Aktivera','Enable') ?></button></form><form method="post" onsubmit="return confirm('<?= t('Ta bort servern och all dess data?','Delete the server and all its data?') ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="del"><input type="hidden" name="id" value="<?= $s['id'] ?>"><button class="btn danger sm"><?= t('Ta bort','Delete') ?></button></form><?php endif; ?></td></tr>
 <?php endforeach; ?></table>

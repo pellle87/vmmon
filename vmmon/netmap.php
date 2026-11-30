@@ -283,6 +283,36 @@ foreach($cand as $t=>$list){
         $links[]=['a'=>(string)$sw,'b'=>(string)$t,'ap'=>$fdbn[$sw][$ix]??($pn[$sw][$ix]??('if '.$ix)),'bp'=>(string)($macif[$m][$t]??''),'m'=>0,'p'=>'MAC'];
     }
 }
+// A link learned only from the MAC table between two network devices that are already connected through a third device is a path
+// through that device (for example a switch seen on the uplink port of another switch), not a cable: it is removed.
+$netk=['switch','router','ap'];
+$adj=[];
+foreach($links as $L) if($L['p']!=='MAC'){
+    $adj[$L['a']][$L['b']]=1;
+    $adj[$L['b']][$L['a']]=1;
+}
+foreach($links as $L) if($L['p']==='MAC'){
+    $adj[$L['a']][$L['b']]??=2;
+    $adj[$L['b']][$L['a']]??=2;
+}
+$keep=[];
+foreach($links as $L){
+    if($L['p']==='MAC'&&in_array($nodes[$L['a']]['k']??'',$netk,true)&&in_array($nodes[$L['b']]['k']??'',$netk,true)){
+        $via=false;
+        foreach($adj[$L['a']]??[] as $c=>$x){
+            if((string)$c!==(string)$L['b']&&isset($adj[$L['b']][$c])){
+                $via=true;
+                break;
+            }
+        }
+        if($via){
+            unset($adj[$L['a']][$L['b']],$adj[$L['b']][$L['a']]);
+            continue;
+        }
+    }
+    $keep[]=$L;
+}
+$links=$keep;
 // Virtual machines: linked to their hypervisor (by name)
 foreach($nodes as $id=>$nd){
     if(!is_int($id)||$nd['k']!=='server') continue;

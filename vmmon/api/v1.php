@@ -123,6 +123,9 @@ try{
                 $o=array_map(fn($e)=>['id'=>(int)$e['id'],'time'=>date('c',strtotime($e['ts'])),'device_id'=>$e['server_id']===null?null:(int)$e['server_id'],'device'=>$e['server_name'],'rule'=>metric_label($e['metric']),'metric'=>$e['metric'],'event'=>$e['event'],'message'=>$e['message']],$q->fetchAll());
                 api_json(['count'=>count($o),'log'=>$o]);
             }
+        case 'health':
+            header('Cache-Control: no-store');
+            api_json(api_health());
         case 'metrics':
             header('Content-Type: text/plain; version=0.0.4; charset=utf-8');
             header('Cache-Control: no-store');

@@ -213,3 +213,49 @@ function api_prometheus(){
     }
     return $out;
 }
+
+// Health of VM Monitor itself, for the external watchdog (api/v1.php?r=health).
+// status: ok, degraded (a service the watchdog should warn about) or fail.
+function api_health()
+{
+    $now = time();
+    $beat = function ($key) use ($now) {
+        $b = (int)setting($key, 0);
+        return $b > 0 ? $now - $b : null;
+    };
+    $svc = [];
+    try {
+        db()->query('SELECT 1');
+        $svc['database'] = ['required' => true, 'ok' => true];
+    } catch (Throwable $e) {
+        $svc['database'] = ['required' => true, 'ok' => false];
+    }
+    $age = $beat('worker_beat');
+    $svc['worker'] = ['required' => true, 'ok' => $age !== null && $age < 60, 'age' => $age];
+
+    $recvOn = setting('trap_on', '1') === '1' || setting('syslog_on', '1') === '1' || setting('syslog_tcp_on', '0') === '1';
+    $age = $beat('recv_beat');
+    $svc['receiver'] = ['required' => $recvOn, 'ok' => !$recvOn || ($age !== null && $age < 60), 'age' => $age];
+
+    $zOn = setting('zbx_active_on', '0') === '1';
+    $age = $beat('zbx_active_beat');
+    $svc['zabbix_listener'] = ['required' => $zOn, 'ok' => !$zOn || ($age !== null && $age < 60), 'age' => $age];
+
+    $free = @disk_free_space(__DIR__);
+    $total = @disk_total_space(__DIR__);
+    $pct = ($free !== false && $total) ? round($free / $total * 100, 1) : null;
+    $svc['disk'] = ['required' => true, 'ok' => $pct === null || $pct >= 5, 'free_percent' => $pct];
+
+    $status = 'ok';
+    foreach ($svc as $name => $x) {
+        if (!$x['ok']) {
+            $status = in_array($name, ['database', 'worker'], true) ? 'fail' : ($status === 'fail' ? 'fail' : 'degraded');
+        }
+    }
+    return [
+        'status' => $status,
+        'app_version' => VMMON_VERSION,
+        'time' => date('c', $now),
+        'services' => $svc,
+    ];
+}

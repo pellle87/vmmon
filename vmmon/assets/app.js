@@ -685,6 +685,10 @@ function load() {
             const b = $(this).children(".bd")[0];
             if (b && b.scrollTop) sc[this.dataset.id] = b.scrollTop;
         });
+        // keep the page position: hold the height while the cards are rebuilt, then restore the scroll
+        const pageY = window.scrollY,
+            gridH = $("#grid").outerHeight();
+        $("#grid").css("min-height", gridH);
         $("#grid")
             .toggleClass("editing", EDIT)
             .html(
@@ -704,6 +708,9 @@ function load() {
         rs();
         setTimeout(rs, 0);
         drawGraphs();
+        if (window.scrollY !== pageY) window.scrollTo(0, pageY);
+        $("#grid").css("min-height", "");
+        if (window.scrollY !== pageY) window.scrollTo(0, pageY);
     });
 }
 // preview of the normal card when hovering in the compact view

@@ -339,3 +339,4 @@ v3.79: Device alerts (for example TrueNAS alerts such as SSH login failures) now
 v3.80: A SMART warning caused only by reallocated or pending sectors clears after 7 days if the counts have not changed. If the count rises again, or the disk gets hot, the alarm returns. Tested with stubs only, not against a real database.
 v3.81: The alarm bell also shows when a newer VM Monitor version is available (admins only, not in Docker) with a link to the Update page. Not tested in a browser.
 v3.82: Meraki access points now get their client count from the Meraki cloud controller entry (matched on IP address) even when they are polled as their own device. Not tested against a real Meraki setup.
+v3.83: The port count (for example 10/28) on compact device cards is no longer cut off when the traffic rates are wide; the chips now wrap to a second line instead. Not tested in a browser.

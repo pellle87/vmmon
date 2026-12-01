@@ -57,11 +57,27 @@
         d.items.forEach(function (it) {
             var row = el('div', 'bi ' + (it.sev === 'critical' ? 'c' : 'w'));
             var head = el('div', 'bh1');
-            head.appendChild(el('b', '', it.title));
+            var tb = el('b', '', '');
+            if (it.href && it.t === 'event') {
+                var tl = el('a', '', it.title);
+                tl.href = it.href;
+                tb.appendChild(tl);
+            } else {
+                tb.textContent = it.title;
+            }
+            head.appendChild(tb);
             if (it.t !== 'update') head.appendChild(el('span', 'ba', T.since + ' ' + dur(it.age)));
             row.appendChild(head);
             if (it.t === 'block') {
-                row.appendChild(el('div', 'bx', T.propose + (it.dev ? ' ' + T.on + ' ' + it.dev : '')));
+                var bx = el('div', 'bx', T.propose + (it.dev ? ' ' + T.on + ' ' : ''));
+                if (it.dev && it.href) {
+                    var bl = el('a', '', it.dev);
+                    bl.href = it.href;
+                    bx.appendChild(bl);
+                } else if (it.dev) {
+                    bx.appendChild(document.createTextNode(it.dev));
+                }
+                row.appendChild(bx);
                 if (it.text) row.appendChild(el('div', 'bs', it.text));
                 if (d.admin) {
                     var acts = el('div', 'bb2');
@@ -82,7 +98,15 @@
                 go.appendChild(link);
                 row.appendChild(go);
             } else {
-                if (it.dev) row.appendChild(el('div', 'bx', it.dev));
+                if (it.dev) {
+                    var dv = el('div', 'bx', it.href ? '' : it.dev);
+                    if (it.href) {
+                        var dl = el('a', '', it.dev);
+                        dl.href = it.href;
+                        dv.appendChild(dl);
+                    }
+                    row.appendChild(dv);
+                }
                 if (it.text) row.appendChild(el('div', 'bs', it.text));
             }
             panel.appendChild(row);

@@ -4056,3 +4056,13 @@ table.tc-meas th {
     border-radius: 50%;
     background: #3ecf6e;
 }
+
+/* device links in the alarm bell */
+.bp .bh1 b a {
+    color: inherit;
+    text-decoration: none;
+}
+.bp .bh1 b a:hover,
+.bp .bx a:hover {
+    text-decoration: underline;
+}

@@ -55,7 +55,7 @@ $more=count($rows)>$n;
 $rows=array_slice($rows,0,$n);
 $SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','watchdog'=>'Watchdog','docker'=>'Docker','poll'=>'Poll','settings'=>t('Inställningar','Settings')];
 $qs=fn($x=[])=>'history.php?'.http_build_query(array_merge(['v'=>'logs','lvl'=>$lvl,'src'=>isset($GRP[$src])?$src:null,'q'=>$q?:null,'n'=>$n,'auto'=>$auto?1:null],$x));
-top(t('Loggar','Logs'));
+top(t('Serverloggar','Server Logs'));
 flash();
 ?>
 <h2><?= t('Historik','History') ?></h2>

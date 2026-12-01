@@ -354,7 +354,8 @@ tr.dim > td {
     opacity: 0.45;
 }
 /* the action cell (Modify button and its menu) is not faded */
-tr.dim > td.inline {
+tr.dim > td.inline,
+tr.dim > td:has(.btn, button, form, input, select) {
     opacity: 1;
 }
 h3 small,

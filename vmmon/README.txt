@@ -388,3 +388,4 @@ v4.17.10: Remove block on OPNsense now verifies that the address really left the
 v4.17.11: The alarm bell links to the device page. Menu: Alert -> Alert rules. History > Logs renamed Server Logs.
 v4.17.12: Fix: History > Export gave HTTP 500 (fmt_dur declared twice). Dashboard: the Worker/Zabbix listener box now shows status dots in a row (worker, Zabbix listener, trap/syslog receiver, watchdog), with a tooltip on hover.
 v4.17.13: Dashboard status dots are always shown: grey when the service is not enabled / no watchdog is active, red when it should run but does not answer. Lower summary cards and equal spacing above and below them.
+v4.17.14: Buttons in faded (hidden/disabled) table rows are no longer faded (Show on dash and similar, on all pages).

@@ -7,6 +7,7 @@ require_once 'config.php';
 require_once 'lib.php';
 need_login();
 track_user();
+if(!function_exists('fmt_dur')){
 function fmt_dur($s){
     if($s===null||$s==='') return '–';
     $s=(int)$s;
@@ -14,6 +15,7 @@ function fmt_dur($s){
     if($s<3600) return floor($s/60).' min';
     if($s<86400) return floor($s/3600).' h '.floor($s%3600/60).' min';
     return floor($s/86400).' d '.floor($s%86400/3600).' h '.floor($s%3600/60).' min';
+}
 }
 function xl_col($i){
     $s='';

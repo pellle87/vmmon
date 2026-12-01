@@ -2260,11 +2260,20 @@ nav .un {
 }
 .sum .wk {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
     justify-content: center;
     flex: none;
-    min-width: 130px;
+    min-width: 0;
+    padding-left: 20px;
+    padding-right: 20px;
+}
+.sum .wk .wdd.wkd {
+    position: relative;
+    left: auto;
+    top: auto;
+    flex: none;
 }
 .sum .wk .wi {
     display: block;

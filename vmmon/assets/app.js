@@ -633,40 +633,57 @@ const normCard = (
   }</a>`;
 let WK;
 const wkAge = (a) => (a < 60 ? a + " s" : a < 3600 ? Math.floor(a / 60) + " min" : Math.floor(a / 3600) + " h");
-const wkOne = (n, a, tip) => {
+// Status dots for the services (worker, Zabbix listener, watchdog): one dot each, in a row, tooltip on hover
+const wkInfo = (n, a, tip) => {
     const up = a !== null && a < 60,
         seen = a === null ? T("Aldrig sedd", "Never seen") : T("Senast sedd", "Last seen") + " " + wkAge(a) + " " + T("sedan", "ago"),
         st = up ? T("Körs", "Running") : a === null ? T("Inte startad", "Not started") : T("Stoppad", "Stopped");
-    return `<span class="wi ${up ? "ok" : "bad"}" title="${st} · ${seen}. ${tip}"><b>${n}</b></span>`;
+    return { up, html: `<div class="${up ? "" : "badt"}"><b>${e(n)}</b>: ${e(st)} · ${e(seen)}</div><div class="mut">${e(tip)}</div>` };
+};
+const wkDots = () => {
+    const o = [];
+    if (WK !== undefined) {
+        o.push({
+            k: "w",
+            r: wkInfo("Worker", WK.age, T("Bakgrundstjänsten (systemctl) som kör alla kontroller", "The background service (systemctl) that runs all checks")),
+        });
+        if (WK.r_on) {
+            o.push({
+                k: "r",
+                r: wkInfo(
+                    "Trap / syslog",
+                    WK.r_age,
+                    T("Tjänsten vmmon-recv som tar emot SNMP traps och syslog", "The vmmon-recv service that receives SNMP traps and syslog"),
+                ),
+            });
+        }
+        if (WK.z_on) {
+            o.push({
+                k: "z",
+                r: wkInfo(
+                    "Zabbix listener",
+                    WK.z_age,
+                    T("Tjänsten vmmon-zabbix som tar emot data från Zabbix-agenter i active-läge", "The vmmon-zabbix service that receives data from Zabbix agents in active mode"),
+                ),
+            });
+        }
+    }
+    return o;
 };
 const wkBox = () => {
-    if (WK === undefined) return '<div class="wk"><span class="wi"><b>Worker</b></span></div>';
-    const d = WK;
-    return (
-        '<div class="wk">' +
-        wkOne(
-            "Worker",
-            d.age,
-            T("Bakgrundstjänsten (systemctl) som kör alla kontroller", "The background service (systemctl) that runs all checks"),
-        ) +
-        (d.z_on
-            ? wkOne(
-                  "Zabbix listener",
-                  d.z_age,
-                  T(
-                      "Tjänsten vmmon-zabbix som tar emot data från Zabbix-agenter i active-läge",
-                      "The vmmon-zabbix service that receives data from Zabbix agents in active mode",
-                  ),
-              )
-            : "") +
-        "</div>"
-    );
+    let h = '<div class="wk">';
+    wkDots().forEach((d) => {
+        h += `<span class="wdd wkd ${d.r.up ? "ok" : "bad"}" data-k="${d.k}"></span>`;
+    });
+    h += wdDot();
+    return h + "</div>";
 };
+let wkHover = false;
 const wkPoll = () =>
     $.getJSON("api/worker.php", (d) => {
         WK = d;
-        const h = $(wkBox());
-        $("#sum .wk").replaceWith(h);
+        if (wkHover) return;
+        $("#sum .wk").replaceWith($(wkBox()));
     });
 wkPoll();
 setInterval(wkPoll, 5000);
@@ -689,7 +706,7 @@ function wdTip() {
 }
 function wdDot() {
     if (!WD || !WD.list.length) return "";
-    return `<span class="wdd ${wdOk() ? "ok" : "bad"}"></span>`;
+    return `<span class="wdd wkd ${wdOk() ? "ok" : "bad"}" data-k="d"></span>`;
 }
 function load() {
     if (dragging || hover || (EDIT && !FORCE)) return;
@@ -697,6 +714,7 @@ function load() {
         if (dragging || hover) return;
         const wm = all.find((x) => x.wdmeta);
         WD = wm ? { list: wm.list, got: Date.now() } : null;
+        if (WK !== undefined && !wkHover) $("#sum .wk").replaceWith($(wkBox()));
         all = all.filter((x) => !x.wdmeta);
         const pm = all.find((x) => x.posmeta);
         if (pm || LAYSW) POSS = pm || null;
@@ -748,7 +766,7 @@ function load() {
         FORCE = false;
         if (!keepSum)
             $("#sum").html(
-                `<div class="multi"><span><b>${visl.filter((s) => !s.svc && !s.hvh && !s.nw).length}</b>${T("Servrar", "Servers")}</span><span><b>${visl.filter((s) => s.nw && !["nas", "san", "bmc"].includes(s.nw.role)).length}</b>${T("Nätverk", "Network")}</span>${list.some((s) => s.nw && (s.nw.role === "nas" || s.nw.role === "san")) ? `<span><b>${visl.filter((s) => s.nw && (s.nw.role === "nas" || s.nw.role === "san")).length}</b>${T("Lagring", "Storage")}</span>` : ""}${list.some((s) => s.nw && s.nw.role === "bmc") ? `<span><b>${visl.filter((s) => s.nw && s.nw.role === "bmc").length}</b>BMC</span>` : ""}<span><b>${visl.filter((s) => s.hvh).length}</b>${T("Virtuella", "Virtual")}</span><span><b>${visl.filter((s) => s.svc).reduce((a, s) => a + s.checks.filter((c) => !c.hidden).length, 0)}</b>${T("Tjänster", "Services")}</span></div>${wkBox()}<div class="ok"><b>${n.ok}</b>${label.ok}</div><div class="warn"><b>${n.warn}</b>${label.warn}</div><div class="bad"><b>${n.bad}</b>${label.bad}</div><div class="off"><b>${n.dis}</b>${label.dis}</div><div class="igd"><b>${n.igd}</b>${label.igd}</div><div class="sortbox">${wdDot()}<span class="grp"><span class="sl2">${T("Sortering", "Sorting")}</span><span class="seg"><button type="button" class="sortb${SORT === "layout" ? " on" : ""}" data-m="layout" data-tip="${T("Egen ordning", "Own order")}" aria-label="${T("Egen", "Own")}">${IC.move}</button><button type="button" class="sortb${SORT === "crit" ? " on" : ""}" data-m="crit" data-tip="${T("Kritikalitet", "Criticality")}" aria-label="${T("Kritikalitet", "Criticality")}">${IC.warn}</button></span></span><span class="grp"><span class="sl2">${T("Vy", "View")}</span><span class="seg"><button type="button" class="viewb${VIEW === "normal" ? " on" : ""}"${EDIT ? " disabled" : ""} data-m="normal" data-tip="${T("Normal vy", "Normal view")}" aria-label="Normal">${IC.big}</button><button type="button" class="viewb${VIEW === "compact" ? " on" : ""}"${EDIT ? " disabled" : ""} data-m="compact" data-tip="${T("Kompakt vy", "Compact view")}" aria-label="${T("Kompakt", "Compact")}">${IC.small}</button></span></span><span class="grp"><span id="snd" class="snd"></span>${EDIT ? `<span class="eb"><span class="ebb"><button type="button" class="btn sm addg">${T("Lägg till graf", "Add graph")}</button>${VIEW === "compact" ? `<button type="button" class="btn sm addh">${T("Lägg till headline", "Add headline")}</button>` : ""}<button type="button" class="btn sm layb">${T("Layout", "Layout")} ${LAY} ▴</button>${list.some((x) => x.hdn) ? `<button type="button" class="btn sm hmn">${T("Dolda kort", "Hidden cards")} (${list.filter((x) => x.hdn).length}) ▴</button>` : ""}<button type="button" class="btn sm go savel">${T("Spara", "Save")}</button><button type="button" class="btn sm cnl">${T("Avbryt", "Cancel")}</button></span></span>` : ""}<button type="button" class="btn sm editb${EDIT ? " inedit" : ""}"${EDIT ? " disabled" : ""}>${EDIT ? T("Redigeringsläge", "Edit mode") : T("Redigera dash", "Edit dash")}</button></span></div>`,
+                `<div class="multi"><span><b>${visl.filter((s) => !s.svc && !s.hvh && !s.nw).length}</b>${T("Servrar", "Servers")}</span><span><b>${visl.filter((s) => s.nw && !["nas", "san", "bmc"].includes(s.nw.role)).length}</b>${T("Nätverk", "Network")}</span>${list.some((s) => s.nw && (s.nw.role === "nas" || s.nw.role === "san")) ? `<span><b>${visl.filter((s) => s.nw && (s.nw.role === "nas" || s.nw.role === "san")).length}</b>${T("Lagring", "Storage")}</span>` : ""}${list.some((s) => s.nw && s.nw.role === "bmc") ? `<span><b>${visl.filter((s) => s.nw && s.nw.role === "bmc").length}</b>BMC</span>` : ""}<span><b>${visl.filter((s) => s.hvh).length}</b>${T("Virtuella", "Virtual")}</span><span><b>${visl.filter((s) => s.svc).reduce((a, s) => a + s.checks.filter((c) => !c.hidden).length, 0)}</b>${T("Tjänster", "Services")}</span></div>${wkBox()}<div class="ok"><b>${n.ok}</b>${label.ok}</div><div class="warn"><b>${n.warn}</b>${label.warn}</div><div class="bad"><b>${n.bad}</b>${label.bad}</div><div class="off"><b>${n.dis}</b>${label.dis}</div><div class="igd"><b>${n.igd}</b>${label.igd}</div><div class="sortbox"><span class="grp"><span class="sl2">${T("Sortering", "Sorting")}</span><span class="seg"><button type="button" class="sortb${SORT === "layout" ? " on" : ""}" data-m="layout" data-tip="${T("Egen ordning", "Own order")}" aria-label="${T("Egen", "Own")}">${IC.move}</button><button type="button" class="sortb${SORT === "crit" ? " on" : ""}" data-m="crit" data-tip="${T("Kritikalitet", "Criticality")}" aria-label="${T("Kritikalitet", "Criticality")}">${IC.warn}</button></span></span><span class="grp"><span class="sl2">${T("Vy", "View")}</span><span class="seg"><button type="button" class="viewb${VIEW === "normal" ? " on" : ""}"${EDIT ? " disabled" : ""} data-m="normal" data-tip="${T("Normal vy", "Normal view")}" aria-label="Normal">${IC.big}</button><button type="button" class="viewb${VIEW === "compact" ? " on" : ""}"${EDIT ? " disabled" : ""} data-m="compact" data-tip="${T("Kompakt vy", "Compact view")}" aria-label="${T("Kompakt", "Compact")}">${IC.small}</button></span></span><span class="grp"><span id="snd" class="snd"></span>${EDIT ? `<span class="eb"><span class="ebb"><button type="button" class="btn sm addg">${T("Lägg till graf", "Add graph")}</button>${VIEW === "compact" ? `<button type="button" class="btn sm addh">${T("Lägg till headline", "Add headline")}</button>` : ""}<button type="button" class="btn sm layb">${T("Layout", "Layout")} ${LAY} ▴</button>${list.some((x) => x.hdn) ? `<button type="button" class="btn sm hmn">${T("Dolda kort", "Hidden cards")} (${list.filter((x) => x.hdn).length}) ▴</button>` : ""}<button type="button" class="btn sm go savel">${T("Spara", "Save")}</button><button type="button" class="btn sm cnl">${T("Avbryt", "Cancel")}</button></span></span>` : ""}<button type="button" class="btn sm editb${EDIT ? " inedit" : ""}"${EDIT ? " disabled" : ""}>${EDIT ? T("Redigeringsläge", "Edit mode") : T("Redigera dash", "Edit dash")}</button></span></div>`,
             );
         if (!keepSum) sndUp();
         $("#grid")
@@ -1968,10 +1986,20 @@ $("#grid")
     });
 $("#sum")
     .on("mouseenter", ".wdd", function (ev) {
-        if (!WD || !WD.list.length) return;
+        const k = this.dataset.k;
+        let html = "";
+        if (k === "d") {
+            if (!WD || !WD.list.length) return;
+            html = wdTip();
+        } else {
+            const d = wkDots().find((x) => x.k === k);
+            if (!d) return;
+            html = d.r.html;
+        }
         hover = true;
+        wkHover = true;
         hk++;
-        $("#tip").addClass("sm pt").html(wdTip()).show();
+        $("#tip").addClass("sm pt").html(html).show();
         posTip(ev);
     })
     .on("mousemove", ".wdd", function (ev) {
@@ -1979,6 +2007,7 @@ $("#sum")
     })
     .on("mouseleave", ".wdd", function () {
         hover = false;
+        wkHover = false;
         hk++;
         $("#tip").hide().removeClass("sm pt");
     });

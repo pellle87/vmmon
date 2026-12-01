@@ -72,8 +72,7 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST') {
 top(t('Blockeringar', 'Blocks'));
 flash();
 ?>
-<h2><?= t('Larm', 'Alert') ?></h2>
-<?php alert_tabs('blocks'); ?>
+<h2><?= t('Blockeringar', 'Blocks') ?></h2>
 <?php if (!$ok): ?>
     <p class="card badt"><?= t('Tabellen fw_blocks saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.', 'The table fw_blocks is missing – run the latest SQL file (Update tab) first.') ?></p>
 <?php

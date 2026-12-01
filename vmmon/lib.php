@@ -5577,7 +5577,7 @@ function tpl_seed(){
 }
 function alert_tabs($v){
     echo '<div class="rngn">';
-    foreach(['rules'=>[t('Larmregler','Alert rules'),'alerts.php'],'templates'=>[t('Larmmallar','Alert templates'),'alert_templates.php'],'blocks'=>[t('Blockeringar','Blocks'),'fwblocks.php']] as $k=>[$n,$u]) echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
+    foreach(['rules'=>[t('Larmregler','Alert rules'),'alerts.php'],'templates'=>[t('Larmmallar','Alert templates'),'alert_templates.php']] as $k=>[$n,$u]) echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     echo '</div>';
 }
 

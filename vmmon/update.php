@@ -17,15 +17,30 @@ if(vm_container()){
 }
 // ---- helper functions -------------------------------------------------------------------------
 function upd_bdir(){
+    // a folder chosen on the update page (setting backup_dir) is used first; if it cannot be used the default places below are tried
+    $c=rtrim(trim((string)setting('backup_dir','')),'/\\');
+    if($c!==''){
+        if(!is_dir($c)) @mkdir($c,0750,true);
+        if(is_dir($c)&&is_writable($c)){
+            upd_guard_dir($c);
+            return $c;
+        }
+        $GLOBALS['BDIR_BAD']=$c;
+    }
     $p=dirname(__DIR__).'/vmmon-backups';
     if((is_dir($p)||@mkdir($p,0750))&&is_writable($p)) return $p;
     $p=__DIR__.'/backups';
     if(!is_dir($p)) @mkdir($p,0750);
-    if(is_dir($p)){
-        @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n");
-        if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html','');
-    }
+    if(is_dir($p)) upd_guard_dir($p);
     return is_dir($p)&&is_writable($p)?$p:null;
+}
+// A folder inside the web root gets an .htaccess (Apache) and an empty index.html; nginx needs its own rule
+function upd_guard_dir($p){
+    $r=str_replace('\\','/',(string)realpath($p)).'/';
+    $w=str_replace('\\','/',(string)realpath(__DIR__)).'/';
+    if(strpos($r,$w)!==0) return;
+    if(!is_file($p.'/.htaccess')) @file_put_contents($p.'/.htaccess',"Require all denied\nDeny from all\n");
+    if(!is_file($p.'/index.html')) @file_put_contents($p.'/index.html','');
 }
 // files that are never replaced/backed up: downloaded icons, local configuration, backups, logs
 function upd_skip($rel){
@@ -393,6 +408,23 @@ if(isset($_GET['dl'])&&$bdir){
 // ---- actions
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
+    if($a==='bdir_save'){
+        $d=rtrim(trim((string)($_POST['backup_dir']??'')),'/\\');
+        if($d===''){
+            set_setting('backup_dir','');
+            $_SESSION['flash']=t('Backupmappen är återställd till standard.','The backup folder was reset to the default.');
+        } elseif(!preg_match('~^(/|[A-Za-z]:[\\\\/])~',$d)||strpos($d,'..')!==false||strpos($d,"\0")!==false||strlen($d)>240){
+            $_SESSION['flash']='✖ '.t('Ange en absolut sökväg, t.ex. /var/backups/vmmon.','Enter an absolute path, for example /var/backups/vmmon.');
+        } else {
+            if(!is_dir($d)) @mkdir($d,0750,true);
+            if(is_dir($d)&&is_writable($d)){
+                set_setting('backup_dir',$d);
+                $_SESSION['flash']=sprintf(t('Backupmappen är nu %s. Befintliga backuper ligger kvar i den gamla mappen.','The backup folder is now %s. Existing backups stay in the old folder.'),$d);
+            } else $_SESSION['flash']='✖ '.sprintf(t('Mappen %s kan inte skapas eller skrivas av webbservern.','The folder %s cannot be created or written by the web server.'),$d);
+        }
+        header('Location: update.php');
+        exit;
+    }
     if($a==='upload'){
         unset($_SESSION['upd_res']);
         if(!$tmp){
@@ -798,5 +830,7 @@ setTimeout(function () {
     location.reload();
 }, 15000);
 </script><?php endif; ?>
-<p class="mut"><?= t('Backupmapp: ','Backup folder: ') ?><code><?= h($bdir) ?></code></p><?php endif; ?>
+<?php endif; ?>
+<form method="post" class="inline" style="margin-top:12px"><?= csrf_field() ?><input type="hidden" name="a" value="bdir_save"><label class="f"><?= t('Backupmapp (absolut sökväg, tomt = standard)','Backup folder (absolute path, empty = default)') ?><input name="backup_dir" value="<?= h(setting('backup_dir','')) ?>" placeholder="/var/backups/vmmon" size="40"></label><button class="btn"><?= t('Spara','Save') ?></button></form>
+<p class="mut"><?= t('Används nu: ','In use: ') ?><code><?= h((string)$bdir?:'–') ?></code><?php if(!empty($GLOBALS['BDIR_BAD'])): ?> <b class="badt"><?= sprintf(h(t('Den valda mappen %s kan inte skrivas av webbservern – standardmappen används.','The chosen folder %s cannot be written by the web server – the default folder is used.')),h($GLOBALS['BDIR_BAD'])) ?></b><?php endif; ?></p>
 <?php bottom();

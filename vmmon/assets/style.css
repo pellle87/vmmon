@@ -3978,3 +3978,37 @@ table.tc-meas th {
         left: 4px;
     }
 }
+
+/* tabs sitting on top of a table */
+.stabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: 14px 0 -1px;
+    position: relative;
+    z-index: 1;
+}
+.stabs a {
+    padding: 8px 16px;
+    border: 1px solid var(--bd);
+    border-bottom: 1px solid var(--bd);
+    border-radius: 8px 8px 0 0;
+    background: var(--bg);
+    color: var(--mut);
+    text-decoration: none;
+    font-size: 13px;
+}
+.stabs a:hover {
+    color: var(--acc);
+}
+.stabs a.on {
+    background: var(--card);
+    color: var(--acc);
+    border-bottom-color: var(--card);
+    font-weight: 600;
+}
+.stabs + .tcw table.card,
+.stabs + table.card {
+    border-top-left-radius: 0;
+    margin-top: 0;
+}

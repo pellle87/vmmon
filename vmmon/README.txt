@@ -387,3 +387,4 @@ v4.17.9: Renamed: Settings is now Configuration, and the General tab is now Sett
 v4.17.10: Remove block on OPNsense now verifies that the address really left the alias (reads it back and rewrites the alias if alias_util/delete did not remove it).
 v4.17.11: The alarm bell links to the device page. Menu: Alert -> Alert rules. History > Logs renamed Server Logs.
 v4.17.12: Fix: History > Export gave HTTP 500 (fmt_dur declared twice). Dashboard: the Worker/Zabbix listener box now shows status dots in a row (worker, Zabbix listener, trap/syslog receiver, watchdog), with a tooltip on hover.
+v4.17.13: Dashboard status dots are always shown: grey when the service is not enabled / no watchdog is active, red when it should run but does not answer. Lower summary cards and equal spacing above and below them.

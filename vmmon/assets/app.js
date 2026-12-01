@@ -640,6 +640,7 @@ const wkInfo = (n, a, tip) => {
         st = up ? T("Körs", "Running") : a === null ? T("Inte startad", "Not started") : T("Stoppad", "Stopped");
     return { up, html: `<div class="${up ? "" : "badt"}"><b>${e(n)}</b>: ${e(st)} · ${e(seen)}</div><div class="mut">${e(tip)}</div>` };
 };
+const wkOff = (n, t) => ({ up: false, off: true, html: `<div class="mut"><b>${e(n)}</b>: ${e(t)}</div>` });
 const wkDots = () => {
     const o = [];
     if (WK !== undefined) {
@@ -647,6 +648,12 @@ const wkDots = () => {
             k: "w",
             r: wkInfo("Worker", WK.age, T("Bakgrundstjänsten (systemctl) som kör alla kontroller", "The background service (systemctl) that runs all checks")),
         });
+        if (!WK.z_on) {
+            o.push({ k: "z", r: wkOff("Zabbix listener", T("Inte aktiverad", "Not enabled")) });
+        }
+        if (!WK.r_on) {
+            o.push({ k: "r", r: wkOff("Trap / syslog", T("Inte aktiverad", "Not enabled")) });
+        }
         if (WK.r_on) {
             o.push({
                 k: "r",
@@ -672,9 +679,12 @@ const wkDots = () => {
 };
 const wkBox = () => {
     let h = '<div class="wk">';
-    wkDots().forEach((d) => {
-        h += `<span class="wdd wkd ${d.r.up ? "ok" : "bad"}" data-k="${d.k}"></span>`;
-    });
+    const ord = { w: 0, z: 1, r: 2 };
+    wkDots()
+        .sort((a, b) => ord[a.k] - ord[b.k])
+        .forEach((d) => {
+            h += `<span class="wdd wkd ${d.r.off ? "off" : d.r.up ? "ok" : "bad"}" data-k="${d.k}"></span>`;
+        });
     h += wdDot();
     return h + "</div>";
 };
@@ -705,7 +715,7 @@ function wdTip() {
         .join("");
 }
 function wdDot() {
-    if (!WD || !WD.list.length) return "";
+    if (!WD || !WD.list.length) return '<span class="wdd wkd off" data-k="d"></span>';
     return `<span class="wdd wkd ${wdOk() ? "ok" : "bad"}" data-k="d"></span>`;
 }
 function load() {
@@ -1989,8 +1999,7 @@ $("#sum")
         const k = this.dataset.k;
         let html = "";
         if (k === "d") {
-            if (!WD || !WD.list.length) return;
-            html = wdTip();
+            html = !WD || !WD.list.length ? `<div class="mut">${e(T("Ingen watchdog är aktiv", "No watchdog active"))}</div>` : wdTip();
         } else {
             const d = wkDots().find((x) => x.k === k);
             if (!d) return;

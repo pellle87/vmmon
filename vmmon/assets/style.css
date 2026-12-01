@@ -4075,3 +4075,23 @@ table.tc-meas th {
 .bp .bx a:hover {
     text-decoration: underline;
 }
+
+/* status dots: grey = not enabled / no watchdog */
+.wdd.off {
+    background: #6b7280;
+    box-shadow: none;
+}
+
+/* compact summary row; same space above (menu) and below (first dashboard row) */
+main:has(#sum) {
+    margin-top: 16px;
+}
+#sum.sum div {
+    padding: 4px 12px;
+}
+#sum.sum b {
+    font-size: 18px;
+}
+#sum.sum {
+    gap: 10px;
+}

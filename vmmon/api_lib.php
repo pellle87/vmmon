@@ -216,6 +216,20 @@ function api_prometheus(){
 
 // Health of VM Monitor itself, for the external watchdog (api/v1.php?r=health).
 // status: ok, degraded (a service the watchdog should warn about) or fail.
+// The watchdog (separate container, User-Agent vmmon-watchdog/<version>) records every check-in: time, address and result are saved in the settings
+// (for the dot on the dashboard) and in the log (source Watchdog, History -> Logs).
+function api_watchdog_checkin($ver, $h)
+{
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $bad = [];
+    foreach ($h['services'] ?? [] as $n => $x) {
+        if (empty($x['ok'])) {
+            $bad[] = $n;
+        }
+    }
+    set_setting('wd_last', json_encode(['t' => time(), 'ip' => $ip, 'v' => $ver, 's' => $h['status'] ?? '']));
+    applog($bad ? 'warning' : 'info', 'watchdog', 'Check-in from ' . $ip . ' (watchdog ' . $ver . '): ' . ($h['status'] ?? '?') . ($bad ? ' – ' . implode(', ', $bad) : ''));
+}
 function api_health()
 {
     $now = time();

@@ -125,7 +125,11 @@ try{
             }
         case 'health':
             header('Cache-Control: no-store');
-            api_json(api_health());
+            $hh = api_health();
+            if (preg_match('~^vmmon-watchdog/([\w.]+)~', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''), $wm)) {
+                api_watchdog_checkin($wm[1], $hh);
+            }
+            api_json($hh);
         case 'metrics':
             header('Content-Type: text/plain; version=0.0.4; charset=utf-8');
             header('Cache-Control: no-store');

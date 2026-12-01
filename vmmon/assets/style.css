@@ -4012,3 +4012,22 @@ table.tc-meas th {
     border-top-left-radius: 0;
     margin-top: 0;
 }
+
+/* watchdog check-in dot */
+.sortbox {
+    position: relative;
+}
+.wdd {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #3ecf6e;
+    box-shadow: 0 0 6px 2px rgba(62, 207, 110, 0.65);
+}
+.wdd.bad {
+    background: #ef4444;
+    box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.65);
+}

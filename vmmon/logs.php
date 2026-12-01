@@ -1,13 +1,17 @@
 <?php
-require 'config.php';
-require 'lib.php';
+if(basename((string)($_SERVER['SCRIPT_FILENAME']??''))==='logs.php'){
+    header('Location: history.php?'.http_build_query(array_merge($_GET,['v'=>'logs'])));
+    exit;
+}
+require_once 'config.php';
+require_once 'lib.php';
 need_login(true);
 track_user();
 csrf_check();
 $LV=['debug'=>0,'info'=>1,'warning'=>2,'error'=>3];
 $LN=['debug'=>'Debug','info'=>'Info','warning'=>t('Varning','Warning'),'error'=>t('Fel','Error')];
-$GRP=['auth'=>['auth'],'snmp'=>['snmp','network'],'tcp'=>['tcp'],'url'=>['url'],'zabbix'=>['zabbix'],'pbs'=>['pbs'],'proxmox'=>['proxmox'],'vmhv'=>['vmware','hyperv'],'worker'=>['worker'],'alerts'=>['alert','notify'],'config'=>['config','settings']];
-$GN=['auth'=>t('Inloggning','Login'),'snmp'=>'SNMP','tcp'=>t('TCP-kontroller','TCP checks'),'url'=>t('URL-kontroller','URL checks'),'zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmhv'=>'VMware / Hyper-V','worker'=>t('Worker (systemd)','Worker (systemd)'),'alerts'=>t('Larm och notifieringar','Alerts and notifications'),'config'=>t('Konfiguration','Configuration')];
+$GRP=['auth'=>['auth'],'snmp'=>['snmp','network'],'tcp'=>['tcp'],'url'=>['url'],'zabbix'=>['zabbix'],'pbs'=>['pbs'],'proxmox'=>['proxmox'],'vmhv'=>['vmware','hyperv'],'worker'=>['worker'],'watchdog'=>['watchdog'],'docker'=>['docker'],'alerts'=>['alert','notify'],'config'=>['config','settings']];
+$GN=['auth'=>t('Inloggning','Login'),'snmp'=>'SNMP','tcp'=>t('TCP-kontroller','TCP checks'),'url'=>t('URL-kontroller','URL checks'),'zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmhv'=>'VMware / Hyper-V','worker'=>t('Worker (systemd)','Worker (systemd)'),'watchdog'=>'Watchdog','alerts'=>t('Larm och notifieringar','Alerts and notifications'),'config'=>t('Konfiguration','Configuration')];
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
     if($a==='debug'){
@@ -17,7 +21,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         db()->exec('DELETE FROM app_log');
         applog('info','config','Log cleared');
     }
-    header('Location: logs.php?'.http_build_query(array_intersect_key($_GET,array_flip(['lvl','src','q','n','auto']))));
+    header('Location: history.php?'.http_build_query(array_merge(['v'=>'logs'],array_intersect_key($_GET,array_flip(['lvl','src','q','n','auto'])))));
     exit;
 }
 $lvl=isset($LV[$_GET['lvl']??''])?$_GET['lvl']:'info';
@@ -49,15 +53,15 @@ try{
 }
 $more=count($rows)>$n;
 $rows=array_slice($rows,0,$n);
-$SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','poll'=>'Poll','settings'=>t('Inställningar','Settings')];
-$qs=fn($x=[])=>'logs.php?'.http_build_query(array_merge(['lvl'=>$lvl,'src'=>isset($GRP[$src])?$src:null,'q'=>$q?:null,'n'=>$n,'auto'=>$auto?1:null],$x));
+$SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','watchdog'=>'Watchdog','docker'=>'Docker','poll'=>'Poll','settings'=>t('Inställningar','Settings')];
+$qs=fn($x=[])=>'history.php?'.http_build_query(array_merge(['v'=>'logs','lvl'=>$lvl,'src'=>isset($GRP[$src])?$src:null,'q'=>$q?:null,'n'=>$n,'auto'=>$auto?1:null],$x));
 top(t('Loggar','Logs'));
 flash();
 ?>
 <h2><?= t('Historik','History') ?></h2>
 <?php hist_tabs('logs'); ?>
 <?php if(!$tbl) echo '<p class="card badt">'.t('Tabellen app_log saknas – kör sql/migrate_v18.sql.','The app_log table is missing – run sql/migrate_v18.sql.').'</p>'; ?>
-<form method="get" class="card inline"><label class="f"><?= t('Loggnivå','Log level') ?><select name="lvl"><?php foreach($LN as $k=>$nm) echo '<option value="'.$k.'"'.($k===$lvl?' selected':'').'>'.h($nm).($k==='debug'?'':($k==='error'?'':' '.t('och högre','and higher'))).'</option>'; ?></select></label>
+<form method="get" class="card inline"><input type="hidden" name="v" value="logs"><label class="f"><?= t('Loggnivå','Log level') ?><select name="lvl"><?php foreach($LN as $k=>$nm) echo '<option value="'.$k.'"'.($k===$lvl?' selected':'').'>'.h($nm).($k==='debug'?'':($k==='error'?'':' '.t('och högre','and higher'))).'</option>'; ?></select></label>
 <label class="f"><?= t('Källa','Source') ?><select name="src"><option value=""><?= t('Alla','All') ?></option><?php foreach($GN as $k=>$nm) echo '<option value="'.h($k).'"'.($k===$src?' selected':'').'>'.h($nm).'</option>'; ?></select></label>
 <label class="f"><?= t('Sök','Search') ?><input name="q" value="<?= h($q) ?>" placeholder="<?= t('server, check, användare…','server, check, user…') ?>"></label>
 <label class="f"><?= t('Antal rader','Rows') ?><select name="n"><?php foreach([100,250,500,1000] as $x) echo '<option'.($x===$n?' selected':'').'>'.$x.'</option>'; ?></select></label>

@@ -3,7 +3,15 @@ require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
-$v=in_array($_GET['v']??'',['svc','srv','evt','log','blocks'])?$_GET['v']:'alerts';
+$v=in_array($_GET['v']??'',['svc','srv','evt','log','blocks','logs','export'])?$_GET['v']:'alerts';
+if($v==='logs'){
+    require __DIR__.'/logs.php';
+    exit;
+}
+if($v==='export'){
+    require __DIR__.'/history_export.php';
+    exit;
+}
 if($v==='blocks'){
     require __DIR__.'/history_blocks.php';
     exit;

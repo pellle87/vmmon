@@ -1,6 +1,10 @@
 <?php
-require 'config.php';
-require 'lib.php';
+if(basename((string)($_SERVER['SCRIPT_FILENAME']??''))==='history_export.php'){
+    header('Location: history.php?v=export');
+    exit;
+}
+require_once 'config.php';
+require_once 'lib.php';
 need_login();
 track_user();
 function fmt_dur($s){

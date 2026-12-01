@@ -369,3 +369,4 @@ v4.09: The block history moved to History -> Blocks (after All events).
 v4.10: History -> Blocks is now a real history.php page with filters (expired, removed, rejected) and selectable columns (blocked at, was to expire, blocked for, alert rule, detail). Removed blocks now record whether they expired or were removed.
 v4.11: History -> Blocks: All tab includes active blocks, new Active tab, the filter buttons are now tabs attached to the table, Expires is a default column.
 v4.12: Block tabs (History -> Blocks and Alert -> Blocks) now look like tabs, the active tab is clearly marked.
+v4.13: Watchdog (v1.1+) check-ins are recorded (time, address, result) in the log under source Watchdog (History -> Logs) and shown as a glowing dot at the top left of the dashboard toolbar. History -> Logs and Export are now history.php?v=logs and ?v=export (old addresses redirect). Docker source filter fixed.

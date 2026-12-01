@@ -72,13 +72,8 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST') {
 top(t('Blockeringar', 'Blocks'));
 flash();
 ?>
-<?php if (($_GET['v'] ?? '') === 'history'): ?>
-<h2><?= t('Historik', 'History') ?></h2>
-<?php hist_tabs('blocks'); ?>
-<?php else: ?>
 <h2><?= t('Larm', 'Alert') ?></h2>
 <?php alert_tabs('blocks'); ?>
-<?php endif; ?>
 <?php if (!$ok): ?>
     <p class="card badt"><?= t('Tabellen fw_blocks saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.', 'The table fw_blocks is missing – run the latest SQL file (Update tab) first.') ?></p>
 <?php
@@ -86,6 +81,10 @@ bottom();
 exit;
 endif;
 
+if (($_GET['v'] ?? '') === 'history') {
+    header('Location: history.php?v=blocks');
+    exit;
+}
 $devs = fwb_devices();
 $view = in_array($_GET['v'] ?? '', ['local', 'history'], true) ? $_GET['v'] : 'ext';
 $where = [

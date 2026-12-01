@@ -248,7 +248,7 @@ function fwb_remove($id, $why = 'removed')
             return false;
         }
     }
-    db()->prepare("UPDATE fw_blocks SET status='removed',removed=NOW(),error=NULL,next_try=NULL WHERE id=?")->execute([$id]);
+    db()->prepare("UPDATE fw_blocks SET status='removed',removed=NOW(),error=?,next_try=NULL WHERE id=?")->execute([mb_substr((string)$why, 0, 250), $id]);
     applog('info', 'config', 'Firewall block of ' . $b['ip'] . ' removed (' . $why . ')');
     return true;
 }

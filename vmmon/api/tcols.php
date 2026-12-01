@@ -6,7 +6,7 @@ csrf_check();
 header('Content-Type: application/json');
 $k=$_POST['k']??'';
 $v=(string)($_POST['v']??'');
-if(!preg_match('/^cols:(servers|hosts|network|storage|bmc|services|h_alerts|h_svc|h_srv|alert_rules|dt_[a-z0-9_]{1,50})$/',$k)||strlen($v)>6000){
+if(!preg_match('/^cols:(servers|hosts|network|storage|bmc|services|h_alerts|h_svc|h_srv|fwhist|alert_rules|dt_[a-z0-9_]{1,50})$/',$k)||strlen($v)>6000){
     http_response_code(400);
     echo '{"ok":false}';
     exit;

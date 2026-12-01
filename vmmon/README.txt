@@ -366,3 +366,4 @@ v4.06: Server/device lists: Name hidden and Hostname shown by default (hostname 
 v4.07: Syslog alert rules: filter on incoming interface (e.g. the WAN port, suggestions from recent firewall logs), several actions can be selected, and the form is simplified (template and the main fields first, the rest under More filters).
 v4.08: Blocks page split into External addresses, Local addresses (skipped, kept 30 days) and History (expired/removed blocks and rejected proposals are kept). Intro text removed.
 v4.09: The block history moved to History -> Blocks (after All events).
+v4.10: History -> Blocks is now a real history.php page with filters (expired, removed, rejected) and selectable columns (blocked at, was to expire, blocked for, alert rule, detail). Removed blocks now record whether they expired or were removed.

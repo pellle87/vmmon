@@ -3,7 +3,11 @@ require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
-$v=in_array($_GET['v']??'',['svc','srv','evt','log'])?$_GET['v']:'alerts';
+$v=in_array($_GET['v']??'',['svc','srv','evt','log','blocks'])?$_GET['v']:'alerts';
+if($v==='blocks'){
+    require __DIR__.'/history_blocks.php';
+    exit;
+}
 if($v==='log'||(($_POST['a']??'')==='map')){
     require __DIR__.'/history_log.php';
     exit;

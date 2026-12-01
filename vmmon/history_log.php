@@ -232,7 +232,7 @@ endif;
 endforeach;
 if(!$rows&&!$err) echo '<tr><td colspan="6" class="mut">'.t('Inga händelser i valt tidsspann.','No events in the selected period.').'</td></tr>';
 ?></table></div></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var c = document.getElementById('lgauto'),
         k = 'vm_lgauto',

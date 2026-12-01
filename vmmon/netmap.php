@@ -367,7 +367,7 @@ $nb=$nodes[(string)$L['b']]['n']??('#'.$L['b']);
 <td><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="dellink"><input type="hidden" name="id" value="<?= h($L['id']) ?>"><button class="btn sm danger"><?= t('Ta bort','Remove') ?></button></form></td></tr>
 <?php endforeach; ?></table></div><?php endif; ?>
 <?php endif; ?>
-<script>
+<script nonce="<?= CSPN ?>">
 window.NM = <?= json_encode($data,JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP) ?>;
 window.NMADM = <?= $adm?1:0 ?>;
 window.NMT = <?= json_encode(csrf()) ?>;

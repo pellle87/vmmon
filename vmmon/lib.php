@@ -501,7 +501,7 @@ function snmp_v3_fields($sp){
     static $js=false;
     if(!$js){
         $js=true;
-        $o.='<script>(function(){function f(s){var fm=s.form||document,v=s.value;[].forEach.call(fm.querySelectorAll(".s2f"),function(e){var on=v==="2";e.style.display=on?"":"none";e.disabled=!on});[].forEach.call(fm.querySelectorAll(".s23"),function(e){var on=v==="2"||v==="3";e.style.display=on?"":"none";e.disabled=!on});[].forEach.call(fm.querySelectorAll(".snn"),function(e){var on=v!=="none"&&v!=="";e.style.display=on?"":"none";[].forEach.call(e.querySelectorAll("input,select"),function(i){i.disabled=!on})});[].forEach.call(fm.querySelectorAll(".s3f"),function(e){var on=v==="3";e.style.display=on?"contents":"none";[].forEach.call(e.querySelectorAll("input,select"),function(i){i.disabled=!on})})}[].forEach.call(document.querySelectorAll("select.sver"),function(s){s.addEventListener("change",function(){f(s)});f(s)})})();</script>';
+        $o.='<script nonce="'.CSPN.'">(function(){function f(s){var fm=s.form||document,v=s.value;[].forEach.call(fm.querySelectorAll(".s2f"),function(e){var on=v==="2";e.style.display=on?"":"none";e.disabled=!on});[].forEach.call(fm.querySelectorAll(".s23"),function(e){var on=v==="2"||v==="3";e.style.display=on?"":"none";e.disabled=!on});[].forEach.call(fm.querySelectorAll(".snn"),function(e){var on=v!=="none"&&v!=="";e.style.display=on?"":"none";[].forEach.call(e.querySelectorAll("input,select"),function(i){i.disabled=!on})});[].forEach.call(fm.querySelectorAll(".s3f"),function(e){var on=v==="3";e.style.display=on?"contents":"none";[].forEach.call(e.querySelectorAll("input,select"),function(i){i.disabled=!on})})}[].forEach.call(document.querySelectorAll("select.sver"),function(s){s.addEventListener("change",function(){f(s)});f(s)})})();</script>';
     }
     return $o;
 }
@@ -1338,7 +1338,7 @@ function theme_link(){
     $hr=theme_href();
     $o=$hr!==''?'<link id="vmtheme" rel="stylesheet" href="'.h($hr).'">':'';
     if(empty($_SESSION['u'])) return $o;
-    return $o.'<script>(function(){var cur='.json_encode($hr).';setInterval(function(){if(document.hidden||!window.fetch)return;fetch("theme.php",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||typeof j.href!=="string"||j.href===cur)return;cur=j.href;var e=document.getElementById("vmtheme");if(!cur){if(e)e.remove();return}if(!e){e=document.createElement("link");e.id="vmtheme";e.rel="stylesheet";document.head.appendChild(e)}e.href=cur}).catch(function(){})},15000)})();</script>';
+    return $o.'<script nonce="'.CSPN.'">(function(){var cur='.json_encode($hr).';setInterval(function(){if(document.hidden||!window.fetch)return;fetch("theme.php",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||typeof j.href!=="string"||j.href===cur)return;cur=j.href;var e=document.getElementById("vmtheme");if(!cur){if(e)e.remove();return}if(!e){e=document.createElement("link");e.id="vmtheme";e.rel="stylesheet";document.head.appendChild(e)}e.href=cur}).catch(function(){})},15000)})();</script>';
 }
 // ---- Alert sound: global choice (setting sound_type) and optional override per user (users.sound: empty = follow global, 'off' = off, otherwise sound id)
 function snd_types(){
@@ -2434,11 +2434,18 @@ function login_user_by_id($id){
 function login_locked_msg($min){
     return t('Kontot är låst efter för många misslyckade försök. Försök igen om ca ','The account is locked after too many failed attempts. Try again in about ').$min.t(' min eller be en administratör låsa upp det.',' min or ask an administrator to unlock it.');
 }
+// Sessions of a user are ended by changing a per-user version (setting sv_<id>): every session remembers the version it was created under
+function sess_bump($uid,$keepCurrent=false){
+    $v=bin2hex(random_bytes(6));
+    set_setting('sv_'.(int)$uid,$v);
+    if($keepCurrent) $_SESSION['sv']=$v;
+}
 function login_done($u,$via='',$redir=true){
     session_regenerate_id(true);
     unset($_SESSION['p2'],$_SESSION['sso']);
     unset($u['totp_secret'],$u['totp_recovery'],$u['email_token']);
     $_SESSION['login_t']=time();
+    $_SESSION['sv']=(string)setting('sv_'.(int)$u['id'],'');
     $_SESSION['u']=$u;
     $_SESSION['lang']=$u['lang'];
     try{
@@ -4087,7 +4094,7 @@ function ping_iv_of($sid){
 }
 // Remembers the last choices (type, role, SNMP version, port, interval, community, v3 user/level/protocol - not passwords) when adding several devices in a row. Saved in the browser.
 function nw_remember_js($key){
-    return '<script>(function(){var K="vmmon_add_'.h($key).'",t=document.getElementById("ntype")||document.querySelector("input[name=host]");if(!t||!t.form)return;var f=t.form,N=["type","role","s_ver","s_port","s_comm","s3_user","s3_lvl","s3_ap","s3_pp"];function el(n){return f.elements[n]}
+    return '<script nonce="'.CSPN.'">(function(){var K="vmmon_add_'.h($key).'",t=document.getElementById("ntype")||document.querySelector("input[name=host]");if(!t||!t.form)return;var f=t.form,N=["type","role","s_ver","s_port","s_comm","s3_user","s3_lvl","s3_ap","s3_pp"];function el(n){return f.elements[n]}
 function ev(e){if(e)e.dispatchEvent(new Event("change",{bubbles:true}))}
 try{var d=JSON.parse(localStorage.getItem(K)||"null");if(d){["type","role","s_ver"].forEach(function(n){var e=el(n);if(e&&d[n]!=null&&e.tagName==="SELECT"&&[].some.call(e.options,function(o){return o.value===d[n]})){e.value=d[n];ev(e)}});["s_port","s_comm","s3_user","s3_lvl","s3_ap","s3_pp"].forEach(function(n){var e=el(n);if(e&&d[n]!=null&&d[n]!=="")e.value=d[n]})}}catch(x){}
 f.addEventListener("submit",function(){try{var o={};N.forEach(function(n){var e=el(n);if(e)o[n]=e.value});localStorage.setItem(K,JSON.stringify(o))}catch(x){}})})();</script>';

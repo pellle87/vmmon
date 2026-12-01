@@ -308,7 +308,7 @@ $icd['pbs']=icon_for('pbs','all','');
 <?= iv_field($ed?$ed['interval_sec']:null) ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Lägg till','Add') ?></button><?php if($ed) echo '<a class="btn danger" href="'.$self.'?id='.$id.'">'.t('Avbryt','Cancel').'</a>'; ?></form>
 <script src="assets/iconpick.js"></script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('src'),
         g = [].slice.call(document.querySelectorAll('.fg')),
@@ -339,7 +339,7 @@ $icd['pbs']=icon_for('pbs','all','');
     f();
 })();
 </script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('s_ver');
     if (!s) return;

@@ -135,7 +135,7 @@ else foreach($mem as $sid=>$_) if(isset($DEV[$sid])) echo '<a class="chip" href=
  <div class="inline" style="margin-top:10px"><button class="btn go" name="mode" value="add"><?= t('Lägg till i valda grupper','Add to selected groups') ?></button><button class="btn warn" name="mode" value="remove"><?= t('Ta bort från valda grupper','Remove from selected groups') ?></button></div></form></details><?php endif; ?>
 <style>.dgc{margin-bottom:12px}.dgchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{background:var(--btn);color:var(--tx);border-radius:999px;padding:3px 10px;font-size:13px;text-decoration:none}.chip:hover{background:var(--acc);color:var(--onacc)}
 .dgdev .dgh{margin:8px 0 3px}.dgl{display:flex;flex-wrap:wrap;gap:4px 16px}.dgl .pl{min-width:190px}.dgall{font-size:12px}</style>
-<script>
+<script nonce="<?= CSPN ?>">
 document.addEventListener('click', function (e) {
     var a = e.target.closest('.dgall');
     if (!a) return;

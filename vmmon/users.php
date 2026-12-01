@@ -37,6 +37,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         if(strlen($_POST['p']??'')>=8){
             db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($_POST['p'],PASSWORD_DEFAULT),$uid]);
             $_SESSION['flash']=t('Lösenordet ändrades.','Password changed.');
+            sess_bump($uid,$uid===(int)($_SESSION['u']['id']??0));
             applog('info','auth','Password changed for user id '.$uid);
         } else $_SESSION['flash']=t('Lösenordet måste vara minst 8 tecken.','The password must be at least 8 characters.');
     }

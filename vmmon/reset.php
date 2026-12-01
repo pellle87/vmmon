@@ -30,6 +30,7 @@ if($u&&$_SERVER['REQUEST_METHOD']==='POST'){
             db()->prepare('UPDATE users SET locked_until=NULL WHERE id=?')->execute([$u['id']]);
             db()->prepare('DELETE FROM login_fail WHERE user_id=?')->execute([$u['id']]);
         }catch(Throwable $e){}
+        sess_bump($u['id']);
         applog('info','auth','Password reset via email link: '.$u['username'].' ('.client_ip().')');
         $_SESSION['flash']=t('Lösenordet är ändrat – logga in.','Password changed – please sign in.');
         header('Location: login.php');

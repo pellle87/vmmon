@@ -434,7 +434,7 @@ $SV=sev_names();
 <label class="f"><?= t('Till IP','To IP') ?><input name="lg_fd" value="<?= h($lc['fd']) ?>" style="width:170px"></label>
 <label class="f"><?= t('Till port','To port') ?><input name="lg_fdp" value="<?= h($lc['fdp']) ?>" style="width:130px" placeholder="22,3389"></label>
 </div></details>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('lg_tpl');
     if (!s) return;
@@ -597,7 +597,7 @@ if($TPL):
 ?><label class="f" style="max-width:280px;margin:14px 0 6px"><?= t('Larmmall (utseende på notisen)','Alert template (how the notification looks)') ?><select name="tpl" style="width:100%"><option value="0"><?= t('Standard (inbyggd text)','Default (built-in text)') ?></option><?php foreach($TPL as $tp) echo '<option value="'.(int)$tp['id'].'"'.((int)($ed['template_id']??0)===(int)$tp['id']?' selected':'').'>'.h($tp['name']).'</option>'; ?></select></label><?php endif; ?>
 <?php if($RG): ?><label class="f" style="max-width:280px;margin:14px 0 16px"><?= t('Grupp','Group') ?><select name="rgroup" style="width:100%"><option value="0"><?= t('Ingen grupp','No group') ?></option><?php foreach($RG as $gi=>$gn) echo '<option value="'.$gi.'"'.((int)($ed['group_id']??0)===$gi?' selected':'').'>'.h($gn).'</option>'; ?></select></label><?php endif; ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Skapa larmregel','Create alert rule') ?></button> <a class="btn danger" href="alerts.php" id="cancelr"><?= t('Avbryt','Cancel') ?></a></form></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var sel = document.getElementById('rtype'),
         TL = {
@@ -787,7 +787,7 @@ endforeach;
 endforeach;
 ?></table>
 <form id="gform" method="post" hidden><?= csrf_field() ?><input name="a"><input name="gid"><input name="name"></form>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var tb = document.querySelector('table[data-tc="alert_rules"]');
     if (!tb) return;

@@ -4,7 +4,7 @@
 // this adds a line for everything that did not log anything by itself, with the name of the object as it was BEFORE the request
 // (so a deleted device is still named).
 
-const AUDIT_SKIP_SCRIPTS = ['login.php', 'forgot.php', 'reset.php', 'tcols.php', 'discover.php', 'data.php', 'worker.php'];
+const AUDIT_SKIP_SCRIPTS = ['login.php', 'forgot.php', 'reset.php', 'tcols.php', 'discover.php', 'data.php', 'worker.php', 'csp_report.php'];
 const AUDIT_SKIP_ACTIONS = ['debug', 'ajax_poll'];
 
 function audit_begin()
@@ -125,7 +125,7 @@ function audit_object_result($obj, $a)
 // Called by set_setting() during a request by a logged-in user: remembers what a setting was and what it became
 function audit_change($k, $new)
 {
-    if (preg_match('/(_beat|_ts|_cache|_info|_seeded|^upd_latest|^upd_chk|^app_tz$|^vapid_pub$|^recv_|^worker_)/', $k)) {
+    if (preg_match('/(_beat|_ts|_cache|_info|_seeded|^upd_latest|^upd_chk|^app_tz$|^vapid_pub$|^recv_|^worker_|^sv_\d+$)/', $k)) {
         return;
     }
     $secret = (bool)preg_match('/(pass|secret|token|key|priv|trap_v3|oidc_secret)/i', $k);

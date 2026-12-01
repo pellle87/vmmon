@@ -82,7 +82,7 @@ if($smt):
 <div class="card"><div class="rng"><?php foreach(['24h'=>'24h','7d'=>t('7 dagar','7 days'),'30d'=>t('30 dagar','30 days'),'all'=>t('Allt','All time')] as $k=>$n) echo '<button type="button" class="btn sm'.($k==='24h'?' on':'').'" data-r="'.$k.'">'.$n.'</button>'; ?></div>
 <div class="g2"><div><div class="sec">CPU</div><div id="ch-cpu"></div><div id="lg-cpu" class="sub"></div></div><div><div class="sec"><?= t('Minne','Memory') ?></div><div id="ch-mem"></div><div id="lg-mem" class="sub"></div></div></div></div>
 <script src="assets/chart.js"></script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var S = [
         ['cpu', '#60a5fa', 'CPU'],
@@ -188,7 +188,7 @@ if($ho('log')) echo $mx($ha['log_e'].' / '.$ha['log_w'],' '.t('Fel / varningar i
 <div class="inline" style="margin-bottom:8px"><input type="search" id="haq" placeholder="<?= h(t('Sök entitet, namn eller läge…','Search entity, name or state…')) ?>" style="min-width:260px"><select id="had"><option value=""><?= t('Alla domäner','All domains') ?></option><?php foreach($ha['dom'] as $dn=>$dc2) echo '<option value="'.h($dn).'">'.h($dn).' ('.(int)$dc2.')</option>'; ?></select><span class="mut" id="han"></span></div>
 <div class="sc5" style="max-height:520px"><table class="card" id="hat"><tr><th><?= t('Entitet','Entity') ?></th><th><?= t('Namn','Name') ?></th><th><?= t('Läge','State') ?></th><th><?= t('Ändrad','Changed') ?></th></tr>
 <?php foreach($ha['ents'] as $x): $bad=$x['s']==='unavailable'; ?><tr data-d="<?= h(strstr($x['i'],'.',true)) ?>" data-t="<?= h(strtolower($x['i'].' '.$x['n'].' '.$x['s'])) ?>"<?= $bad?' class="dim"':'' ?>><td class="det"><?= h($x['i']) ?></td><td><?= h($x['n']) ?></td><td class="<?= $bad?'badt':'' ?>"><?= h($x['s'].($x['u']&&$x['s']!=='unavailable'&&$x['s']!=='unknown'?' '.$x['u']:'')) ?></td><td><?= h($x['c']) ?></td></tr><?php endforeach; ?></table></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var q = document.getElementById('haq'),
         d = document.getElementById('had'),
@@ -233,7 +233,7 @@ $dis=(int)$nf['admin']===2;
 <div class="card"><div class="rngn"><select id="nif"><?php foreach($nifs as $nf) echo '<option value="'.(int)$nf['if_index'].'">'.h($nf['name']).'</option>'; ?></select><?php foreach(['24h'=>'24h','7d'=>t('7 dagar','7 days'),'30d'=>t('30 dagar','30 days'),'all'=>t('Allt','All time')] as $rk=>$rn) echo '<button type="button" class="btn sm'.($rk==='24h'?' on':'').'" data-r="'.$rk.'">'.$rn.'</button>'; ?></div>
 <div class="g2"><div><div class="sec"><?= t('Trafik','Traffic') ?> <span style="color:#60a5fa">■ <?= t('In','In') ?></span> <span style="color:#34d399">■ <?= t('Ut','Out') ?></span></div><div id="nt"></div></div>
 <div><div class="sec"><?= t('Per minut','Per minute') ?> <span style="color:#f87171">■ <?= t('Fel','Errors') ?></span> <span style="color:#fbbf24">■ <?= t('Tappade paket','Dropped packets') ?></span></div><div id="ne"></div></div></div></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var R = '24h';
     function go() {

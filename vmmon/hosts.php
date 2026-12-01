@@ -95,7 +95,7 @@ else {
 <span class="fg" data-s="hyperv"><input name="hv_port" type="number" style="width:190px" value="<?= h($ec['port']??'') ?>" placeholder="<?= t('Agent-port (10050)','Agent port (10050)') ?>"></span>
 <label class="f" style="min-width:260px"><?= $ed?t('Kommentar','Comment'):'' ?><?php if($ed): ?><textarea name="comment" rows="1" cols="30"><?= h($ed['comment']??'') ?></textarea><?php endif; ?></label>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Lägg till host','Add host') ?></button><?php if($ed) echo '<a class="btn danger" href="hosts.php">'.t('Avbryt','Cancel').'</a>'; ?></form>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('htype'),
         g = [].slice.call(document.querySelectorAll('.fg')),

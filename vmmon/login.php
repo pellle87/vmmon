@@ -122,6 +122,6 @@ echo csrf_field();
 <?php if(!$first): ?><button type="button" class="btn sm" id="pkb" hidden><?= t('Logga in med passkey','Sign in with a passkey') ?></button><p class="err" id="pke" hidden></p><?php endif; ?>
 <p class="mut"><?php if(!$first&&!$pwoff) echo '<a href="forgot.php">'.t('Glömt lösenord?','Forgot password?').'</a> · '; ?><a href="lang.php?l=sv">Svenska</a> · <a href="lang.php?l=en">English</a></p></form>
 <?php endif; ?>
-<?php if(!$first&&!$p2): ?><script src="assets/passkey.js"></script><script>(function(){var b=document.getElementById('pkb');if(!b||!pkSupported())return;b.hidden=false;b.onclick=function(){var e=document.getElementById('pke');e.hidden=true;b.disabled=true;pkLogin().then(function(r){location.href=r.url||'index.php'},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet eller ingen passkey hittades.','Cancelled or no passkey found.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script><?php
+<?php if(!$first&&!$p2): ?><script src="assets/passkey.js"></script><script nonce="<?= CSPN ?>">(function(){var b=document.getElementById('pkb');if(!b||!pkSupported())return;b.hidden=false;b.onclick=function(){var e=document.getElementById('pke');e.hidden=true;b.disabled=true;pkLogin().then(function(r){location.href=r.url||'index.php'},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet eller ingen passkey hittades.','Cancelled or no passkey found.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script><?php
 endif;
 bottom();

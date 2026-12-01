@@ -103,7 +103,7 @@ $ms_w=max((int)setting('thr_ms_w',500),$ms_n+1);
 ?><button type="button" class="ib" data-i="<?= h(t("Mäter hur lång tid kontrollen tar att svara och sparar svarstiden för grafen. Kortet blir gult (varning) om svarstiden överstiger $ms_n ms och rött (kritisk) över $ms_w ms – gränserna ställs in under Konfiguration > Inställningar > Dashboardinställningar (reglaget Svarstid). Gäller bara när kontrollen är uppe.","Measures how long the check takes to respond and stores it for the graph. The card turns yellow (warning) when the response time exceeds $ms_n ms and red (critical) above $ms_w ms – set the limits under Configuration > Settings > Dashboard settings (the Response time slider). Only applies while the check is up.")) ?>" aria-label="info">i</button></span></span>
 <?= iv_field($ed?$ed['interval_sec']:null) ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Lägg till','Add') ?></button><?php if($ed) echo '<a class="btn danger" href="services.php">'.t('Avbryt','Cancel').'</a>'; ?></form>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('src'),
         g = [].slice.call(document.querySelectorAll('.fg'));

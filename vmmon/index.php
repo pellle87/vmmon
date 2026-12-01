@@ -17,7 +17,7 @@ foreach(['cpu','mem','disk'] as $k){
 $n=(int)setting('thr_ms_n',200);
 $th['ms']=['n'=>$n,'w'=>max((int)setting('thr_ms_w',500),$n+1)];
 $th['cert']=['c'=>max(1,(int)setting('thr_cert_c',14)),'w'=>max(2,(int)setting('thr_cert_w',30))];
-?><script>window.TH=<?= json_encode($th) ?>;window.ICONS=<?= json_encode(array_map(fn($f)=>basename($f,'.svg'),glob(__DIR__.'/assets/icons/*.svg')?:[])) ?>;window.PREF=<?php
+?><script nonce="<?= CSPN ?>">window.TH=<?= json_encode($th) ?>;window.ICONS=<?= json_encode(array_map(fn($f)=>basename($f,'.svg'),glob(__DIR__.'/assets/icons/*.svg')?:[])) ?>;window.PREF=<?php
 $pf=['sort'=>'layout','view'=>'normal','db'=>0,'lay'=>lay_n()];
 try{
     $q=db()->prepare('SELECT dash_sort,dash_view FROM users WHERE id=?');

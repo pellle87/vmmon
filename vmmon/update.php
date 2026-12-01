@@ -284,7 +284,7 @@ function upd_bg_start($f){
 function upd_notes($zf,$prefix,$old){
     $r=upd_entry($zf,$prefix.'README.txt');
     $o=[];
-    foreach(preg_split('/\r?\n/',(string)$r) as $l) if(preg_match('/^v(\d+\.\d+):\s*(.*)$/',$l,$m)&&version_compare($m[1],$old,'>')) $o[$m[1]]=$m[2];
+    foreach(preg_split('/\r?\n/',(string)$r) as $l) if(preg_match('/^v(\d+(?:\.\d+)+):\s*(.*)$/',$l,$m)&&version_compare($m[1],$old,'>')) $o[$m[1]]=$m[2];
     uksort($o,fn($a,$b)=>version_compare($b,$a));
     return $o;
 }
@@ -344,7 +344,7 @@ function upd_say(&$log,&$sent){
     @flush();
 }
 function upd_stream_end(){
-    echo '</pre><p class="mut">'.h(t('Klart – laddar resultatet…','Done – loading the result…')).' <a href="update.php">'.h(t('Fortsätt','Continue')).'</a></p><script>setTimeout(function(){location.replace("update.php")},1500)</script>';
+    echo '</pre><p class="mut">'.h(t('Klart – laddar resultatet…','Done – loading the result…')).' <a href="update.php">'.h(t('Fortsätt','Continue')).'</a></p><script nonce="'.CSPN.'">setTimeout(function(){location.replace("update.php")},1500)</script>';
     bottom();
     exit;
 }
@@ -672,7 +672,7 @@ $hasNew=$ue===''&&$ul!==''&&version_compare($ul,VMMON_VERSION,'>');
 <pre style="white-space:pre-wrap;margin:0"><?= h(implode("\n",$R['log'])) ?></pre>
 <?php if($R['ok']&&empty($R['del'])): ?><p class="mut" style="margin-bottom:0"><?= t('Bakgrundsprocessen märker att filerna ändrats och startar om sig själv med den nya koden (systemd startar den igen). Ladda om sidan med Ctrl+F5 för nya skript och stilar.','The background process notices the changed files and restarts itself with the new code (systemd starts it again). Reload the page with Ctrl+F5 for new scripts and styles.') ?></p>
 <p id="wst" class="mut" style="margin-bottom:0"><?= t('Bakgrundsprocessen: kontrollerar…','Background process: checking…') ?></p>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var el = document.getElementById('wst'),
         n = 0,
@@ -764,7 +764,7 @@ $__l=function($v){
 $__a=$__l(ini_get('upload_max_filesize'));
 $__b=$__l(ini_get('post_max_size'));
 $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
-?><span class="warnt" id="uplw" hidden data-max="<?= (int)$__m ?>" data-msg="<?= h(t('Filen är större än vad PHP tillåter (upload_max_filesize / post_max_size, nu ','The file is larger than PHP allows (upload_max_filesize / post_max_size, now ').h(ini_get('upload_max_filesize')).' / '.h(ini_get('post_max_size')).t('). Höj gränsen i php.ini först.','). Raise the limit in php.ini first.')) ?>"></span><script>
+?><span class="warnt" id="uplw" hidden data-max="<?= (int)$__m ?>" data-msg="<?= h(t('Filen är större än vad PHP tillåter (upload_max_filesize / post_max_size, nu ','The file is larger than PHP allows (upload_max_filesize / post_max_size, now ').h(ini_get('upload_max_filesize')).' / '.h(ini_get('post_max_size')).t('). Höj gränsen i php.ini först.','). Raise the limit in php.ini first.')) ?>"></span><script nonce="<?= CSPN ?>">
 (function () {
     var f = document.querySelector('input[name=zip]'),
         w = document.getElementById('uplw');
@@ -793,7 +793,7 @@ else: echo $b['db']?'✔':'–';
 endif;
 ?></td><td class="inline"><a class="btn sm" href="update.php?dl=<?= h(urlencode($b['n'])) ?>"><?= t('Ladda ner','Download') ?></a><form method="post" onsubmit="return confirm('<?= h(t('Återställa filerna från version ','Restore the files from version ')).h($b['v']) ?>? <?= h($b['db']?t('Filer och databas återställs. Nuvarande version (filer och databas) säkerhetskopieras först.','Files and database are restored. The current version (files and database) is backed up first.'):t('Bara filerna återställs (backupen saknar databas). Nuvarande version säkerhetskopieras först.','Only the files are restored (the backup has no database). The current version is backed up first.')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="restore"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn warn sm"<?= ($b['job']&&in_array($b['job']['state'],['running','queued'],true))?' disabled':'' ?>><?= t('Återställ','Restore') ?></button></form><form method="post" onsubmit="return confirm('<?= h(t('Ta bort backupen ','Delete the backup ')).h($b['n']) ?>?')"><?= csrf_field() ?><input type="hidden" name="a" value="delete"><input type="hidden" name="bk" value="<?= h($b['n']) ?>"><button class="btn danger sm"><?= t('Ta bort','Delete') ?></button></form></td></tr>
 <?php endforeach; ?></table></div><?php } ?>
-<?php if(array_filter($B,fn($x)=>$x['job']&&in_array($x['job']['state'],['running','queued'],true))): ?><script>
+<?php if(array_filter($B,fn($x)=>$x['job']&&in_array($x['job']['state'],['running','queued'],true))): ?><script nonce="<?= CSPN ?>">
 setTimeout(function () {
     location.reload();
 }, 15000);

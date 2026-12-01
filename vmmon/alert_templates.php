@@ -153,7 +153,7 @@ $NC=notify_cfg();
 foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS','ntfy'=>'ntfy','push'=>'Web Push'] as $k=>$lb): if(empty($NC[$k])) continue;
 ?><label class="chk"><input type="checkbox" name="n_<?= $k ?>" value="1"> <?= h($lb) ?></label><?php endforeach; ?><button class="btn" type="submit" name="a" value="test" formnovalidate><?= t('Skicka test','Send test') ?></button></div>
 </form>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     <?php
 $SA=[];

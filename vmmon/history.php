@@ -458,7 +458,7 @@ $q->execute($p);
 <tr><td><?= h($r['ts']) ?></td><?php if(!$svc) echo '<td>'.h($shown($r)).'</td>'; ?><td><?= h($r['label']) ?></td><?php if($svc) echo '<td class="det">'.h($r['target']).'</td>'; ?><td class="<?= $up?'okt':'badt' ?>"><?= $up?t('Uppe igen','Back up'):t('Nere','Down') ?></td><td class="det"><?= h($r['detail']) ?></td><td><?= $up?fmt_dur($r['dur']):'' ?></td><?= tc_td(substr((string)$r['ts'],0,10)) ?><?php if(!$svc) echo tc_td($r['target']); ?></tr>
 <?php endforeach; ?></table></div>
 <?php endif; ?>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     // flervalslistor: visa "Alla" eller "N valda"
     var ms = document.querySelectorAll('details.ms');

@@ -136,7 +136,7 @@ if ($alerts):
 <div class="card" id="rtbox"><p class="mut" style="margin-top:0"><?= t('Hämtas direkt från enheten via SNMP (IP-FORWARD-MIB) när du klickar, och sparas inte. Stora tabeller kan ta en stund.','Fetched straight from the device over SNMP (IP-FORWARD-MIB) when you click, and not stored. Large tables can take a while.') ?></p>
 <p><button type="button" class="btn" id="rtgo"><?= t('Hämta routingtabell','Fetch routing table') ?></button> <input id="rtq" placeholder="<?= h(t('Filtrera (adress, gateway, interface, protokoll)','Filter (address, gateway, interface, protocol)')) ?>" style="display:none;width:320px"> <span id="rtmsg" class="mut"></span></p>
 <div class="sc5" id="rtt" style="max-height:420px"></div></div>
-<script>(function(){var go=document.getElementById('rtgo'),msg=document.getElementById('rtmsg'),box=document.getElementById('rtt'),q=document.getElementById('rtq'),R=[],en=LANG==='en';
+<script nonce="<?= CSPN ?>">(function(){var go=document.getElementById('rtgo'),msg=document.getElementById('rtmsg'),box=document.getElementById('rtt'),q=document.getElementById('rtq'),R=[],en=LANG==='en';
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function draw(){var f=q.value.toLowerCase(),rows=R.filter(function(r){return!f||(r.dst+'/'+r.len+' '+r.gw+' '+r['if']+' '+r.proto+' '+r.type).toLowerCase().indexOf(f)>=0});
  var h='<table class="card"><tr><th>'+(en?'Destination':'Destination')+'</th><th>Gateway</th><th>Interface</th><th>'+(en?'Protocol':'Protokoll')+'</th><th>'+(en?'Type':'Typ')+'</th><th>Metric</th></tr>';
@@ -202,7 +202,7 @@ if($tp||!empty($d['fans'])||!empty($d['psu'])||!empty($d['pwr'])||!empty($d['vol
 <div class="card"><div class="rng"><?php foreach(['24h'=>'24h','7d'=>t('7 dagar','7 days'),'30d'=>t('30 dagar','30 days'),'all'=>t('Allt','All time')] as $k=>$n) echo '<button type="button" class="btn sm'.($k==='24h'?' on':'').'" data-r="'.$k.'">'.$n.'</button>'; ?></div>
 <div class="g2"><div><div class="sec">CPU</div><div id="ch-cpu"></div><div id="lg-cpu" class="sub"></div></div><div><div class="sec"><?= t('Minne','Memory') ?></div><div id="ch-mem"></div><div id="lg-mem" class="sub"></div></div></div></div>
 <script src="assets/chart.js"></script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var S = [
         ['cpu', '#60a5fa', 'CPU'],
@@ -281,7 +281,7 @@ $ps=$pp['s']??0;
 <div class="card"><div class="rngn"><select id="nif"><?php foreach($nifs as $nf) echo '<option value="'.(int)$nf['if_index'].'">'.h($nf['name']).'</option>'; ?></select><?php foreach(['24h'=>'24h','7d'=>t('7 dagar','7 days'),'30d'=>t('30 dagar','30 days'),'all'=>t('Allt','All time')] as $rk=>$rn) echo '<button type="button" class="btn sm'.($rk==='24h'?' on':'').'" data-r="'.$rk.'">'.$rn.'</button>'; ?></div>
 <div class="g2"><div><div class="sec"><?= t('Trafik','Traffic') ?> <span style="color:#60a5fa">■ <?= t('In','In') ?></span> <span style="color:#34d399">■ <?= t('Ut','Out') ?></span></div><div id="nt"></div></div>
 <div><div class="sec"><?= t('Per minut','Per minute') ?> <span style="color:#f87171">■ <?= t('Fel','Errors') ?></span> <span style="color:#fbbf24">■ <?= t('Tappade paket','Dropped packets') ?></span></div><div id="ne"></div></div></div></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var R = '24h';
     function go() {

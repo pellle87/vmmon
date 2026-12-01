@@ -27,7 +27,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         else {
             db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([password_hash($n,PASSWORD_DEFAULT),$uid]);
             td_clear($uid);
-            applog('info','auth','Password changed by the user: '.$me['username']);
+            sess_bump($uid,true);
+            applog('info','auth','Password changed by the user: '.$me['username'].' (other sessions ended)');
             $f=t('Lösenordet ändrades.','Password changed.');
         }
     }
@@ -191,7 +192,7 @@ $us=(string)($_SESSION['u']['sound']??'');
 ?>
 <label class="f"><?= t('Ljud när något blir kritisk på dashboarden','Sound when something becomes critical on the dashboard') ?><select name="sound" id="pfsnd"><option value=""<?= $us===''?' selected':'' ?>><?= t('Följ systeminställningen','Follow system setting') ?> (<?= h(setting('sound_alert','1')==='0'?t('av','off'):($gs[$gcur]??$gcur)) ?>)</option><option value="off"<?= $us==='off'?' selected':'' ?>><?= t('Av','Off') ?></option><?php foreach($gs as $k=>$n) echo '<option value="'.h($k).'"'.($us===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
 <div class="inline"><button class="btn">💾 <?= t('Spara','Save') ?></button><button type="button" class="btn" id="pfplay">🔔 <?= t('Spela upp','Preview') ?></button></div></form>
-<script src="assets/sounds.js"></script><script>
+<script src="assets/sounds.js"></script><script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('pfsnd'),
         b = document.getElementById('pfplay'),
@@ -253,7 +254,7 @@ $lo=function($n){
 <div id="qr" class="qr"></div><p class="mut"><?= t('Går det inte att skanna? Ange nyckeln manuellt:','Cannot scan? Enter the key manually:') ?> <code><?= h(trim(chunk_split($pend,4,' '))) ?></code></p>
 <form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="totp_confirm"><label class="f"><?= t('2. Ange den 6-siffriga koden från appen','2. Enter the 6-digit code from the app') ?><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
 <div class="inline"><button class="btn"><?= t('Aktivera','Enable') ?></button><button class="btn sm" name="a" value="totp_cancel" formnovalidate><?= t('Avbryt','Cancel') ?></button></div></form></div>
-<script src="assets/qr.js"></script><script>
+<script src="assets/qr.js"></script><script nonce="<?= CSPN ?>">
 document.getElementById('qr').innerHTML = qrSvg(<?= json_encode($uri) ?>, 220);
 </script>
 <?php else: ?>
@@ -269,5 +270,5 @@ document.getElementById('qr').innerHTML = qrSvg(<?= json_encode($uri) ?>, 220);
 <div class="inline"><button type="button" class="btn" id="pkgo"><?= t('Lägg till passkey','Add a passkey') ?></button></div><p class="err" id="pke" hidden></p></div>
 <p class="mut" id="pkno" hidden><?= t('Din webbläsare eller anslutning stöder inte passkeys (kräver HTTPS).','Your browser or connection does not support passkeys (HTTPS required).') ?></p></div>
 </section></div>
-<script src="assets/passkey.js"></script><script>(function(){if(!pkSupported()){document.getElementById('pkno').hidden=false;return}document.getElementById('pkadd').hidden=false;var b=document.getElementById('pkgo'),e=document.getElementById('pke');b.onclick=function(){e.hidden=true;b.disabled=true;pkRegister(document.getElementById('pkn').value).then(function(){location.reload()},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet.','Cancelled.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script>
+<script src="assets/passkey.js"></script><script nonce="<?= CSPN ?>">(function(){if(!pkSupported()){document.getElementById('pkno').hidden=false;return}document.getElementById('pkadd').hidden=false;var b=document.getElementById('pkgo'),e=document.getElementById('pke');b.onclick=function(){e.hidden=true;b.disabled=true;pkRegister(document.getElementById('pkn').value).then(function(){location.reload()},function(x){b.disabled=false;e.textContent=(x&&x.name==='NotAllowedError')?'<?= h(t('Avbrutet.','Cancelled.')) ?>':(x&&x.message)||'Error';e.hidden=false})}})()</script>
 <?php bottom();

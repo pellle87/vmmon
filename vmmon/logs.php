@@ -10,7 +10,7 @@ track_user();
 csrf_check();
 $LV=['debug'=>0,'info'=>1,'warning'=>2,'error'=>3];
 $LN=['debug'=>'Debug','info'=>'Info','warning'=>t('Varning','Warning'),'error'=>t('Fel','Error')];
-$GRP=['auth'=>['auth'],'snmp'=>['snmp','network'],'tcp'=>['tcp'],'url'=>['url'],'zabbix'=>['zabbix'],'pbs'=>['pbs'],'proxmox'=>['proxmox'],'vmhv'=>['vmware','hyperv'],'worker'=>['worker'],'watchdog'=>['watchdog'],'docker'=>['docker'],'alerts'=>['alert','notify'],'config'=>['config','settings']];
+$GRP=['auth'=>['auth'],'snmp'=>['snmp','network'],'tcp'=>['tcp'],'url'=>['url'],'zabbix'=>['zabbix'],'pbs'=>['pbs'],'proxmox'=>['proxmox'],'vmhv'=>['vmware','hyperv'],'worker'=>['worker'],'watchdog'=>['watchdog'],'docker'=>['docker'],'alerts'=>['alert','notify'],'config'=>['config','settings'],'csp'=>['csp']];
 $GN=['auth'=>t('Inloggning','Login'),'snmp'=>'SNMP','tcp'=>t('TCP-kontroller','TCP checks'),'url'=>t('URL-kontroller','URL checks'),'zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmhv'=>'VMware / Hyper-V','worker'=>t('Worker (systemd)','Worker (systemd)'),'watchdog'=>'Watchdog','alerts'=>t('Larm och notifieringar','Alerts and notifications'),'config'=>t('Konfiguration','Configuration')];
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
@@ -54,7 +54,7 @@ try{
 }
 $more=count($rows)>$n;
 $rows=array_slice($rows,0,$n);
-$SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','watchdog'=>'Watchdog','docker'=>'Docker','poll'=>'Poll','settings'=>t('Inställningar','Settings')];
+$SN=['check'=>t('Kontroller','Checks'),'host'=>t('Virtualisering','Virtualization'),'network'=>'SNMP','snmp'=>'SNMP','tcp'=>'TCP','url'=>'URL','zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmware'=>'VMware','hyperv'=>'Hyper-V','alert'=>t('Larm','Alerts'),'notify'=>t('Notifieringar','Notifications'),'auth'=>t('Inloggning','Login'),'config'=>t('Konfiguration','Configuration'),'worker'=>'Worker','watchdog'=>'Watchdog','docker'=>'Docker','poll'=>'Poll','settings'=>t('Inställningar','Settings'),'csp'=>'CSP'];
 $qs=fn($x=[])=>'history.php?'.http_build_query(array_merge(['v'=>'logs','lvl'=>$lvl,'src'=>isset($GRP[$src])?$src:null,'q'=>$q?:null,'n'=>$n,'auto'=>$auto?1:null],$x));
 top(t('Serverloggar','Server Logs'));
 flash();
@@ -88,5 +88,5 @@ if($pg>0) echo '<a class="btn sm" href="'.h($qs(['p'=>$pg-1])).'">← '.t('Nyare
 if($more) echo '<a class="btn sm" href="'.h($qs(['p'=>$pg+1])).'">'.t('Äldre','Older').' →</a>';
 ?></p>
 <?php
-if($auto) echo '<script>setTimeout(function(){location.reload()},10000)</script>';
+if($auto) echo '<script nonce="'.CSPN.'">setTimeout(function(){location.reload()},10000)</script>';
 bottom();

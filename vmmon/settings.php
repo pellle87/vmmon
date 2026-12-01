@@ -42,6 +42,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $msgs=[];
         if($sect==='user'){
         set_setting('session_hours',max(0,min(8760,(int)($_POST['session_hours']??0))));
+        set_setting('csp_mode',in_array($_POST['csp_mode']??'',['off','report','on'],true)?$_POST['csp_mode']:'report');
         set_setting('totp_remember_days',max(0,min(365,(int)($_POST['totp_remember_days']??30))));
         set_setting('enforce_2fa',!empty($_POST['enforce_2fa'])?1:0);
         foreach(['lock_attempts'=>5,'lock_window'=>5,'lock_minutes'=>15] as $lk=>$ld) set_setting($lk,max(1,min(1440,(int)($_POST[$lk]??$ld))));
@@ -472,7 +473,7 @@ $wi=json_decode((string)setting('worker_info',''),true);
 <label class="chk"><input type="checkbox" name="sound_alert" value="1"<?= setting('sound_alert','1')==='0'?'':' checked' ?>> <?= t('Spela en signal en gång när en server, tjänst eller enhet blir kritisk','Play a signal once when a server, service or device becomes critical') ?><?= ib('Webbläsare kräver ett klick på sidan innan ljud får spelas. Ljudet gäller alla användare och kan överstyras i Min profil.','Browsers require a click on the page before sound may play. The sound applies to all users and can be overridden in My profile.') ?></label>
 <label class="f" style="max-width:340px;margin-top:8px"><select name="sound_type" id="gsnd"><?php foreach(snd_types() as $k=>$n) echo '<option value="'.h($k).'"'.(setting('sound_type','classic')===$k?' selected':'').'>'.h($n).'</option>'; ?></select></label>
 <p><button type="button" class="btn sm" id="gplay">🔔 <?= t('Spela upp','Preview') ?></button></p>
-<script src="assets/sounds.js"></script><script>
+<script src="assets/sounds.js"></script><script nonce="<?= CSPN ?>">
 (function () {
     var s = document.getElementById('gsnd'),
         b = document.getElementById('gplay');
@@ -505,7 +506,7 @@ $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
 <label class="f"><?= t('Kritisk under','Critical below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="1" max="363" name="thr_cert_c" value="<?= $cc ?>"></label>
 <label class="f"><?= t('Varning under','Warning below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="2" max="364" name="thr_cert_w" value="<?= $cw ?>"></label></div>
 </div></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var L = LANG === 'en' ? ['Normal', 'Warning', 'Critical'] : ['Normal', 'Varning', 'Kritisk'];
     document.querySelectorAll('.thr:not(.cert)').forEach(function (b) {
@@ -536,7 +537,7 @@ $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
     });
 })();
 </script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var b = document.querySelector('.thr.cert');
     if (!b) return;
@@ -628,6 +629,7 @@ $g=isset($GS[$_GET['g']??''])?$_GET['g']:'user';
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security"><input type="hidden" name="sect" value="user">
 <div class="card gs">
 <?= f(t('Sessionslängd (timmar, 0 = tills webbläsaren stängs)','Session length (hours, 0 = until the browser is closed)'),'session_hours','0','number','min="0"',ib('Efter så här många timmar från inloggningen loggas användaren ut automatiskt, t.ex. 48. 0 betyder att sessionen gäller tills webbläsaren stängs.','After this many hours from sign-in the user is signed out automatically, e.g. 48. 0 means the session lasts until the browser is closed.')) ?>
+<label class="f"><?= t('Content-Security-Policy (skydd mot injicerade skript)','Content-Security-Policy (protection against injected scripts)') ?><?= opts('csp_mode',['report'=>t('Endast logga (Server Logs, källa CSP)','Log only (Server Logs, source CSP)'),'on'=>t('På (blockerar)','On (enforce)'),'off'=>t('Av','Off')],setting('csp_mode','report')) ?></label>
 <?= f(t('Kom ihåg enhet vid TOTP (dagar, 0 = av)','Remember device for TOTP (days, 0 = off)'),'totp_remember_days','30','number','min="0"',ib('Användaren kan bocka i Kom ihåg mig när TOTP-koden anges, och slipper då ange koden på den enheten så här många dagar. 0 stänger av funktionen.','The user can tick Remember me when entering the TOTP code and then does not need to enter it on that device for this many days. 0 turns the feature off.')) ?>
 <label class="chk"><input type="checkbox" name="enforce_2fa" value="1"<?= setting('enforce_2fa','0')==='1'?' checked':'' ?>> <?= t('Kräv tvåstegsverifiering (TOTP eller passkey)','Enforce two-step verification (TOTP or passkey)') ?><?= ib('Alla konton måste ha TOTP eller en passkey. Användare utan någon av dem tvingas ställa in en när de loggar in nästa gång. Själva lösenordet räcker inte längre.','All accounts must have TOTP or a passkey. Users with neither are forced to set one up the next time they sign in. A password alone is no longer enough.') ?></label>
 <?php
@@ -645,7 +647,7 @@ $pwMsg=t('Du håller på att STÄNGA AV inloggning med användarnamn och löseno
 if(!$pwOff&&$pwErr!=='') echo '<p class="mut badt" style="margin:0 0 8px">'.h($pwErr).'</p>';
 if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) echo '<p class="mut warnt" style="margin:0 0 8px">'.t('Nödöppning aktiv: lösenordsinloggning tillåts trots inställningen (VMMON_FORCE_PASSWORD_LOGIN i config.local.php).','Emergency override active: password login is allowed despite this setting (VMMON_FORCE_PASSWORD_LOGIN in config.local.php).').'</p>';
 ?>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var c = document.getElementById('pwoff');
     if (!c) return;
@@ -728,7 +730,7 @@ function oid_sel($idx,$sel,$L){
 $oids=json_decode(setting('snmp_oids','[]'),true)?:[];
 foreach($oids as $ix=>$o):
 ?><div class="orow" data-i="<?= $ix ?>"><input name="oid_name[<?= $ix ?>]" value="<?= h($o['name']??'') ?>" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><input name="oid_val[<?= $ix ?>]" value="<?= h($o['oid']??'') ?>" placeholder="1.3.6.1.2.1.1.5.0" size="42"><?= oid_sel($ix,array_map('intval',$o['servers']??[]),$SRVL) ?><button type="button" class="btn sm danger rm">✕</button></div><?php endforeach; ?></div></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var sec = document.getElementById('oidsec'),
         box = document.getElementById('oids'),
@@ -861,7 +863,7 @@ foreach($dr as $ix=>$d):
 ?><div class="orow drow"><input type="hidden" name="disc_id[<?= $ix ?>]" value="<?= h($d['id']) ?>"><input name="disc_net[<?= $ix ?>]" value="<?= h($d['net']) ?>" placeholder="10.10.10.0/24" size="20"><input name="disc_comm[<?= $ix ?>]" type="password" value="<?= !empty($d['comm'])?'********':'' ?>" placeholder="<?= h(t('Community (standard)','Community (default)')) ?>" size="20" autocomplete="new-password" onfocus="this.select()"><button type="button" class="btn sm dscan"><?= t('Skanna','Scan') ?></button><button type="button" class="btn sm danger drm">✕</button></div><?php endforeach; ?></div>
 <label class="chk"><input type="checkbox" id="dping" checked> <?= t('Pinga först och skanna bara de som svarar (kryssa ur om enheterna blockerar ping)','Ping first and scan only the ones that reply (untick if the devices block ping)') ?></label>
 <div id="dres" style="margin-top:12px"></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var sec = document.getElementById('discsec'),
         st = sec.querySelector('.ast'),
@@ -1462,7 +1464,7 @@ $NCf=notify_cfg();
 <div class="inline" style="margin-top:12px"><?= f('Topic','ntfy_own_topic','','text','size="26" placeholder="vmmon"') ?></div>
 <div class="inline" style="margin-top:12px"><?= sf(t('Token eller användare:lösenord (valfritt)','Token or user:password (optional)'),'ntfy_own_token','size="30"') ?></div>
 <div class="inline" style="margin-top:14px"><button type="button" class="btn sm" onclick="document.getElementById('f_tn').submit()"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
-<script>
+<script nonce="<?= CSPN ?>">
 document.getElementById('ntfyrnd').onclick = function () {
     var a = new Uint8Array(8);
     crypto.getRandomValues(a);
@@ -1484,7 +1486,7 @@ document.getElementById('ntfyrnd').onclick = function () {
 <div class="inline" style="margin-top:10px"><?= f(t('API-användare / konto (Basic auth, valfritt)','API user / account (Basic auth, optional)'),'sms_user','') ?><?= sf(t('API-lösenord / token','API password / token'),'sms_pass') ?>
 <?= f(t('Header-namn (valfritt)','Header name (optional)'),'sms_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'sms_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_ts" class="btn sm"><?= t('Skicka test-SMS','Send test SMS') ?></button></div>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var p = document.getElementById('smsp');
     if (!p) return;
@@ -1537,7 +1539,7 @@ try{
 <?php else: ?>
 <div id="pushbox" class="inline" style="margin-top:10px"><label class="f"><?= t('Enhetens namn','Device name') ?><input class="plabel" maxlength="100" placeholder="<?= h(t('t.ex. Pelles iPhone','e.g. My iPhone')) ?>"></label>
 <button type="button" class="btn go pon" style="align-self:flex-end"><?= t('Aktivera på den här enheten','Enable on this device') ?></button><button type="button" class="btn warn poff" style="align-self:flex-end" hidden><?= t('Stäng av på den här enheten','Disable on this device') ?></button><span class="pmsg mut" style="align-self:center"></span></div>
-<script>window.PUSHCFG = { key: <?= json_encode($vk[1]) ?>, t: <?= json_encode(csrf()) ?> };</script><script src="assets/push.js"></script>
+<script nonce="<?= CSPN ?>">window.PUSHCFG = { key: <?= json_encode($vk[1]) ?>, t: <?= json_encode(csrf()) ?> };</script><script src="assets/push.js"></script>
 <h4 class="sh"><?= t('Registrerade enheter','Registered devices') ?></h4>
 <table class="card"><tr><th><?= t('Enhet','Device') ?></th><th><?= t('Användare','User') ?></th><th><?= t('Registrerad','Registered') ?></th><th><?= t('Senast levererad','Last delivered') ?></th><th><?= t('Senaste fel','Last error') ?></th><th></th></tr>
 <?php foreach($pdv as $d): ?><tr><td><b><?= h($d['label']?:'#'.$d['id']) ?></b></td><td><?= h($d['username']??'–') ?></td><td><?= h($d['created']) ?></td><td><?= h($d['last_ok']?:'–') ?></td><td class="<?= $d['last_err']?'badt':'' ?>"><?= h($d['last_err']?:'–') ?></td><td class="inline"><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="push_del"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>"><button class="btn sm danger"><?= t('Ta bort','Remove') ?></button></form></td></tr><?php endforeach; ?>
@@ -1554,7 +1556,7 @@ try{
 <form id="f_tn" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_ntfy"></form>
 <form id="f_tpush" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_push"></form>
 <?php endif; ?>
-<script>
+<script nonce="<?= CSPN ?>">
 document.querySelectorAll('form input:not([type=hidden]):not([type=checkbox]),form select').forEach(function (i) {
     i.setAttribute('data-bwignore', 'true');
     i.setAttribute('data-1p-ignore', '');
@@ -1563,7 +1565,7 @@ document.querySelectorAll('form input:not([type=hidden]):not([type=checkbox]),fo
     if (i.type === 'password' || !i.autocomplete) i.setAttribute('autocomplete', i.type === 'password' ? 'new-password' : 'off');
 });
 </script>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var L = document.querySelectorAll('[data-live]');
     if (!L.length || !window.fetch || !window.DOMParser) return;

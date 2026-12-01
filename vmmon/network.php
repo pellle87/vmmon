@@ -87,7 +87,7 @@ flash();
 <?= ping_iv_input($ed?ping_iv_of($ed['id']):0) ?><select name="s_ver" class="sver"><option value="none"<?= $sp['ver']==='none'?' selected':'' ?>><?= t('Ingen SNMP','No SNMP') ?></option><option value="2"<?= $sp['ver']==='2'?' selected':'' ?>>SNMP v2c</option><option value="3"<?= $sp['ver']==='3'?' selected':'' ?>>SNMP v3</option></select><input class="s23" name="s_port" type="number" min="1" max="65535" style="width:110px" value="<?= h($sp["port"]??"") ?>" placeholder="<?= 'Port' ?>"><?= nw_iv_input($ec) ?><input class="s2f" name="s_comm" value="<?= h($sp['comm']) ?>" placeholder="<?= 'Community' ?>"><?= snmp_v3_fields($sp) ?>
 <?php if($ed): ?><label class="f" style="min-width:260px"><?= t('Kommentar','Comment') ?><textarea name="comment" rows="1" cols="30"><?= h($ed['comment']??'') ?></textarea></label><?php endif; ?>
 <button class="btn"><?= $ed?t('Spara ändringar','Save changes'):t('Lägg till enhet','Add device') ?></button><?php if($ed) echo '<a class="btn danger" href="network.php">'.t('Avbryt','Cancel').'</a>'; ?></form><?php if(!$ed) echo nw_remember_js('nw'); ?>
-<script>
+<script nonce="<?= CSPN ?>">
 (function () {
     var t = document.getElementById('ntype'),
         r = document.getElementById('nrole');

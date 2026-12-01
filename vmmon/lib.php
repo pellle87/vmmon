@@ -2916,7 +2916,7 @@ function log_rule_cfg($r){
     $j=json_decode((string)($r['kinds']??''),true);
     if(!is_array($j)) $j=[];
     $src=in_array($j['src']??'',['trap','syslog'],true)?$j['src']:'any';
-    return ['src'=>$src,'sev'=>max(0,min(7,(int)($j['sev']??7))),'pat'=>trim((string)($j['pat']??'')),'win'=>max(1,min(1440,(int)($j['win']??10))),'fa'=>trim((string)($j['fa']??'')),'fp'=>trim((string)($j['fp']??'')),'fs'=>trim((string)($j['fs']??'')),'fd'=>trim((string)($j['fd']??'')),'fdp'=>trim((string)($j['fdp']??'')),'grp'=>in_array($j['grp']??'',['src','dst'],true)?$j['grp']:'','cnt'=>in_array($j['cnt']??'',['dport','dst','src'],true)?$j['cnt']:'ev','fwb'=>in_array($j['fwb']??'',['confirm','auto'],true)?$j['fwb']:'','fwb_ttl'=>in_array((int)($j['fwb_ttl']??86400),[0,86400,604800],true)?(int)($j['fwb_ttl']??86400):86400];
+    return ['src'=>$src,'sev'=>max(0,min(7,(int)($j['sev']??7))),'pat'=>trim((string)($j['pat']??'')),'win'=>max(1,min(1440,(int)($j['win']??10))),'fa'=>trim((string)($j['fa']??'')),'fi'=>trim((string)($j['fi']??'')),'fp'=>trim((string)($j['fp']??'')),'fs'=>trim((string)($j['fs']??'')),'fd'=>trim((string)($j['fd']??'')),'fdp'=>trim((string)($j['fdp']??'')),'grp'=>in_array($j['grp']??'',['src','dst'],true)?$j['grp']:'','cnt'=>in_array($j['cnt']??'',['dport','dst','src'],true)?$j['cnt']:'ev','fwb'=>in_array($j['fwb']??'',['confirm','auto'],true)?$j['fwb']:'','fwb_ttl'=>in_array((int)($j['fwb_ttl']??86400),[0,86400,604800],true)?(int)($j['fwb_ttl']??86400):86400];
 }
 function log_rule_state($r,$sid){
     require_once __DIR__.'/recv_lib.php';
@@ -2929,7 +2929,7 @@ function log_rule_state($r,$sid){
         $w[]='kind=?';
         $p[]=$c['src'];
     }
-    foreach(log_fw_where(['act'=>$c['fa'],'proto'=>$c['fp'],'src'=>$c['fs'],'dst'=>$c['fd'],'dport'=>$c['fdp']],$p) as $x) $w[]=$x;
+    foreach(log_fw_where(['act'=>$c['fa'],'in'=>$c['fi'],'proto'=>$c['fp'],'src'=>$c['fs'],'dst'=>$c['fd'],'dport'=>$c['fdp']],$p) as $x) $w[]=$x;
     if($c['grp']!==''){
         $col=$c['grp']==='src'?'fw_src':'fw_dst';
         $ex=['ev'=>'COUNT(*)','dport'=>'COUNT(DISTINCT fw_dport)','dst'=>'COUNT(DISTINCT fw_dst)','src'=>'COUNT(DISTINCT fw_src)'][$c['cnt']];

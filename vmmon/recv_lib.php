@@ -718,6 +718,19 @@ function fw_parse_more($prog,$msg){
 
 // SQL condition for firewall filters. $f: act, dir, proto, src, dst, sport, dport, in, out, rule (text; "!" first = invert; several values with commas;
 // IP: exact, 10.1.* or CIDR 10.1.0.0/16; port: 80,443,1024-2000). Used by the event page and alert rules. Parameters are added to $p.
+// Interfaces seen as ingress interface in recent firewall log lines (cached for an hour), for the suggestions in the rule form
+function fw_seen_ifs(){
+    $c=json_decode((string)setting('fw_seen_ifs',''),true);
+    if(is_array($c)&&($c['t']??0)>time()-3600) return (array)$c['v'];
+    $v=[];
+    try{
+        foreach(db()->query("SELECT DISTINCT fw_in FROM log_events WHERE ts>=DATE_SUB(NOW(),INTERVAL 1 DAY) AND fw_in IS NOT NULL AND fw_in<>'' LIMIT 40") as $x) $v[]=(string)$x['fw_in'];
+    }catch(Throwable $e){
+    }
+    sort($v);
+    set_setting('fw_seen_ifs',json_encode(['t'=>time(),'v'=>$v]));
+    return $v;
+}
 function log_fw_where($f,&$p,$a=''){
     $w=[];
     $c=function($n) use($a){

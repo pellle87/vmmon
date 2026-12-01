@@ -35,14 +35,16 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='save_security'){
-        $back='security';
+        $sect=($_POST['sect']??'')==='sso'?'sso':'user';
+        $back='security&g='.$sect;
+        $msgs=[];
+        if($sect==='user'){
         set_setting('session_hours',max(0,min(8760,(int)($_POST['session_hours']??0))));
         set_setting('totp_remember_days',max(0,min(365,(int)($_POST['totp_remember_days']??30))));
         set_setting('enforce_2fa',!empty($_POST['enforce_2fa'])?1:0);
         foreach(['lock_attempts'=>5,'lock_window'=>5,'lock_minutes'=>15] as $lk=>$ld) set_setting($lk,max(1,min(1440,(int)($_POST[$lk]??$ld))));
         $pwWant=!empty($_POST['pw_login_off']);
         $pwCur=setting('pw_login_off','0')==='1';
-        $msgs=[];
         if($pwWant&&!$pwCur){
             $pe=pw_off_check((int)$_SESSION['u']['id']);
             if($pe===''&&empty($_POST['pw_off_confirm'])) $pe=t('Bekräftelsen saknas.','Confirmation missing.');
@@ -53,6 +55,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }
         elseif(!$pwWant&&$pwCur) applog('warning','auth','Password login re-enabled by '.$_SESSION['u']['username']);
         set_setting('pw_login_off',$pwWant?1:0);
+        }
+        if($sect==='sso'){
         set_setting('oidc_name',mb_substr(trim((string)($_POST['oidc_name']??'')),0,40)?:'OAuth Login');
         set_setting('oidc_issuer',rtrim(trim((string)($_POST['oidc_issuer']??'')),'/'));
         set_setting('oidc_client_id',trim((string)($_POST['oidc_client_id']??'')));
@@ -71,6 +75,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             }
         }
         set_setting('oidc_on',$oOn?1:0);
+        }
         if($msgs) $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.').' '.implode(' ',$msgs);
         else
         $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
@@ -130,7 +135,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=t('Ikonen togs bort.','Icon deleted.');
     }
     if(in_array($a,['save_snmp_v2','save_snmp_v3','save_oids','save_disc'],true)){
-        $back='snmp';
+        $back='snmp&s='.['save_snmp_v2'=>'v2c','save_snmp_v3'=>'v3','save_oids'=>'oid','save_disc'=>'disc'][$a];
         $ajax=!empty($_POST['ajax']);
         $extra=[];
         if($a==='save_snmp_v2') set_setting('snmp_community',trim($_POST['snmp_community']??'')?:'public');
@@ -598,11 +603,17 @@ if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons 
 ?></div></div>
 </div>
 <?php endif; ?>
-<?php elseif($v==='security'): ?>
-<form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security">
-<h3><?= t('Säkerhet','Security') ?></h3>
+<?php elseif($v==='security'):
+$GS=['user'=>'User Settings','sso'=>'SSO Settings'];
+$g=isset($GS[$_GET['g']??''])?$_GET['g']:'user';
+?>
+<div class="stabs">
+<?php foreach($GS as $k=>$nm): ?><a<?= $g===$k?' class="on"':'' ?> href="settings.php?v=security&amp;g=<?= $k ?>"><?= h($nm) ?></a>
+<?php endforeach; ?>
+</div>
+<?php if($g==='user'): ?>
+<form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security"><input type="hidden" name="sect" value="user">
 <div class="card gs">
-<h4><?= t('Användarinställningar','User settings') ?></h4>
 <?= f(t('Sessionslängd (timmar, 0 = tills webbläsaren stängs)','Session length (hours, 0 = until the browser is closed)'),'session_hours','0','number','min="0"',ib('Efter så här många timmar från inloggningen loggas användaren ut automatiskt, t.ex. 48. 0 betyder att sessionen gäller tills webbläsaren stängs.','After this many hours from sign-in the user is signed out automatically, e.g. 48. 0 means the session lasts until the browser is closed.')) ?>
 <?= f(t('Kom ihåg enhet vid TOTP (dagar, 0 = av)','Remember device for TOTP (days, 0 = off)'),'totp_remember_days','30','number','min="0"',ib('Användaren kan bocka i Kom ihåg mig när TOTP-koden anges, och slipper då ange koden på den enheten så här många dagar. 0 stänger av funktionen.','The user can tick Remember me when entering the TOTP code and then does not need to enter it on that device for this many days. 0 turns the feature off.')) ?>
 <label class="chk"><input type="checkbox" name="enforce_2fa" value="1"<?= setting('enforce_2fa','0')==='1'?' checked':'' ?>> <?= t('Kräv tvåstegsverifiering (TOTP eller passkey)','Enforce two-step verification (TOTP or passkey)') ?><?= ib('Alla konton måste ha TOTP eller en passkey. Användare utan någon av dem tvingas ställa in en när de loggar in nästa gång. Själva lösenordet räcker inte längre.','All accounts must have TOTP or a passkey. Users with neither are forced to set one up the next time they sign in. A password alone is no longer enough.') ?></label>
@@ -639,7 +650,11 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 </script>
 <h4><?= t('Kontolåsning','Account lockout') ?></h4>
 <div class="gsi gsn"><?= f(t('Max misslyckade försök','Max failed attempts'),'lock_attempts','5','number','',ib('Antal misslyckade inloggningar som tillåts inom tidsfönstret innan kontot låses.','Number of failed logins allowed within the time window before the account is locked.')) ?><?= f(t('Inom (minuter)','Within (minutes)'),'lock_window','5','number','',ib('Tidsfönstret som misslyckade försök räknas inom.','The time window in which failed attempts are counted.')) ?><?= f(t('Låstid (minuter)','Lock time (minutes)'),'lock_minutes','15','number','',ib('Hur länge kontot är låst. En administratör kan låsa upp det tidigare på Användare-sidan.','How long the account stays locked. An administrator can unlock it earlier on the Users page.')) ?></div>
-<h4><?= t('Single sign-on (OAuth / OpenID Connect)','Single sign-on (OAuth / OpenID Connect)') ?></h4>
+</div>
+<button class="btn"><?= t('Spara','Save') ?></button></form>
+<?php else: ?>
+<form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security"><input type="hidden" name="sect" value="sso">
+<div class="card gs">
 <label class="chk"><input type="checkbox" name="oidc_on" value="1"<?= setting('oidc_on','0')==='1'?' checked':'' ?>> <?= t('Aktivera SSO-inloggning','Enable SSO sign-in') ?><?= ib('Visar en inloggningsknapp för din OIDC-leverantör (Pocket ID, Authentik, Keycloak, Authelia, Zitadel, Google m.fl.). Användare kopplas via verifierad e-postadress första gången och sedan via leverantörens unika ID. Inloggning via SSO kräver ingen TOTP/passkey i VM Monitor – leverantören ansvarar för den verifieringen.','Shows a sign-in button for your OIDC provider (Pocket ID, Authentik, Keycloak, Authelia, Zitadel, Google, etc.). Users are linked by verified email address the first time and then by the provider\'s unique ID. SSO sign-in needs no TOTP/passkey in VM Monitor – the provider is responsible for that verification.') ?></label>
 <?= f(t('Knappens namn','Button name'),'oidc_name','OAuth Login','text','size="24"') ?>
 <?= f(t('Issuer-URL','Issuer URL'),'oidc_issuer','','text','placeholder="https://id.example.com" size="40"',ib('Adressen till providern (utan /.well-known/…). Vi hämtar discovery-dokumentet därifrån.','The provider\'s base address (without /.well-known/…). The discovery document is fetched from there.')) ?>
@@ -653,15 +668,22 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 <p class="mut" style="margin:4px 0 8px"><?= t('Redirect-URI att ange hos leverantören:','Redirect URI to enter at the provider:') ?> <code><?= h(base_url().'oauth.php') ?></code></p>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
-<?php elseif($v==='snmp'): ?>
-<h3>SNMP</h3>
+<?php endif; ?>
+<?php elseif($v==='snmp'):
+$SS=['v2c'=>'SNMP v2c','v3'=>'SNMP v3','oid'=>t('Egna OID:er','Custom OIDs'),'disc'=>'Autodiscover'];
+$sn=isset($SS[$_GET['s']??''])?$_GET['s']:'v2c';
+?>
+<div class="stabs">
+<?php foreach($SS as $k=>$nm): ?><a<?= $sn===$k?' class="on"':'' ?> href="settings.php?v=snmp&amp;s=<?= $k ?>"><?= h($nm) ?></a>
+<?php endforeach; ?>
+</div>
 <div class="card gs">
+<?php if($sn==='v2c'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_snmp_v2">
-<h4>SNMP v2c</h4>
 <div class="inline" style="margin:8px 0 12px"><?= f('Default community','snmp_community','public') ?><span class="mut" style="align-self:end"><?= t('Används när ingen community anges på en server eller check (lagras som "default").','Used when no community is entered on a server or check (stored as "default").') ?></span></div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
+<?php elseif($sn==='v3'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_snmp_v3">
-<h4>SNMP v3 <span class="mut">(<?= t('standardinställningar','defaults') ?>)</span></h4>
 <div class="inline" style="margin:8px 0 12px"><?= f(t('Användarnamn','Username'),'snmp3_user','') ?>
 <label class="f"><?= t('Säkerhetsnivå','Security level') ?><?= opts('snmp3_level',['noAuthNoPriv','authNoPriv','authPriv'],setting('snmp3_level','authPriv')) ?></label>
 <label class="f"><?= t('Auth-protokoll','Auth protocol') ?><?= opts('snmp3_auth_proto',['MD5','SHA','SHA224','SHA256','SHA384','SHA512'],setting('snmp3_auth_proto','SHA')) ?></label>
@@ -669,8 +691,10 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 <label class="f"><?= t('Privacy-protokoll','Privacy protocol') ?><?= opts('snmp3_priv_proto',['DES','AES','AES192','AES256'],setting('snmp3_priv_proto','AES')) ?></label>
 <?= sf(t('Privacy-lösenord','Privacy password'),'snmp3_priv_pass') ?></div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
+<?php elseif($sn==='oid'): ?>
 <div id="oidsec" style="width:100%">
-<h4><?= t('Egna OID:er','Custom OIDs') ?> <span class="mut ast" style="font-weight:400"></span></h4>
+<?= csrf_field() ?>
+<span class="mut ast" style="font-weight:400"></span>
 <?php
 $SRVL=db()->query("SELECT id,name,CASE WHEN nw_type IS NOT NULL THEN 3 WHEN hv_type IS NOT NULL THEN 2 ELSE 1 END AS g FROM servers WHERE is_services=0 AND (nw_type IS NOT NULL OR hv_type IS NOT NULL OR id IN (SELECT server_id FROM server_checks WHERE source='snmp')) ORDER BY g,name")->fetchAll();
 function oid_sel($idx,$sel,$L){
@@ -815,8 +839,10 @@ foreach($oids as $ix=>$o):
     });
 })();
 </script>
+<?php else: ?>
 <div id="discsec" style="width:100%">
-<h4><?= t('Autodiscover','Autodiscover') ?> <span class="mut ast" style="font-weight:400"></span></h4>
+<?= csrf_field() ?>
+<span class="mut ast" style="font-weight:400"></span>
 <div class="orow" id="dent"><input class="en" placeholder="10.10.10.0/24" size="20" data-bwignore="true" autocomplete="off"><input class="ec" type="password" placeholder="<?= h(t('Community (standard)','Community (default)')) ?>" size="20" autocomplete="new-password" data-bwignore="true"><button type="button" class="btn sm" id="dadd"><?= t('Lägg till nät','Add network') ?></button></div>
 <div id="drows"><?php
 $dr=disc_rows();
@@ -1168,6 +1194,7 @@ foreach($dr as $ix=>$d):
 })();
 </script>
 </div>
+<?php endif; ?>
 </div>
 <?php
 elseif($v==='zabbix'): $zon=setting('zbx_active_on','0')==='1';

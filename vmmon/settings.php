@@ -413,10 +413,10 @@ ob_start(function($b){
         foreach($p as $i=>$x) if($i%2===0) $p[$i]=$f($x);
         return implode('',$p);
     });
-top(t('Inställningar','Settings'));
+top(t('Konfiguration','Configuration'));
 flash();
 ?>
-<h2><?= t('Inställningar','Settings') ?></h2>
+<h2><?= t('Konfiguration','Configuration') ?></h2>
 <?php settings_tabs($v); ?>
 <?php if($v==='general'):
 $GS=['general'=>t('Allmänna inställningar','General settings'),'dashboard'=>t('Dashboardinställningar','Dashboard settings'),'icons'=>t('Ikoner','Icons')];
@@ -1348,7 +1348,7 @@ else {
 <form method="post" enctype="multipart/form-data" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_upload"><input type="file" name="mibs[]" multiple accept=".mib,.my,.txt,.zip,.xml,.smi"> <button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
 <?php if($miss): ?><p class="card warnt"><?= t('Saknade MIB-filer (importeras av dina uppladdade):','Missing MIB files (imported by your uploads):') ?> <?= h(implode(', ',array_slice(array_keys($miss),0,25))) ?></p><?php endif; ?>
 <h3><?= t('Sök namn / OID','Look up name / OID') ?></h3>
-<form method="get" class="card inline"><input type="hidden" name="v" value="mibs"><input name="q" value="<?= h($mq) ?>" placeholder="ifOperStatus / 1.3.6.1.4.1.11…" size="40"> <button class="btn"><?= t('Sök','Search') ?></button> <span class="mut"><?= t('Hitta numeriskt OID för egna SNMP-värden (Inställningar → SNMP).','Find the numeric OID for custom SNMP values (Settings → SNMP).') ?></span></form>
+<form method="get" class="card inline"><input type="hidden" name="v" value="mibs"><input name="q" value="<?= h($mq) ?>" placeholder="ifOperStatus / 1.3.6.1.4.1.11…" size="40"> <button class="btn"><?= t('Sök','Search') ?></button> <span class="mut"><?= t('Hitta numeriskt OID för egna SNMP-värden (Konfiguration → SNMP).','Find the numeric OID for custom SNMP values (Configuration → SNMP).') ?></span></form>
 <?php if($mq!==''): ?><div class="tw"><table class="card"><tr><th>OID</th><th><?= t('Namn','Name') ?></th><th>MIB</th><th><?= t('Typ','Type') ?></th><th><?= t('Värden','Values') ?></th></tr>
 <?php
 foreach($mr as $x): $en=$x['enums']?json_decode($x['enums'],true):[];

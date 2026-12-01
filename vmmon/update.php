@@ -654,7 +654,7 @@ $PM=upd_perms($APP);
 $wr=!$PM['bad'];
 top(t('Uppdatera VM Monitor','Update VM Monitor'));
 ?>
-<h2><?= t('Inställningar','Settings') ?></h2>
+<h2><?= t('Konfiguration','Configuration') ?></h2>
 <?php settings_tabs('update'); ?>
 <?php
 $ul=setting('upd_latest','');

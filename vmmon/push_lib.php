@@ -27,7 +27,7 @@ function ntfy_send($title, $body, $level = 'alarm', $click = '')
 {
     $tg = ntfy_targets();
     if (!$tg) {
-        return t('ntfy är inte konfigurerat (Inställningar → Notifieringar → ntfy)', 'ntfy is not configured (Settings → Notifications → ntfy)');
+        return t('ntfy är inte konfigurerat (Konfiguration → Notifieringar → ntfy)', 'ntfy is not configured (Configuration → Notifications → ntfy)');
     }
     $prio = $level === 'ok' ? 3 : 4;
     $tags = $level === 'ok' ? ['white_check_mark'] : ($level === 'repeat' ? ['warning'] : ['rotating_light']);
@@ -183,7 +183,7 @@ function push_send($title, $body, $level = 'alarm', $url = '')
         return t('Tabellen push_subs saknas (kör uppdateringen)', 'The table push_subs is missing (run the update)');
     }
     if (!$subs) {
-        return t('Ingen enhet är registrerad för push (Inställningar → Notifieringar → Push)', 'No device is registered for push (Settings → Notifications → Push)');
+        return t('Ingen enhet är registrerad för push (Konfiguration → Notifieringar → Push)', 'No device is registered for push (Configuration → Notifications → Push)');
     }
     $payload = json_encode(['title' => mb_substr((string)$title, 0, 120), 'body' => mb_substr((string)$body, 0, 400), 'level' => $level, 'url' => $url ?: './', 'tag' => 'vmmon-' . substr(md5((string)$title), 0, 8)], JSON_UNESCAPED_UNICODE);
     $okN = 0;

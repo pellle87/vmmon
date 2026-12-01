@@ -162,7 +162,7 @@ function zbxa_handle($req,$ip,&$auth){
         if($tok!==''){
             if(!hash_equals($tok,(string)($req['host_metadata']??''))) return [['response'=>'failed','info'=>'host metadata does not match'],"wrong HostMetadata from $host ($ip)"];
         }
-        elseif(!zbxa_ip_ok($sid,$ip)) return [['response'=>'failed','info'=>'host not allowed from this address'],"$host connected from $ip, which is not the server's address (set a token under Settings > Zabbix to allow other addresses)"];
+        elseif(!zbxa_ip_ok($sid,$ip)) return [['response'=>'failed','info'=>'host not allowed from this address'],"$host connected from $ip, which is not the server's address (set a token under Configuration > Zabbix to allow other addresses)"];
         $first=!isset($auth[strtolower($host)]);
         $auth[strtolower($host)]=['ip'=>$ip,'ts'=>time(),'sid'=>$sid];
         zbxa_seed($sid);

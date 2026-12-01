@@ -84,7 +84,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 top(t('Användare','Users'));
 flash();
 ?>
-<h2><?= t('Inställningar','Settings') ?></h2>
+<h2><?= t('Konfiguration','Configuration') ?></h2>
 <?php settings_tabs('users'); ?>
 <form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="add">
 <input name="u" placeholder="<?= t('Användarnamn','Username') ?>" required><input name="e" type="email" placeholder="<?= t('E-post (för glömt lösenord)','Email (for password reset)') ?>"><input name="p" type="password" placeholder="<?= t('Lösenord (min 8)','Password (min 8)') ?>" required minlength="8">

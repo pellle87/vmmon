@@ -120,7 +120,7 @@ function zbx_run($c,$h){
     if(!$ok) return [false,t('Fel (svar: ','Error (reply: ').$v.')'];
     return [true,($it[5]==='info'||$cond!==''||$k==='key')?$v:'OK'];
 }
-// ---- Application log (Settings > Logs)
+// ---- Application log (Configuration > Logs)
 function applog($level,$src,$msg){
     try{
         if($level==='debug'&&setting('log_debug','0')!=='1') return;
@@ -328,7 +328,7 @@ function settings_sub($group,$active){
 function settings_tabs($v){
     $v=['groups'=>'general','mibs'=>'snmp'][$v]??$v;
     echo '<div class="rngn">';
-    foreach(['general'=>[t('Allmänt','General'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>['Syslog','settings.php?v=traps'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
+    foreach(['general'=>[t('Inställningar','Settings'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>['Syslog','settings.php?v=traps'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
         if($k==='update'&&vm_container()) continue;
         echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     }
@@ -5387,7 +5387,7 @@ function upd_auto_check($force=false){
 }
 function upd_notify($tag){
     $subj=sprintf(t('[UPPDATERING] VM Monitor %s finns','[UPDATE] VM Monitor %s is available'),$tag);
-    $body=sprintf(t("En ny version av VM Monitor finns: %s (installerad: %s).\nInstallera den under Inställningar → Uppdatera.","A new version of VM Monitor is available: %s (installed: %s).\nInstall it under Settings → Update."),$tag,VMMON_VERSION);
+    $body=sprintf(t("En ny version av VM Monitor finns: %s (installerad: %s).\nInstallera den under Konfiguration → Uppdatera.","A new version of VM Monitor is available: %s (installed: %s).\nInstall it under Configuration → Update."),$tag,VMMON_VERSION);
     $res=[];
     if(setting('upd_n_email','0')==='1'){
         $e=send_mail(setting('alarm_contacts',''),$subj,$body);

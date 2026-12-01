@@ -562,7 +562,7 @@ foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Tel
     $any=true;
     echo '<label><input type="checkbox" name="n_'.$nk.'" value="1"'.($on?' checked':'').'> '.h($lab).'</label>';
 }
-if(!$any) echo '<span class="mut">'.t('Inga notifieringskanaler är konfigurerade – ställ in dem under Inställningar > Notifieringar.','No notification channels are configured – set them up under Settings > Notifications.').'</span>';
+if(!$any) echo '<span class="mut">'.t('Inga notifieringskanaler är konfigurerade – ställ in dem under Konfiguration > Notifieringar.','No notification channels are configured – set them up under Configuration > Notifications.').'</span>';
 ?></div></div></div>
 <?php
 $s247=(int)($ed['s_247']??1);

@@ -164,7 +164,7 @@ $proc=function($kind,$d,$ip,$s,$peer) use(&$cfg,&$cnt,&$rate,&$buf,&$warned,&$MA
     $rate[$rk]=($rate[$rk]??0)+1;
     if($cfg['rate']>0&&$rate[$rk]>$cfg['rate']){
         $cnt['drop']++;
-        if($rate[$rk]===$cfg['rate']+1) $warn("Too many messages from $ip (more than {$cfg['rate']} per minute) – the rest are dropped. Raise the limit or filter on the sender (Settings → Trap / syslog).");
+        if($rate[$rk]===$cfg['rate']+1) $warn("Too many messages from $ip (more than {$cfg['rate']} per minute) – the rest are dropped. Raise the limit or filter on the sender (Configuration → Syslog).");
         return;
     }
     if($kind==='trap'){

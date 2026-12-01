@@ -246,23 +246,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
 
     if($a==='save_traps'){
-        $back='traps';
+        $sect=($_POST['sect']??'')==='trap'?'trap':'syslog';
+        $back=$sect==='trap'?'snmp&s=traps':'traps';
         $P=fn($k)=>!empty($_POST[$k])?1:0;
+        if($sect==='trap'){
         set_setting('trap_on',$P('trap_on'));
-        set_setting('syslog_on',$P('syslog_on'));
         set_setting('trap_port',max(1,min(65535,(int)(($_POST['trap_port']??'')?:162))));
-        set_setting('syslog_port',max(1,min(65535,(int)(($_POST['syslog_port']??'')?:514))));
-        set_setting('syslog_tcp_on',$P('syslog_tcp_on'));
-        set_setting('syslog_tcp_port',max(1,min(65535,(int)(($_POST['syslog_tcp_port']??'')?:514))));
         set_setting('trap_comm',mb_substr(trim((string)($_POST['trap_comm']??'')),0,300));
-        set_setting('log_unknown',$P('log_unknown'));
-        set_setting('log_nopass',$P('log_nopass'));
-        set_setting('log_maxsev',max(0,min(7,(int)($_POST['log_maxsev']??7))));
-        set_setting('log_keep',max(1,min(3650,(int)(($_POST['log_keep']??'')?:30))));
-        set_setting('log_rate',max(0,min(1000000,(int)trim((string)($_POST['log_rate']??'6000')))));
-        set_setting('log_keepraw',$P('log_keepraw'));
-        set_setting('log_sum_keep',max(1,min(3650,(int)(($_POST['log_sum_keep']??'')?:730))));
-        set_setting('log_ignore',mb_substr(trim((string)($_POST['log_ignore']??'')),0,4000));
         $old=[];
         foreach((json_decode(secret('trap_v3'),true)?:[]) as $x) $old[$x['u']??'']=$x;
         $new=[];
@@ -278,6 +268,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $new[$u]=['u'=>mb_substr($u,0,64),'ap'=>in_array($ap,['md5','sha','sha256','sha384','sha512'],true)?$ap:'sha','aw'=>$aw,'pp'=>in_array($pp,['aes','des'],true)?$pp:'','pw'=>$pw];
         }
         set_secret('trap_v3',json_encode(array_values($new)));
+        } else {
+        set_setting('syslog_on',$P('syslog_on'));
+        set_setting('syslog_port',max(1,min(65535,(int)(($_POST['syslog_port']??'')?:514))));
+        set_setting('syslog_tcp_on',$P('syslog_tcp_on'));
+        set_setting('syslog_tcp_port',max(1,min(65535,(int)(($_POST['syslog_tcp_port']??'')?:514))));
+        set_setting('log_unknown',$P('log_unknown'));
+        set_setting('log_nopass',$P('log_nopass'));
+        set_setting('log_maxsev',max(0,min(7,(int)($_POST['log_maxsev']??7))));
+        set_setting('log_keep',max(1,min(3650,(int)(($_POST['log_keep']??'')?:30))));
+        set_setting('log_rate',max(0,min(1000000,(int)trim((string)($_POST['log_rate']??'6000')))));
+        set_setting('log_keepraw',$P('log_keepraw'));
+        set_setting('log_sum_keep',max(1,min(3650,(int)(($_POST['log_sum_keep']??'')?:730))));
+        set_setting('log_ignore',mb_substr(trim((string)($_POST['log_ignore']??'')),0,4000));
+        }
         $_SESSION['flash']=t('Sparat. Mottagaren läser om inställningarna inom ~10 sekunder.','Saved. The receiver reloads the settings within ~10 seconds.');
         applog('info','recv','Trap/syslog settings saved');
     }
@@ -667,10 +671,11 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 <button class="btn"><?= t('Spara','Save') ?></button></form>
 <?php endif; ?>
 <?php elseif($v==='snmp'):
-$SS=['v2c'=>'SNMP v2c','v3'=>'SNMP v3','oid'=>t('Egna OID:er','Custom OIDs'),'disc'=>'Autodiscover'];
+$SS=['v2c'=>'SNMP v2c','v3'=>'SNMP v3','oid'=>t('Egna OID:er','Custom OIDs'),'disc'=>'Autodiscover','traps'=>'Traps'];
 $sn=isset($SS[$_GET['s']??''])?$_GET['s']:'v2c';
 ?>
 <?php settings_sub('snmp',$sn); ?>
+<?php if($sn==='traps'): require __DIR__.'/settings_recv_head.php'; require __DIR__.'/settings_traps.php'; else: ?>
 <div class="card gs">
 <?php if($sn==='v2c'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_snmp_v2">
@@ -1190,6 +1195,7 @@ foreach($dr as $ix=>$d):
 </div>
 <?php endif; ?>
 </div>
+<?php endif; ?>
 <?php
 elseif($v==='zabbix'): $zon=setting('zbx_active_on','0')==='1';
 $zport=(int)setting('zbx_active_port',10051);
@@ -1234,26 +1240,13 @@ $sn=json_decode((string)setting('zbx_seen_'.(int)$r['id'],''),true)?:null;
 $cg=$sn?time()-(int)$sn['ts']:null;
 ?><td class="<?= $cg!==null&&$cg<300?'okt':'badt' ?>"><?= $cg===null?t('ingen kontakt ännu','no contact yet'):t($cg.' s sedan',$cg.' s ago').' · '.h($sn['req'].($sn['info']?' ('.$sn['info'].')':'')) ?></td><td class="<?= $ag!==null&&$ag<300?'okt':'badt' ?>"><?= $ag===null?t('inget ännu','nothing yet'):t($ag.' s sedan',$ag.' s ago') ?></td><td><?= (int)$r['n'].' / '.(int)$r['nk'] ?></td></tr><?php endforeach; ?></table><?php endif; ?>
 <?php
-elseif($v==='traps'): require_once __DIR__.'/recv_lib.php';
-$ron=time()-(int)setting('recv_beat',0)<40;
-$ri=json_decode((string)setting('recv_info',''),true)?:[];
-$tp=(int)setting('trap_port',162);
-$sp=(int)setting('syslog_port',514);
-$v3=json_decode(secret('trap_v3'),true)?:[];
-$rh=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP';
-$SVN=sev_names();
-$cn=$ri['cnt']??[];
+elseif($v==='traps'): require __DIR__.'/settings_recv_head.php';
 ?>
-<h3>SNMP traps + syslog</h3>
-<?php if(!extension_loaded('openssl')): ?><p class="card badt"><?= t('PHP-tillägget openssl saknas, så SNMPv3-traps med kryptering kan inte tas emot.','The PHP openssl extension is missing, so encrypted SNMPv3 traps cannot be received.') ?></p><?php endif; ?>
-<p data-live class="card <?= $ron?'okt':'badt' ?>"><?php if($ron): ?>● <?= t('Mottagaren körs','The receiver is running') ?> (<?= ($ri['trap']??0)?'trap UDP '.(int)$ri['trap']:t('trap avstängd','traps off') ?>, <?= ($ri['syslog']??0)?'syslog UDP '.(int)$ri['syslog']:t('syslog avstängd','syslog off') ?><?= !empty($ri['tcp'])?', syslog TCP '.(int)$ri['tcp'].' ('.(int)($ri['tcpc']??0).' '.t('anslutningar','connections').')':'' ?>)<?php if($cn): ?> – <?= (int)($cn['trap']??0) ?> traps, <?= (int)($cn['syslog']??0) ?> syslog <?= t('sedan start','since start') ?><?= !empty($cn['drop'])?', '.(int)$cn['drop'].' '.t('släppta (för många)','dropped (too many)'):'' ?><?= !empty($cn['ignored'])?', '.(int)$cn['ignored'].' '.t('filtrerade','filtered'):'' ?><?= !empty($cn['bad'])?', '.(int)$cn['bad'].' '.t('ej godkända','rejected'):'' ?><?php endif; ?><?php if(!empty($ri['err'])): ?><br><span class="badt"><?= h($ri['err']) ?></span><?php endif; ?>
-<?php else: ?>○ <?= t('Mottagaren körs inte. Installera och starta tjänsten (en gång):','The receiver is not running. Install and start the service (once):') ?><br><code>sudo cp <?= h(__DIR__) ?>/vmmon-recv.service /etc/systemd/system/ &amp;&amp; sudo systemctl daemon-reload &amp;&amp; sudo systemctl enable --now vmmon-recv</code><br><small class="mut"><?= t('Filen vmmon-recv.service följer med i zip-filen; justera User= och sökvägarna om din installation avviker. Installationsskriptet gör detta automatiskt för nya installationer.','The file vmmon-recv.service is included in the zip file; adjust User= and the paths if your installation differs. The install script does this automatically for new installations.') ?></small><?php endif; ?></p>
-<form method="post" class="card" id="trf"><?= csrf_field() ?><input type="hidden" name="a" value="save_traps">
+<h3>Syslog</h3>
+<form method="post" class="card" id="trf"><?= csrf_field() ?><input type="hidden" name="a" value="save_traps"><input type="hidden" name="sect" value="syslog">
 <div style="display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end">
-<label class="chk"><input type="checkbox" name="trap_on" value="1"<?= setting('trap_on','1')==='0'?'':' checked' ?>> <?= t('Ta emot SNMP traps','Receive SNMP traps') ?></label><label class="f" style="width:110px"><?= t('UDP-port','UDP port') ?><input name="trap_port" type="number" min="1" max="65535" value="<?= $tp ?>"></label>
 <label class="chk"><input type="checkbox" name="syslog_on" value="1"<?= setting('syslog_on','1')==='0'?'':' checked' ?>> <?= t('Ta emot syslog','Receive syslog') ?></label><label class="f" style="width:110px"><?= t('UDP-port','UDP port') ?><input name="syslog_port" type="number" min="1" max="65535" value="<?= $sp ?>"></label>
 <label class="chk"><input type="checkbox" name="syslog_tcp_on" value="1"<?= setting('syslog_tcp_on','0')==='1'?' checked':'' ?>> <?= t('Ta emot syslog över TCP','Receive syslog over TCP') ?></label><label class="f" style="width:110px"><?= t('TCP-port','TCP port') ?><input name="syslog_tcp_port" type="number" min="1" max="65535" value="<?= (int)setting('syslog_tcp_port',514) ?>"></label>
-<label class="f" style="width:320px"><span><?= t('Godkända community (SNMP v1/v2c)','Accepted communities (SNMP v1/v2c)') ?><?= ib('Kommaseparerad lista, till exempel public,monitor. Tomt = alla community godkänns. Gäller bara v1 och v2c; v3 använder användarna nedan.','Comma-separated list, for example public,monitor. Empty = any community is accepted. Applies to v1 and v2c only; v3 uses the users below.') ?></span><input name="trap_comm" value="<?= h(setting('trap_comm','')) ?>" maxlength="300" placeholder="public"></label>
 <label class="f" style="width:240px"><?= t('Spara bara minst så allvarliga som','Only keep events at least as severe as') ?><select name="log_maxsev"><?php foreach($SVN as $k=>$n) echo '<option value="'.$k.'"'.((int)setting('log_maxsev',7)===$k?' selected':'').'>'.$k.' – '.h($n).($k===7?' ('.t('allt','everything').')':'').'</option>'; ?></select></label>
 <label class="f" style="width:190px"><span><?= t('Spara händelser i (dagar)','Keep events for (days)') ?><?= ib('Hur länge händelserna sparas, 1–3650 dagar (365 = ett år). Tabellen delas upp i en partition per dygn, och dygn som blivit för gamla tas bort på en gång. Ändringen gäller nästa städning, som körs var 10:e minut. Se rutan Lagring nedan för hur stor databasen blir.','How long events are kept, 1–3650 days (365 = one year). The table is split into one partition per day, and days that have become too old are removed in one go. A change applies at the next cleanup, which runs every 10 minutes. See the Storage box below for how large the database gets.') ?></span><input name="log_keep" type="number" min="1" max="3650" value="<?= (int)setting('log_keep',30) ?>"></label><label class="f" style="width:190px"><span><?= t('Spara dygnssammanställning (dagar)','Keep daily summary (days)') ?><?= ib('Hur länge den dagliga sammanställningen av brandväggstrafik (antal pass/block per källa, mål, port och regel) sparas. Den är mycket mindre än råloggen och kan därför sparas längre. Standard 730 dagar.','How long the daily firewall summary (pass/block counts per source, destination, port and rule) is kept. It is much smaller than the raw log, so it can be kept longer. Default 730 days.') ?></span><input name="log_sum_keep" type="number" min="1" max="3650" value="<?= (int)setting('log_sum_keep',730) ?>"></label>
 <label class="f" style="width:250px"><span><?= t('Max per avsändare och minut (0 = ingen gräns)','Max per sender per minute (0 = no limit)') ?><?= ib('Skydd mot översvämning. Rader över gränsen från en avsändare under en minut släpps, och de syns som "släppta" i statusraden. För spårbarhet bör gränsen vara hög eller 0. Standard är 6000 (100 per sekund).','Flood protection. Lines above the limit from one sender within a minute are dropped, and show up as "dropped" in the status line. For traceability the limit should be high or 0. The default is 6000 (100 per second).') ?></span><input name="log_rate" type="number" min="0" value="<?= (int)setting('log_rate',6000) ?>"></label>
@@ -1261,11 +1254,6 @@ $cn=$ri['cnt']??[];
 <label class="chk" style="flex:1 0 100%"><input type="checkbox" name="log_keepraw" value="1"<?= setting('log_keepraw','0')==='1'?' checked':'' ?>> <?= t('Spara även originalraden för tolkade brandväggsrader (kräver ungefär dubbelt så mycket utrymme)','Also keep the original line for parsed firewall lines (needs roughly twice the space)') ?></label>
 <label class="chk" style="flex:1 0 100%"><input type="checkbox" name="log_nopass" value="1"<?= setting('log_nopass','0')==='1'?' checked':'' ?>> <?= t('Spara inte tillåten brandväggstrafik (pass/allow), bara blockerad. Minskar volymen kraftigt.','Do not keep allowed firewall traffic (pass/allow), only blocked. Greatly reduces the volume.') ?></label>
 <label class="f" style="flex:1 0 100%"><span><?= t('Ignorera meddelanden som innehåller (en per rad, text eller /regex/)','Ignore messages containing (one per line, text or /regex/)') ?><?= ib('Meddelanden som matchar sparas aldrig. Exempel: "flows" tar bort Meraki-trafikloggar, "/DHCPACK|DHCPREQUEST/" tar bort DHCP-brus. Söker i meddelande, värdnamn och program.','Matching messages are never saved. Examples: "flows" removes Meraki traffic logs, "/DHCPACK|DHCPREQUEST/" removes DHCP noise. Searches the message, host name and program.') ?></span><textarea name="log_ignore" rows="3" maxlength="4000" style="width:100%"><?= h(setting('log_ignore','')) ?></textarea></label></div>
-<h3><?= t('SNMPv3-användare','SNMPv3 users') ?><?= ib('Traps skickas av enheten, som är auktoritativ. För att kunna verifiera och dekryptera behöver VM Monitor känna till användarnamn och lösenord (lösenorden lagras krypterade). Ange samma värden som du konfigurerade på enheten som trap-användare. Lösenord ska vara minst 8 tecken.','Traps are sent by the device, which is authoritative. To verify and decrypt them VM Monitor needs to know the user name and passwords (passwords are stored encrypted). Enter the same values you configured on the device as the trap user. Passwords must be at least 8 characters.') ?></h3>
-<table id="v3t"><tr><th><?= t('Användare','User') ?></th><th><?= t('Autentisering','Authentication') ?></th><th><?= t('Lösenord','Password') ?></th><th><?= t('Kryptering','Privacy') ?></th><th><?= t('Lösenord','Password') ?></th><th></th></tr>
-<?php foreach(array_merge($v3,[[]]) as $x): ?><tr><td><input name="v3_u[]" value="<?= h($x['u']??'') ?>" maxlength="64" autocomplete="off"></td><td><select name="v3_ap[]"><?php foreach(['sha'=>'SHA','sha256'=>'SHA-256','sha384'=>'SHA-384','sha512'=>'SHA-512','md5'=>'MD5'] as $k=>$n) echo '<option value="'.$k.'"'.(($x['ap']??'sha')===$k?' selected':'').'>'.$n.'</option>'; ?></select></td><td><input type="password" name="v3_aw[]" value="<?= !empty($x['aw'])?'********':'' ?>" autocomplete="new-password" onfocus="this.select()"></td><td><select name="v3_pp[]"><?php foreach([''=>t('Ingen','None'),'aes'=>'AES-128','des'=>'DES'] as $k=>$n) echo '<option value="'.$k.'"'.(($x['pp']??'aes')===$k?' selected':'').'>'.$n.'</option>'; ?></select></td><td><input type="password" name="v3_pw[]" value="<?= !empty($x['pw'])?'********':'' ?>" autocomplete="new-password" onfocus="this.select()"></td><td><button type="button" class="btn sm danger" onclick="var r=this.closest('tr');if(document.querySelectorAll('#v3t tr').length>2)r.remove();else r.querySelectorAll('input').forEach(function(i){i.value=''})">✕</button></td></tr><?php endforeach; ?></table>
-<p><button type="button" class="btn sm" onclick="var t=document.getElementById('v3t'),r=t.rows[t.rows.length-1].cloneNode(true);r.querySelectorAll('input').forEach(function(i){i.value=''});t.tBodies[0].appendChild(r)">＋ <?= t('Lägg till användare','Add user') ?></button></p>
-<p class="mut"><?= t('Rader utan användarnamn sparas inte. Endast SHA/MD5 med AES-128 eller DES stöds; AES-192/256 stöds inte.','Rows without a user name are not saved. Only SHA/MD5 with AES-128 or DES is supported; AES-192/256 is not.') ?></p>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
 <h3><?= t('Lagring','Storage') ?></h3>
 <?php

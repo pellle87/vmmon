@@ -379,3 +379,4 @@ v4.17.2: Notifications page cleaned up (help texts removed). Alert rules, update
 v4.17.3: Settings > General split into tabs (General settings, Dashboard settings, Icons). The worker status box was removed (it is shown on the dashboard).
 v4.17.4: Settings > Security split into tabs (User Settings, SSO Settings) and SNMP into tabs (SNMP v2c, SNMP v3, Custom OIDs, Autodiscover).
 v4.17.5: MIB is now a tab under Settings > SNMP, Device groups a tab under Settings > General (between Dashboard settings and Icons).
+v4.17.6: SNMP trap settings moved to a Traps tab under Settings > SNMP (before MIB). The Trap / syslog tab is now Syslog.

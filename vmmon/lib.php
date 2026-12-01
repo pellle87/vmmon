@@ -319,7 +319,7 @@ function hist_tabs($on){
 function settings_sub($group,$active){
     $T=[
         'general'=>['general'=>[t('Allmänna inställningar','General settings'),'settings.php?v=general&g=general'],'dashboard'=>[t('Dashboardinställningar','Dashboard settings'),'settings.php?v=general&g=dashboard'],'icons'=>[t('Ikoner','Icons'),'settings.php?v=general&g=icons']],
-        'snmp'=>['v2c'=>['SNMP v2c','settings.php?v=snmp&s=v2c'],'v3'=>['SNMP v3','settings.php?v=snmp&s=v3'],'oid'=>[t('Egna OID:er','Custom OIDs'),'settings.php?v=snmp&s=oid'],'disc'=>['Autodiscover','settings.php?v=snmp&s=disc'],'mibs'=>['MIB','settings.php?v=mibs']],
+        'snmp'=>['v2c'=>['SNMP v2c','settings.php?v=snmp&s=v2c'],'v3'=>['SNMP v3','settings.php?v=snmp&s=v3'],'oid'=>[t('Egna OID:er','Custom OIDs'),'settings.php?v=snmp&s=oid'],'disc'=>['Autodiscover','settings.php?v=snmp&s=disc'],'traps'=>['Traps','settings.php?v=snmp&s=traps'],'mibs'=>['MIB','settings.php?v=mibs']],
     ];
     echo '<div class="stabs">';
     foreach($T[$group] as $k=>[$n,$u]) echo '<a'.($active===$k?' class="on"':'').' href="'.h($u).'">'.h($n).'</a>';
@@ -328,7 +328,7 @@ function settings_sub($group,$active){
 function settings_tabs($v){
     $v=['groups'=>'general','mibs'=>'snmp'][$v]??$v;
     echo '<div class="rngn">';
-    foreach(['general'=>[t('Allmänt','General'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>[t('Trap / syslog','Trap / syslog'),'settings.php?v=traps'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
+    foreach(['general'=>[t('Allmänt','General'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>['Syslog','settings.php?v=traps'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
         if($k==='update'&&vm_container()) continue;
         echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     }

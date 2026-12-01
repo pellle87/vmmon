@@ -5,6 +5,8 @@ self.addEventListener('install', function () {
 self.addEventListener('activate', function (e) {
     e.waitUntil(self.clients.claim());
 });
+// A fetch handler is required for the browser to offer "Install app" / a home-screen app with the manifest icons; requests are passed on untouched
+self.addEventListener('fetch', function () {});
 self.addEventListener('push', function (e) {
     var d = {};
     try {

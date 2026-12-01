@@ -1,11 +1,15 @@
 {
+    "id": "./",
     "name": "VM Monitor",
     "short_name": "VM Monitor",
+    "description": "VM Monitor",
     "start_url": "./",
     "scope": "./",
     "display": "standalone",
+    "orientation": "any",
     "background_color": "#0d1017",
     "theme_color": "#0d1017",
+    "prefer_related_applications": false,
     "icons": [
         {
             "src": "assets/icon-192.png",

@@ -19,6 +19,7 @@ function save_secret($k){
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
     $back='general';
+    if($a==='save_dashboard') $back='general&g=dashboard';
     if($a==='save_general'){
         set_setting('use24h',!empty($_POST['use24h'])?1:0);
         $tzp=trim((string)($_POST['tz_pref']??''));
@@ -104,13 +105,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='icons_fetch'){
-        $back='general';
+        $back='general&g=icons';
         [$ok,$m]=icon_fetch_lib();
         $_SESSION['flash']=$ok?'✔ '.t('Ikonbiblioteken hämtades ','Icon libraries downloaded ').'('.$m.')':'✖ '.$m;
         applog($ok?'info':'error','settings','Icon libraries: '.$m);
     }
     if($a==='icon_upload'){
-        $back='general';
+        $back='general&g=icons';
         $f=$_FILES['svg']??null;
         $svg=($f&&$f['error']===UPLOAD_ERR_OK&&$f['size']<=150000)?icon_sanitize_svg((string)file_get_contents($f['tmp_name'])):null;
         if($svg===null) $_SESSION['flash']='✖ '.t('Ogiltig SVG (max 150 kB).','Invalid SVG (max 150 kB).');
@@ -122,7 +123,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }
     }
     if($a==='icon_del'){
-        $back='general';
+        $back='general&g=icons';
         $iid=(int)($_POST['id']??0);
         db()->prepare('DELETE FROM icons WHERE id=?')->execute([$iid]);
         db()->prepare("UPDATE server_checks SET icon='' WHERE icon=?")->execute(['up:'.$iid]);
@@ -408,10 +409,16 @@ flash();
 ?>
 <h2><?= t('Inställningar','Settings') ?></h2>
 <?php settings_tabs($v); ?>
-<?php if($v==='general'): $wa=time()-(int)setting('worker_beat',0); ?>
-<p data-live class="card <?= $wa<30?'okt':'badt' ?>"><?= $wa<30?'● '.t('Bakgrundsprocessen körs (senast för '.$wa.' s sedan) – kontroller och larm går även när ingen har dashboarden öppen.','The background worker is running (last seen '.$wa.' s ago) – checks and alerts run even when nobody has the dashboard open.'):'○ '.t('Ingen bakgrundsprocess – kontroller och larm körs just nu bara medan någon har dashboarden öppen. Starta worker.php som tjänst (se README).','No background worker – checks and alerts currently only run while someone has the dashboard open. Start worker.php as a service (see README).') ?></p>
+<?php if($v==='general'):
+$GS=['general'=>t('Allmänna inställningar','General settings'),'dashboard'=>t('Dashboardinställningar','Dashboard settings'),'icons'=>t('Ikoner','Icons')];
+$g=isset($GS[$_GET['g']??''])?$_GET['g']:'general';
+?>
+<div class="stabs">
+<?php foreach($GS as $k=>$nm): ?><a<?= $g===$k?' class="on"':'' ?> href="settings.php?v=general&amp;g=<?= $k ?>"><?= h($nm) ?></a>
+<?php endforeach; ?>
+</div>
+<?php if($g==='general'): ?>
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_general">
-<h3><?= t('Allmänna inställningar','General settings') ?></h3>
 <div class="card gs"><label class="f"><span><?= t('Språk för larmmail och felmeddelanden','Language for alert mails and error messages') ?><?= ib('Språket som används i larmmail och felmeddelanden som skickas av systemet.','The language used in alert mails and error messages sent by the system.') ?></span><?= opts('sys_lang',['sv'=>'Svenska','en'=>'English'],setting('sys_lang','sv')) ?></label>
 <?= f(t('Betrodda proxyservrar (IP, kommaseparerade)','Trusted proxies (IP, comma separated)'),'trusted_proxies','','text','placeholder="10.10.100.10" size="30"',ib('IP-adressen till din reverse proxy (t.ex. Nginx Proxy Manager). Då används besökarens riktiga IP i loggar och vid kontolåsning.','The IP of your reverse proxy (e.g. Nginx Proxy Manager). Logs and account lockouts then use the visitor\'s real IP.')) ?>
 <label class="chk"><input type="checkbox" name="use24h" value="1"<?= setting('use24h','1')==='0'?'':' checked' ?>> <?= t('Använd 24-timmarsklocka','Use 24h clock') ?></label><label class="f"><?= t('Tidszon','Time zone') ?><?= ib('Tidszonen för alla tider i systemet: webben, bakgrundsprocessen, mottagaren för trap/syslog och databasen. Tomt = webbserverns PHP-inställning.','The time zone for all times in the system: web, background worker, trap/syslog receiver and database. Empty = the web server PHP setting.') ?><select name="tz_pref"><option value=""><?= t('Serverns standard','Server default') ?> (<?= h(date_default_timezone_get()) ?>)</option><?php
@@ -438,8 +445,8 @@ $wi=json_decode((string)setting('worker_info',''),true);
 <?= f(t('Ping: antal missade pingar i rad innan enheten blir röd','Ping: missed pings in a row before the device turns red'),'ping_fail_n','3','number','min="1" max="60"',ib('Vid en missad ping pingas enheten igen varje sekund (kräver bakgrundsprocessen). Först när så här många pingar i rad uteblivit markeras den som nere och larmar. 1 = direkt.','After a missed ping the device is pinged again every second (needs the background worker). Only after this many pings in a row without reply is it marked down and alerts. 1 = immediately.')) ?>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
+<?php elseif($g==='dashboard'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_dashboard">
-<h3><?= t('Dashboardinställningar','Dashboard settings') ?></h3>
 <div class="card">
 <h4 style="margin-top:0"><?= t('Allmänt','General') ?></h4>
 <label class="chk"><input type="checkbox" name="title_own_name" value="1"<?= setting('title_own_name','0')==='1'?' checked':'' ?>> <?= t('Visa eget namn på enheter som saknar hostname','Show own name for devices when hostname is missing') ?><?= ib('Rubrik och kortnamn är hostname om enheten har ett, annars IP-adressen. Med detta valt används istället namnet du angav när enheten lades till.','Page and card titles use the hostname when the device has one, otherwise the IP address. With this on, the name you entered when adding the device is used instead.') ?></label>
@@ -571,7 +578,8 @@ $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
 <label class="chk"><input type="checkbox" name="cmp_hide_vm" value="1"<?= setting('cmp_hide_vm','0')==='1'?' checked':'' ?>> <?= t('Dölj VM-ikon','Hide VM icon') ?><?= ib('Döljer OS-ikonen respektive ikonen för virtuell maskin på korten. Det normala kortet och kortet som visas vid hover påverkas inte.','Hides the OS icon and the virtual machine icon on the cards. The normal card and the card shown on hover are not affected.') ?></label><br>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
-<div class="card" id="icons" style="margin-top:12px">
+<?php else: ?>
+<div class="card" id="icons">
 <?php
 $ix=icon_lib_index(true);
 $up=icon_uploaded();
@@ -589,6 +597,7 @@ endforeach;
 if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons yet.').'</span>';
 ?></div></div>
 </div>
+<?php endif; ?>
 <?php elseif($v==='security'): ?>
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security">
 <h3><?= t('Säkerhet','Security') ?></h3>

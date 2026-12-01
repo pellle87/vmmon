@@ -11,10 +11,58 @@ function api_tokens_ok(){
 function api_hash($t){
     return hash('sha256',(string)$t);
 }
-function api_new_token($name,$uid){
+function api_new_token($name,$uid,$ips=''){
     $t='vmm_'.bin2hex(random_bytes(20));
     db()->prepare('INSERT INTO api_tokens(name,prefix,token_hash,created_by) VALUES(?,?,?,?)')->execute([mb_substr(trim($name)?:'token',0,80),substr($t,0,8),api_hash($t),$uid]);
+    if($ips!==''&&api_ips_ok()){
+        db()->prepare('UPDATE api_tokens SET allowed_ips=? WHERE token_hash=?')->execute([$ips,api_hash($t)]);
+    }
     return $t;
+}
+// The column allowed_ips exists after sql/4.20.sql
+function api_ips_ok(){
+    static $ok=null;
+    if($ok===null){
+        try{
+            db()->query('SELECT allowed_ips FROM api_tokens LIMIT 0');
+            $ok=true;
+        }catch(Throwable $e){
+            $ok=false;
+        }
+    }
+    return $ok;
+}
+// Does $ip match one of the entries (single address or network such as 10.0.0.0/24 or fd00::/8)?
+function api_ip_match($ip,$list){
+    $b=@inet_pton($ip);
+    if($b===false) return false;
+    foreach(preg_split('/[\s,;]+/',(string)$list,-1,PREG_SPLIT_NO_EMPTY) as $e){
+        [$net,$bits]=array_pad(explode('/',$e,2),2,null);
+        $n=@inet_pton($net);
+        if($n===false||strlen($n)!==strlen($b)) continue;
+        $bits=$bits===null?strlen($n)*8:(int)$bits;
+        $full=intdiv($bits,8);
+        if($full>0&&substr($b,0,$full)!==substr($n,0,$full)) continue;
+        $rem=$bits%8;
+        if($rem>0){
+            $mask=(0xFF<<(8-$rem))&0xFF;
+            if((ord($b[$full])&$mask)!==(ord($n[$full])&$mask)) continue;
+        }
+        return true;
+    }
+    return false;
+}
+// Cleans up a typed list: returns the normalised list, or null if an entry is not an address/network
+function api_ips_clean($raw){
+    $o=[];
+    foreach(preg_split('/[\s,;]+/',(string)$raw,-1,PREG_SPLIT_NO_EMPTY) as $e){
+        [$net,$bits]=array_pad(explode('/',$e,2),2,null);
+        $n=@inet_pton($net);
+        if($n===false) return null;
+        if($bits!==null&&(!ctype_digit($bits)||(int)$bits>strlen($n)*8)) return null;
+        $o[]=$e;
+    }
+    return implode(' ',array_slice(array_unique($o),0,20));
 }
 function api_token_from_request(){
     $h=(string)($_SERVER['HTTP_AUTHORIZATION']??$_SERVER['REDIRECT_HTTP_AUTHORIZATION']??'');
@@ -33,11 +81,20 @@ function api_auth(){
     $t=api_token_from_request();
     $ok=false;
     if($t!==''&&api_tokens_ok()){
-        $q=db()->prepare('SELECT id,last_used FROM api_tokens WHERE token_hash=? AND enabled=1');
+        $q=db()->prepare('SELECT id,name,last_used'.(api_ips_ok()?',allowed_ips':'').' FROM api_tokens WHERE token_hash=? AND enabled=1');
         $q->execute([api_hash($t)]);
         $r=$q->fetch();
         if($r){
             $ok=true;
+            $al=trim((string)($r['allowed_ips']??''));
+            if($al!==''&&!api_ip_match(client_ip(),$al)){
+                usleep(400000);
+                applog('warning','api','API token "'.$r['name'].'" used from an address that is not allowed: '.client_ip());
+                http_response_code(403);
+                header('Content-Type: application/json');
+                echo json_encode(['error'=>'forbidden','message'=>'This token may not be used from your IP address']);
+                exit;
+            }
             if($r['last_used']===null||strtotime($r['last_used'])<time()-60) db()->prepare('UPDATE api_tokens SET last_used=NOW(),last_ip=? WHERE id=?')->execute([substr(client_ip(),0,45),$r['id']]);
         }
     }

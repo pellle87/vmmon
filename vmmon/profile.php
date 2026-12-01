@@ -167,7 +167,7 @@ try{
 }catch(Throwable $e){
     $pks=[];
 }
-$enf=setting('enforce_2fa','0')==='1'&&!$tot&&!$pks;
+$enf=(setting('enforce_2fa','0')==='1'||(setting('enforce_2fa_admin','0')==='1'&&is_admin()))&&!$tot&&!$pks;
 $left=$tot?count(json_decode((string)$me['totp_recovery'],true)?:[]):0;
 top(t('Min profil','My profile'));
 flash();

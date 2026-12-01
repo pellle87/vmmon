@@ -45,6 +45,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         set_setting('csp_mode',in_array($_POST['csp_mode']??'',['off','report','on'],true)?$_POST['csp_mode']:'report');
         set_setting('totp_remember_days',max(0,min(365,(int)($_POST['totp_remember_days']??30))));
         set_setting('enforce_2fa',!empty($_POST['enforce_2fa'])?1:0);
+        set_setting('enforce_2fa_admin',!empty($_POST['enforce_2fa_admin'])?1:0);
         foreach(['lock_attempts'=>5,'lock_window'=>5,'lock_minutes'=>15] as $lk=>$ld) set_setting($lk,max(1,min(1440,(int)($_POST[$lk]??$ld))));
         $pwWant=!empty($_POST['pw_login_off']);
         $pwCur=setting('pw_login_off','0')==='1';
@@ -302,9 +303,25 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $back='api';
         require_once 'api_lib.php';
         if(api_tokens_ok()){
-            $_SESSION['api_new']=api_new_token((string)($_POST['name']??''),(int)$_SESSION['u']['id']);
-            applog('info','api','API token created: '.mb_substr((string)($_POST['name']??''),0,80));
+            $ips=api_ips_clean((string)($_POST['ips']??''));
+            if($ips===null){
+                $_SESSION['flash']=t('Ogiltig IP-adress eller nät i listan över tillåtna adresser.','Invalid IP address or network in the allowed list.');
+            } else {
+                $_SESSION['api_new']=api_new_token((string)($_POST['name']??''),(int)$_SESSION['u']['id'],$ips);
+                applog('info','api','API token created: '.mb_substr((string)($_POST['name']??''),0,80).($ips!==''?' (allowed: '.$ips.')':''));
+            }
         } else $_SESSION['flash']=t('Kör SQL-migreringen (sql/3.17.sql) först.','Run the SQL migration (sql/3.17.sql) first.');
+    }
+    if($a==='api_ips'){
+        $back='api';
+        require_once 'api_lib.php';
+        $ips=api_ips_clean((string)($_POST['ips']??''));
+        if($ips===null){
+            $_SESSION['flash']=t('Ogiltig IP-adress eller nät i listan över tillåtna adresser.','Invalid IP address or network in the allowed list.');
+        } elseif(api_ips_ok()){
+            db()->prepare('UPDATE api_tokens SET allowed_ips=? WHERE id=?')->execute([$ips!==''?$ips:null,(int)($_POST['id']??0)]);
+            applog('info','api','API token allowed addresses changed: '.($ips!==''?$ips:'any'));
+        }
     }
     if($a==='api_toggle'){
         $back='api';
@@ -632,6 +649,7 @@ $g=isset($GS[$_GET['g']??''])?$_GET['g']:'user';
 <label class="f"><?= t('Content-Security-Policy (skydd mot injicerade skript)','Content-Security-Policy (protection against injected scripts)') ?><?= opts('csp_mode',['report'=>t('Endast logga (Server Logs, källa CSP)','Log only (Server Logs, source CSP)'),'on'=>t('På (blockerar)','On (enforce)'),'off'=>t('Av','Off')],setting('csp_mode','report')) ?></label>
 <?= f(t('Kom ihåg enhet vid TOTP (dagar, 0 = av)','Remember device for TOTP (days, 0 = off)'),'totp_remember_days','30','number','min="0"',ib('Användaren kan bocka i Kom ihåg mig när TOTP-koden anges, och slipper då ange koden på den enheten så här många dagar. 0 stänger av funktionen.','The user can tick Remember me when entering the TOTP code and then does not need to enter it on that device for this many days. 0 turns the feature off.')) ?>
 <label class="chk"><input type="checkbox" name="enforce_2fa" value="1"<?= setting('enforce_2fa','0')==='1'?' checked':'' ?>> <?= t('Kräv tvåstegsverifiering (TOTP eller passkey)','Enforce two-step verification (TOTP or passkey)') ?><?= ib('Alla konton måste ha TOTP eller en passkey. Användare utan någon av dem tvingas ställa in en när de loggar in nästa gång. Själva lösenordet räcker inte längre.','All accounts must have TOTP or a passkey. Users with neither are forced to set one up the next time they sign in. A password alone is no longer enough.') ?></label>
+<label class="chk"><input type="checkbox" name="enforce_2fa_admin" value="1"<?= setting('enforce_2fa_admin','0')==='1'?' checked':'' ?>> <?= t('Kräv tvåstegsverifiering för administratörer','Enforce two-step verification for administrators') ?><?= ib('Gäller bara konton med rollen admin. En admin utan TOTP eller passkey skickas till Min profil för att ställa in det, och kommer inte vidare förrän det är gjort.','Applies only to accounts with the admin role. An admin with neither TOTP nor a passkey is sent to My profile to set it up and cannot go further until it is done.') ?></label>
 <?php
 $pwOff=setting('pw_login_off','0')==='1';
 $pwErr=$pwOff?'':pw_off_check((int)$_SESSION['u']['id']);
@@ -1380,9 +1398,9 @@ unset($_SESSION['api_new']);
 <p class="mut"><?= t('Skrivskyddat REST/JSON-API','Read-only REST/JSON API') ?></p>
 <?php if(!$ok): ?><p class="card badt"><?= t('Tabellen api_tokens saknas – kör sql/3.17.sql (Uppdatera-fliken) först.','The api_tokens table is missing – run sql/3.17.sql (Update tab) first.') ?></p><?php else: ?>
 <?php if($nt): ?><div class="card okt"><b><?= t('Ny token – kopiera den nu, den visas bara en gång:','New token – copy it now, it is shown only once:') ?></b><br><code style="user-select:all;font-size:15px"><?= h($nt) ?></code></div><?php endif; ?>
-<form method="post" class="inline card"><?= csrf_field() ?><input type="hidden" name="a" value="api_create"><label class="f"><?= t('Namn (t.ex. Grafana)','Name (e.g. Grafana)') ?><input name="name" maxlength="80" required></label><button class="btn"><?= t('Skapa token','Create token') ?></button></form>
-<table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Token börjar med','Token starts with') ?></th><th><?= t('Skapad','Created') ?></th><th><?= t('Senast använd','Last used') ?></th><th>IP</th><th>Status</th><th></th></tr>
-<?php foreach(db()->query('SELECT * FROM api_tokens ORDER BY id') as $tk): ?><tr><?php $dm=$tk['enabled']?'':' style="opacity:.45"'; ?><td<?= $dm ?>><b><?= h($tk['name']) ?></b></td><td<?= $dm ?>><code><?= h($tk['prefix']) ?>…</code></td><td<?= $dm ?>><?= h($tk['created_at']) ?></td><td<?= $dm ?>><?= h($tk['last_used']??'–') ?></td><td<?= $dm ?>><?= h($tk['last_ip']??'–') ?></td><td<?= $dm ?>><?= $tk['enabled']?t('Aktiv','Active'):t('Avstängd','Disabled') ?></td><td class="inline"><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="api_toggle"><input type="hidden" name="id" value="<?= (int)$tk['id'] ?>"><button class="btn sm warn"><?= $tk['enabled']?t('Stäng av','Disable'):t('Aktivera','Enable') ?></button></form><form method="post" onsubmit="return confirm('<?= h(t('Ta bort token?','Delete token?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="api_del"><input type="hidden" name="id" value="<?= (int)$tk['id'] ?>"><button class="btn sm danger"><?= t('Ta bort','Delete') ?></button></form></td></tr><?php endforeach; ?></table>
+<form method="post" class="inline card"><?= csrf_field() ?><input type="hidden" name="a" value="api_create"><label class="f"><?= t('Namn (t.ex. Grafana)','Name (e.g. Grafana)') ?><input name="name" maxlength="80" required></label><?php if(api_ips_ok()): ?><label class="f"><?= t('Tillåtna IP-adresser (valfritt)','Allowed IP addresses (optional)') ?><input name="ips" maxlength="480" placeholder="10.0.0.5 192.168.1.0/24"></label><?php endif; ?><button class="btn"><?= t('Skapa token','Create token') ?></button></form>
+<table class="card"><tr><th><?= t('Namn','Name') ?></th><th><?= t('Token börjar med','Token starts with') ?></th><th><?= t('Skapad','Created') ?></th><th><?= t('Senast använd','Last used') ?></th><th>IP</th><?php if(api_ips_ok()): ?><th><?= t('Tillåtna adresser','Allowed addresses') ?></th><?php endif; ?><th>Status</th><th></th></tr>
+<?php foreach(db()->query('SELECT * FROM api_tokens ORDER BY id') as $tk): ?><tr><?php $dm=$tk['enabled']?'':' style="opacity:.45"'; ?><td<?= $dm ?>><b><?= h($tk['name']) ?></b></td><td<?= $dm ?>><code><?= h($tk['prefix']) ?>…</code></td><td<?= $dm ?>><?= h($tk['created_at']) ?></td><td<?= $dm ?>><?= h($tk['last_used']??'–') ?></td><td<?= $dm ?>><?= h($tk['last_ip']??'–') ?></td><?php if(api_ips_ok()): ?><td<?= $dm ?>><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="api_ips"><input type="hidden" name="id" value="<?= (int)$tk['id'] ?>"><input name="ips" value="<?= h((string)($tk['allowed_ips']??'')) ?>" maxlength="480" placeholder="<?= h(t('alla','any')) ?>"><button class="btn sm"><?= t('Spara','Save') ?></button></form></td><?php endif; ?><td<?= $dm ?>><?= $tk['enabled']?t('Aktiv','Active'):t('Avstängd','Disabled') ?></td><td class="inline"><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="api_toggle"><input type="hidden" name="id" value="<?= (int)$tk['id'] ?>"><button class="btn sm warn"><?= $tk['enabled']?t('Stäng av','Disable'):t('Aktivera','Enable') ?></button></form><form method="post" onsubmit="return confirm('<?= h(t('Ta bort token?','Delete token?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="api_del"><input type="hidden" name="id" value="<?= (int)$tk['id'] ?>"><button class="btn sm danger"><?= t('Ta bort','Delete') ?></button></form></td></tr><?php endforeach; ?></table>
 <?php endif; ?>
 <h3><?= t('Användning','Usage') ?></h3>
 <pre class="card" style="overflow:auto;white-space:pre-wrap">curl -H "Authorization: Bearer TOKEN" "<?= h($bu) ?>?r=devices"

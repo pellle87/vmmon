@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','4.19.1');
+defined('VMMON_VERSION')||define('VMMON_VERSION','4.20');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php';
 // DB credentials live in config.local.php so that config.php can always be replaced
@@ -172,7 +172,7 @@ function need_login($admin=false){
         header('Location: '.(strpos($_SERVER['SCRIPT_NAME'],'/api/')!==false?'../':'').'login.php');
         exit;
     }
-    if(setting('enforce_2fa','0')==='1'&&!in_array(basename($_SERVER['SCRIPT_NAME']),['profile.php','passkey.php','logout.php','lang.php'],true)&&!mfa_ok()){
+    if((setting('enforce_2fa','0')==='1'||(setting('enforce_2fa_admin','0')==='1'&&is_admin()))&&!in_array(basename($_SERVER['SCRIPT_NAME']),['profile.php','passkey.php','logout.php','lang.php'],true)&&!mfa_ok()){
         if(strpos($_SERVER['SCRIPT_NAME'],'/api/')!==false){
             http_response_code(403);
             header('Content-Type: application/json');

@@ -1,7 +1,9 @@
 <?php /* Included by settings.php (Settings > SNMP > Traps) */ ?>
 <form method="post" class="card" id="trf"><?= csrf_field() ?><input type="hidden" name="a" value="save_traps"><input type="hidden" name="sect" value="trap">
 <div style="display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end">
-<label class="chk"><input type="checkbox" name="trap_on" value="1"<?= setting('trap_on','1')==='0'?'':' checked' ?>> <?= t('Ta emot SNMP traps','Receive SNMP traps') ?></label><label class="f" style="width:110px"><?= t('UDP-port','UDP port') ?><input name="trap_port" type="number" min="1" max="65535" value="<?= $tp ?>"></label>
+<label class="chk"><input type="checkbox" name="trap_on" value="1"<?= setting('trap_on','1')==='0'?'':' checked' ?>> <?= t('Ta emot SNMP traps','Receive SNMP traps') ?></label>
+<div style="flex:1 0 100%;height:0"></div>
+<label class="f" style="width:110px"><?= t('UDP-port','UDP port') ?><input name="trap_port" type="number" min="1" max="65535" value="<?= $tp ?>"></label>
 <label class="f" style="width:320px"><span><?= t('Godkända community (SNMP v1/v2c)','Accepted communities (SNMP v1/v2c)') ?><?= ib('Kommaseparerad lista, till exempel public,monitor. Tomt = alla community godkänns. Gäller bara v1 och v2c; v3 använder användarna nedan.','Comma-separated list, for example public,monitor. Empty = any community is accepted. Applies to v1 and v2c only; v3 uses the users below.') ?></span><input name="trap_comm" value="<?= h(setting('trap_comm','')) ?>" maxlength="300" placeholder="public"></label>
 </div>
 <h3><?= t('SNMPv3-användare','SNMPv3 users') ?><?= ib('Traps skickas av enheten, som är auktoritativ. För att kunna verifiera och dekryptera behöver VM Monitor känna till användarnamn och lösenord (lösenorden lagras krypterade). Ange samma värden som du konfigurerade på enheten som trap-användare. Lösenord ska vara minst 8 tecken.','Traps are sent by the device, which is authoritative. To verify and decrypt them VM Monitor needs to know the user name and passwords (passwords are stored encrypted). Enter the same values you configured on the device as the trap user. Passwords must be at least 8 characters.') ?></h3>

@@ -1424,9 +1424,10 @@ $NCf=notify_cfg();
 <?php if($n==='wh'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="wh">
 <div class="card ntp">
-<div class="inline"><?= f('URL','wh_url','','text','placeholder="https://…" size="50"') ?>
-<label class="f"><?= t('Format','Format') ?><?= opts('wh_format',['json'=>t('Generisk JSON','Generic JSON'),'slack'=>'Slack / Teams ({"text"})','discord'=>'Discord ({"content"})'],setting('wh_format','json')) ?></label>
-<?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde / hemlighet','Header value / secret'),'wh_secret','size="30"') ?></div>
+<div class="inline"><?= f('URL','wh_url','','text','placeholder="https://…" size="50"') ?></div>
+<div class="inline" style="margin-top:12px"><label class="f"><?= t('Format','Format') ?><?= opts('wh_format',['json'=>t('Generisk JSON','Generic JSON'),'slack'=>'Slack / Teams ({"text"})','discord'=>'Discord ({"content"})'],setting('wh_format','json')) ?></label></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?></div>
+<div class="inline" style="margin-top:12px"><?= sf(t('Header-värde / hemlighet','Header value / secret'),'wh_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tw" class="btn sm"><?= t('Skicka testanrop','Send test call') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>

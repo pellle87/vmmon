@@ -381,3 +381,4 @@ v4.17.4: Settings > Security split into tabs (User Settings, SSO Settings) and S
 v4.17.5: MIB is now a tab under Settings > SNMP, Device groups a tab under Settings > General (between Dashboard settings and Icons).
 v4.17.6: SNMP trap settings moved to a Traps tab under Settings > SNMP (before MIB). The Trap / syslog tab is now Syslog.
 v4.17.7: Fixes the missing Device groups tab under Settings > General. Notifications: e-mail and Telegram fields laid out one row each.
+v4.17.7: Webhook settings one field per row; SNMP Traps: receive on its own row, UDP port and accepted communities on one row.

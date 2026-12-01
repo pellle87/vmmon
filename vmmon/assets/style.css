@@ -4096,3 +4096,56 @@ main:has(#sum) {
 #sum.sum {
     gap: 10px;
 }
+
+/* Buttons next to labelled fields keep their own height instead of stretching to the label's height */
+.inline > .btn,
+.inline > button.btn,
+.inline > a.btn {
+    align-self: flex-end;
+}
+
+/* Phones: wide tables scroll inside their own box instead of pushing the page (and the card around them) wider */
+@media (max-width: 700px) {
+    table.card {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .tw table.card,
+    .sc5 table.card {
+        display: table;
+    }
+    th,
+    td {
+        white-space: nowrap;
+    }
+    td.det,
+    td.wrap,
+    td.msg {
+        white-space: normal;
+        min-width: 220px;
+    }
+    input,
+    select,
+    textarea {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .card,
+    .stabs,
+    .rngn,
+    .f {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .f {
+        min-width: 0;
+    }
+    .f > input,
+    .f > select,
+    .f > textarea {
+        min-width: 0;
+        max-width: 100%;
+    }
+}

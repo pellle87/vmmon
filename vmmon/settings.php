@@ -29,6 +29,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         set_setting('worker_n',(($_POST['worker_n']??'auto')==='auto')?'auto':(string)min(16,max(1,(int)$_POST['worker_n'])));
         set_setting('ping_fail_n',min(60,max(1,(int)($_POST['ping_fail_n']??3))));
         set_setting('retention_days',max(1,(int)($_POST['retention_days']??30)));
+        $pu=trim((string)($_POST['public_url']??''));
+        set_setting('public_url',preg_match('~^https?://[A-Za-z0-9.\-\[\]:]+(/[^\s"<>]*)?$~',$pu)?rtrim($pu,'/').'/':'');
         set_setting('trusted_proxies',preg_replace('/[^0-9a-fA-F:.,]/','',(string)($_POST['trusted_proxies']??'')));
         set_setting('log_retention_days',max(1,(int)($_POST['log_retention_days']??90)));
         set_setting('sys_lang',($_POST['sys_lang']??'')==='en'?'en':'sv');
@@ -436,6 +438,7 @@ $g=isset($GS[$_GET['g']??''])?$_GET['g']:'general';
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_general">
 <div class="card gs"><label class="f"><span><?= t('Språk för larmmail och felmeddelanden','Language for alert mails and error messages') ?><?= ib('Språket som används i larmmail och felmeddelanden som skickas av systemet.','The language used in alert mails and error messages sent by the system.') ?></span><?= opts('sys_lang',['sv'=>'Svenska','en'=>'English'],setting('sys_lang','sv')) ?></label>
 <?= f(t('Betrodda proxyservrar (IP, kommaseparerade)','Trusted proxies (IP, comma separated)'),'trusted_proxies','','text','placeholder="10.10.100.10" size="30"',ib('IP-adressen till din reverse proxy (t.ex. Nginx Proxy Manager). Då används besökarens riktiga IP i loggar och vid kontolåsning.','The IP of your reverse proxy (e.g. Nginx Proxy Manager). Logs and account lockouts then use the visitor\'s real IP.')) ?>
+<?= f(t('Publik adress (används i länkar i e-post, t.ex. återställning av lösenord)','Public address (used in links in e-mail, e.g. password reset)'),'public_url','','text','placeholder="https://vmmon.example.com/" size="36"') ?>
 <label class="chk"><input type="checkbox" name="use24h" value="1"<?= setting('use24h','1')==='0'?'':' checked' ?>> <?= t('Använd 24-timmarsklocka','Use 24h clock') ?></label><label class="f"><?= t('Tidszon','Time zone') ?><?= ib('Tidszonen för alla tider i systemet: webben, bakgrundsprocessen, mottagaren för trap/syslog och databasen. Tomt = webbserverns PHP-inställning.','The time zone for all times in the system: web, background worker, trap/syslog receiver and database. Empty = the web server PHP setting.') ?><select name="tz_pref"><option value=""><?= t('Serverns standard','Server default') ?> (<?= h(date_default_timezone_get()) ?>)</option><?php
 $tzc=(string)setting('tz_pref','');
 foreach(timezone_identifiers_list() as $z) echo '<option'.($z===$tzc?' selected':'').'>'.h($z).'</option>';

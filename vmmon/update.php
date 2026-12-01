@@ -29,7 +29,7 @@ function upd_bdir(){
 }
 // files that are never replaced/backed up: downloaded icons, local configuration, backups, logs
 function upd_skip($rel){
-    return $rel==='maintenance.flag'||strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
+    return $rel==='maintenance.flag'||strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||$rel==='secret.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
 }
 function upd_ver($zf,&$prefix,&$err){
     $err='';
@@ -156,7 +156,8 @@ function upd_restore_db($zipf,&$log){
     $log[]='✔ '.sprintf(t('Databasen återställd (%d satser)','Database restored (%d statements)'),$n);
 }
 function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false,$wait=false){
-    $f=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'.zip';
+    // the name ends with a random part: a backup contains the database, so its name must not be guessable if the folder is reachable from the web
+    $f=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'-'.bin2hex(random_bytes(6)).'.zip';
     $dump=null;
     $z=new ZipArchive;
     if($z->open($f,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new Exception(t('Kan inte skapa backupen','Cannot create the backup'));
@@ -225,7 +226,7 @@ function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false,$wait=false){
 function upd_backups($bdir){
     $o=[];
     foreach(glob($bdir.'/vmmon-*.zip')?:[] as $f){
-        if(!preg_match('~/vmmon-([0-9][0-9.]*)-(\d{8}-\d{6})\.zip$~',$f,$m)) continue;
+        if(!preg_match('~/vmmon-([0-9][0-9.]*)-(\d{8}-\d{6})(?:-[0-9a-f]{12})?\.zip$~',$f,$m)) continue;
         $zz=new ZipArchive;
         $hd=$zz->open($f)===true&&$zz->locateName('database.sql')!==false;
         $zz->close();
@@ -379,7 +380,7 @@ if($tmp&&!is_dir($tmp)) @mkdir($tmp,0750);
 if(isset($_GET['dl'])&&$bdir){
     $n=basename((string)$_GET['dl']);
     $f=$bdir.'/'.$n;
-    if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)){
+    if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}(?:-[0-9a-f]{12})?\.zip$~',$n)&&is_file($f)){
         header('Content-Type: application/zip');
         header('Content-Disposition: attachment; filename="'.$n.'"');
         header('Content-Length: '.filesize($f));
@@ -573,7 +574,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $f=$bdir.'/'.$n;
         $log=[];
         $ok=false;
-        if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)&&is_file($f)&&(($j0=upd_job($f))===null||$j0['state']!=='running'&&$j0['state']!=='queued')&&@unlink($f)&&(@unlink($f.'.job')||true)){
+        if(preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}(?:-[0-9a-f]{12})?\.zip$~',$n)&&is_file($f)&&(($j0=upd_job($f))===null||$j0['state']!=='running'&&$j0['state']!=='queued')&&@unlink($f)&&(@unlink($f.'.job')||true)){
             $ok=true;
             $log[]='✔ '.t('Backup borttagen: ','Backup deleted: ').$n;
             applog('warning','config','Backup deleted: '.$n);
@@ -592,7 +593,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $sent=0;
         upd_stream_start(t('Återställer backup','Restoring backup'));
         try{
-            if(!preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$n)||!is_file($f)) throw new Exception(t('Backupen finns inte.','The backup does not exist.'));
+            if(!preg_match('~^vmmon-[0-9][0-9.]*-\d{8}-\d{6}(?:-[0-9a-f]{12})?\.zip$~',$n)||!is_file($f)) throw new Exception(t('Backupen finns inte.','The backup does not exist.'));
             $cur=VMMON_VERSION;
             upd_now('… '.t('Säkerhetskopierar nuvarande version','Backing up the current version'));
             $sf=upd_backup($APP,$bdir,$cur);
@@ -779,7 +780,7 @@ $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
 })();
 </script></form></div></div>
 <?php endif; ?>
-<?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Ta backup på filer och databas nu?','Back up files and database now?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="backup"><button class="btn go"><?= t('Ta backup nu','Back up now') ?></button></form>
+<?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3><?php if(strpos(str_replace('\\','/',(string)realpath($bdir)).'/',str_replace('\\','/',(string)realpath(__DIR__)).'/')===0): ?><p class="badt"><?= t('Backupmappen ligger i webbroten. Apache skyddas av .htaccess, men nginx ignorerar den – blockera mappen i nginx (location ~ ^/backups/ { deny all; }) eller gör en skrivbar mapp vmmon-backups bredvid vmmon.','The backup folder is inside the web root. Apache is protected by .htaccess, but nginx ignores it – block the folder in nginx (location ~ ^/backups/ { deny all; }) or create a writable folder vmmon-backups next to vmmon.') ?></p><?php endif; ?><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Ta backup på filer och databas nu?','Back up files and database now?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="backup"><button class="btn go"><?= t('Ta backup nu','Back up now') ?></button></form>
 <?php
 if(!$B) echo '<p class="mut">'.t('Inga backuper ännu.','No backups yet.').'</p>';
 else {

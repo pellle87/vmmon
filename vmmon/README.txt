@@ -382,3 +382,4 @@ v4.17.5: MIB is now a tab under Settings > SNMP, Device groups a tab under Setti
 v4.17.6: SNMP trap settings moved to a Traps tab under Settings > SNMP (before MIB). The Trap / syslog tab is now Syslog.
 v4.17.7: Fixes the missing Device groups tab under Settings > General. Notifications: e-mail and Telegram fields laid out one row each.
 v4.17.7: Webhook settings one field per row; SNMP Traps: receive on its own row, UDP port and accepted communities on one row.
+v4.17.8: Syslog settings one field per row (checkboxes together, ports together), narrower ignore box with space above Save; more space above the SNMPv3 users.

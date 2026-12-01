@@ -1,0 +1,3 @@
+/* name: Dracula
+   author: VM Monitor (built in) – colours from Dracula (draculatheme.com) */
+:root{--bg:#282a36;--card:#343746;--bd:#44475a;--tx:#f8f8f2;--mut:#a9b0d3;--ok:#50fa7b;--warn:#ffb86c;--bad:#ff5555;--off:#757a94;--acc:#bd93f9;--inp:#21222c;--btn:#44475a;--onacc:#000000;--hov:#424552;--pill:#44475a;--okbg:#38564e;--okbd:#418f5e;--warnbg:#544c4c;--warnbd:#8f7157;--badbg:#543c48;--badbd:#8f444d;--infobg:#4a4663;--infotx:#fd9bd2;--mut2:#6f748c;--bd2:#6c6e7b;--acc2:#ff79c6;color-scheme:dark}

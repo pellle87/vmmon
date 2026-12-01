@@ -1,0 +1,3 @@
+/* name: macOS Dark
+   author: VM Monitor (built in) – colours from Apple system colours (dark) */
+:root{--bg:#1c1c1e;--card:#2c2c2e;--bd:#3a3a3c;--tx:#f2f2f7;--mut:#98989f;--ok:#30d158;--warn:#ff9f0a;--bad:#ff453a;--off:#66666b;--acc:#0a84ff;--inp:#171719;--btn:#3a3a3c;--onacc:#000000;--hov:#3a3a3c;--pill:#3a3a3c;--okbg:#2d4635;--okbd:#2e7641;--warnbg:#4e3e28;--warnbd:#8b601e;--badbg:#4e3030;--badbd:#8b3733;--infobg:#273a4f;--infotx:#cd83f3;--mut2:#606065;--bd2:#626265;--acc2:#bf5af2;color-scheme:dark}

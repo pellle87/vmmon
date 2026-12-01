@@ -354,8 +354,66 @@ function fwb_opnsense($op, $h, $c, $ip)
         return [true, $warn];
     }
 
+    // remove: alias_util/delete answers HTTP 200 even when nothing was removed, so the result is checked and the alias is read back
     [$j, $e] = fw_http($base . '/api/firewall/alias_util/delete/' . FWB_LIST, $c, $o + ['body' => ['address' => $ip]]);
-    return $e ? [false, $e] : [true, ''];
+    if ($e) {
+        return [false, $e];
+    }
+    $list = fwb_opn_alias($base, $c, $o);
+    if ($list === null) {
+        $st = (string)($j['status'] ?? 'done');
+        return $st === 'done' || $st === 'ok' ? [true, ''] : [false, 'alias_util/delete: ' . json_encode($j)];
+    }
+    if (!in_array($ip, $list['content'], true)) {
+        return [true, ''];
+    }
+    // still there: rewrite the alias without the address
+    $f = $list['fields'];
+    $f['content'] = implode("\n", array_values(array_diff($list['content'], [$ip])));
+    [$j2, $e2] = fw_http($base . '/api/firewall/alias/setItem/' . $list['uuid'], $c, $o + ['body' => ['alias' => $f]]);
+    if ($e2 || ($j2['result'] ?? '') !== 'saved') {
+        return [false, 'alias setItem: ' . ($e2 ?: json_encode($j2['validations'] ?? $j2))];
+    }
+    fw_http($base . '/api/firewall/alias/reconfigure', $c, $o + ['body' => (object)[]]);
+    $again = fwb_opn_alias($base, $c, $o);
+    if ($again !== null && in_array($ip, $again['content'], true)) {
+        return [false, t('Adressen finns kvar i aliaset ' . FWB_LIST . ' efter borttagning', 'The address is still in the alias ' . FWB_LIST . ' after removal')];
+    }
+    return [true, ''];
+}
+
+// Reads the block alias from OPNsense: [uuid, the alias fields as setItem wants them, the addresses]. null if it cannot be read.
+function fwb_opn_alias($base, $c, $o)
+{
+    [$j, $e] = fw_http($base . '/api/firewall/alias/getAliasUUID/' . FWB_LIST, $c, $o);
+    if ($e || empty($j['uuid'])) {
+        return null;
+    }
+    $uuid = (string)$j['uuid'];
+    [$g, $e] = fw_http($base . '/api/firewall/alias/getItem/' . $uuid, $c, $o);
+    if ($e || !is_array($g['alias'] ?? null)) {
+        return null;
+    }
+    $fields = [];
+    $content = [];
+    foreach ($g['alias'] as $k => $v) {
+        if (!is_array($v)) {
+            $fields[$k] = $v;
+            continue;
+        }
+        $sel = [];
+        foreach ($v as $key => $opt) {
+            if (is_array($opt) && !empty($opt['selected'])) {
+                $sel[] = (string)$key;
+            }
+        }
+        if ($k === 'content') {
+            $content = $sel;
+            continue;
+        }
+        $fields[$k] = implode(',', $sel);
+    }
+    return ['uuid' => $uuid, 'fields' => $fields, 'content' => $content];
 }
 
 // ---- pfSense (REST API v2 package) --------------------------------------------------------------------------------

@@ -384,3 +384,4 @@ v4.17.7: Fixes the missing Device groups tab under Settings > General. Notificat
 v4.17.7: Webhook settings one field per row; SNMP Traps: receive on its own row, UDP port and accepted communities on one row.
 v4.17.8: Syslog settings one field per row (checkboxes together, ports together), narrower ignore box with space above Save; more space above the SNMPv3 users.
 v4.17.9: Renamed: Settings is now Configuration, and the General tab is now Settings.
+v4.17.10: Remove block on OPNsense now verifies that the address really left the alias (reads it back and rewrites the alias if alias_util/delete did not remove it).

@@ -672,13 +672,18 @@ wkPoll();
 setInterval(wkPoll, 5000);
 // Watchdog check-in dot (top left in the toolbar box): green when the watchdog has checked in within the last 5 minutes, red otherwise
 let WD = null;
-function wdDot() {
-    if (!WD) return "";
-    const age = WD.age + Math.round((Date.now() - WD.got) / 1000),
+function wdAge() {
+    return WD.age + Math.round((Date.now() - WD.got) / 1000);
+}
+function wdTip() {
+    const age = wdAge(),
         ok = age <= 300 && WD.s !== "fail",
         ago = age < 90 ? age + " s" : Math.round(age / 60) + " min";
-    const tip = T("Watchdog kollade senast för ", "Watchdog last checked ") + ago + T(" sedan", " ago") + " (" + WD.at + (WD.ip ? ", " + WD.ip : "") + (WD.v ? ", v" + WD.v : "") + ")" + (ok ? "" : " – " + T("ingen kontroll på över 5 min", "no check for over 5 min"));
-    return `<span class="wdd ${ok ? "ok" : "bad"}" data-tip="${tip.replace(/"/g, "&quot;")}"></span>`;
+    return T("Watchdog kollade senast för ", "Watchdog last checked ") + ago + T(" sedan", " ago") + " (" + WD.at + (WD.ip ? ", " + WD.ip : "") + (WD.v ? ", v" + WD.v : "") + ")" + (ok ? "" : " – " + T("ingen kontroll på över 5 min", "no check for over 5 min"));
+}
+function wdDot() {
+    if (!WD) return "";
+    return `<span class="wdd ${wdAge() <= 300 && WD.s !== "fail" ? "ok" : "bad"}"></span>`;
 }
 function load() {
     if (dragging || hover || (EDIT && !FORCE)) return;
@@ -1951,6 +1956,22 @@ $("#grid")
         posTip(ev);
     })
     .on("mouseleave", ".ign", function () {
+        hover = false;
+        hk++;
+        $("#tip").hide().removeClass("sm pt");
+    });
+$("#sum")
+    .on("mouseenter", ".wdd", function (ev) {
+        if (!WD) return;
+        hover = true;
+        hk++;
+        $("#tip").addClass("sm pt").html(`<div>${e(wdTip())}</div>`).show();
+        posTip(ev);
+    })
+    .on("mousemove", ".wdd", function (ev) {
+        posTip(ev);
+    })
+    .on("mouseleave", ".wdd", function () {
         hover = false;
         hk++;
         $("#tip").hide().removeClass("sm pt");

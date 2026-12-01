@@ -4031,3 +4031,12 @@ table.tc-meas th {
     background: #ef4444;
     box-shadow: 0 0 6px 2px rgba(239, 68, 68, 0.65);
 }
+
+.wdd::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
+}
+.wdd {
+    cursor: default;
+}

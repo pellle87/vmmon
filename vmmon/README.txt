@@ -391,3 +391,4 @@ v4.17.13: Dashboard status dots are always shown: grey when the service is not e
 v4.17.14: Buttons in faded (hidden/disabled) table rows are no longer faded (Show on dash and similar, on all pages).
 v4.17.15: A user icon with a menu (Profile, Log out) replaces the Log out link; Profile moved from the VM Monitor menu.
 v4.17.16: Removed the listener/receiver status boxes on the Zabbix, Traps and Syslog settings pages (the dashboard dots show it). The Syslog settings page is now settings.php?v=syslog.
+v4.17.17: Audit trail. Every change a logged-in user makes (add/delete/disable devices, alert rules, users, groups, templates, settings...) is logged with the user name in History > Server Logs, source filter "User actions (audit)".

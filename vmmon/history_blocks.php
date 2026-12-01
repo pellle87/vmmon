@@ -41,7 +41,7 @@ $names = ['' => t('Alla', 'All'), 'active' => t('Aktiva', 'Active'), 'expired' =
 <p class="mut"><small><?= t('Aktiva, utgångna och borttagna blockeringar samt avvisade förslag. Historiken sparas. Fler kolumner kan läggas till med Kolumner-knappen.', 'Active, expired and removed blocks, and rejected proposals. The history is kept. More columns can be added with the Columns button.') ?></small></p>
 <div class="stabs">
     <?php foreach ($names as $k => $n): ?>
-        <a class="btn sm<?= $fs === $k ? ' on' : '' ?>" href="history.php?v=blocks<?= $k !== '' ? '&amp;s=' . $k : '' ?>"><?= h($n) ?> (<?= (int)$cnt[$k] ?>)</a>
+        <a<?= $fs === $k ? ' class="on"' : '' ?> href="history.php?v=blocks<?= $k !== '' ? '&amp;s=' . $k : '' ?>"><?= h($n) ?> (<?= (int)$cnt[$k] ?>)</a>
     <?php endforeach; ?>
 </div>
 <table class="card"<?= tc_attr('fwhist') ?>>

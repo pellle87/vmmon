@@ -99,19 +99,14 @@ foreach (db()->query("SELECT CASE WHEN status IN ('pending','active','failed') T
 $order = $view === 'history' ? 'COALESCE(b.removed,b.created) DESC, b.id DESC' : "(b.status='pending') DESC, b.id DESC";
 $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JOIN servers s ON s.id=b.server_id LEFT JOIN alert_rules r ON r.id=b.rule_id WHERE $where ORDER BY $order LIMIT 500")->fetchAll();
 ?>
-<?php if ($view !== 'history'): ?>
-<div class="rngn">
+<p class="mut"><small><?= $view === 'local'
+    ? t('Privata adresser, skyddslistan och adresser som överskred gränsen per timme. De blockeras aldrig. Posterna sparas 30 dagar.', 'Private addresses, the whitelist and addresses over the hourly limit. They are never blocked. Entries are kept for 30 days.')
+    : t('Adresser som VM Monitor har blockerat eller föreslagit att blockera. Utgångna och borttagna blockeringar finns under Historik → Blockeringar.', 'Addresses VM Monitor has blocked or proposed to block. Expired and removed blocks are under History → Blocks.') ?></small></p>
+<div class="stabs">
     <?php foreach (['ext' => t('Externa adresser', 'External addresses'), 'local' => t('Lokala adresser (hoppade över)', 'Local addresses (skipped)')] as $k => $n): ?>
-        <a class="btn sm<?= $view === $k ? ' on' : '' ?>" href="fwblocks.php<?= $k === 'ext' ? '' : '?v=' . $k ?>"><?= h($n) ?> (<?= (int)($cnt[$k] ?? 0) ?>)</a>
+        <a<?= $view === $k ? ' class="on"' : '' ?> href="fwblocks.php<?= $k === 'ext' ? '' : '?v=' . $k ?>"><?= h($n) ?> (<?= (int)($cnt[$k] ?? 0) ?>)</a>
     <?php endforeach; ?>
 </div>
-<?php endif; ?>
-<?php if ($view === 'local'): ?>
-    <p class="mut"><small><?= t('Privata adresser, skyddslistan och adresser som överskred gränsen per timme. De blockeras aldrig. Posterna sparas 30 dagar.', 'Private addresses, the whitelist and addresses over the hourly limit. They are never blocked. Entries are kept for 30 days.') ?></small></p>
-<?php elseif ($view === 'history'): ?>
-    <p class="mut"><small><?= t('Blockeringar vars tid gått ut eller som tagits bort, samt avvisade förslag. Historiken sparas.', 'Blocks that have expired or been removed, and rejected proposals. The history is kept.') ?></small></p>
-<?php endif; ?>
-
 <table class="card">
     <tr>
         <th><?= t('Adress', 'Address') ?></th>

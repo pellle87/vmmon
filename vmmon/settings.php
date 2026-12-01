@@ -1452,9 +1452,12 @@ $NCf=notify_cfg();
 <div class="card ntp">
 <?= nt_toggle('ntfy') ?>
 <div class="inline" style="margin-top:6px"><label class="chk"><input type="checkbox" name="ntfy_pub" value="1"<?= setting('ntfy_pub','0')==='1'?' checked':'' ?>> <b><?= t('Använd ntfy.sh (publik server)','Use ntfy.sh (public server)') ?></b></label></div>
-<div class="inline" style="margin-top:6px"><?= f('Topic','ntfy_pub_topic','','text','size="36" placeholder="vmmon-a1b2c3d4e5f6a7b8" id="ntfypt"') ?><button type="button" class="btn sm" id="ntfyrnd" style="align-self:flex-end"><?= t('Slumpa topic','Random topic') ?></button><?= sf(t('Åtkomsttoken (valfritt, för reserverat topic)','Access token (optional, for a reserved topic)'),'ntfy_pub_token','size="30"') ?></div>
+<div class="inline" style="margin-top:6px"><?= f('Topic','ntfy_pub_topic','','text','size="36" placeholder="vmmon-a1b2c3d4e5f6a7b8" id="ntfypt"') ?><button type="button" class="btn sm" id="ntfyrnd" style="align-self:flex-end"><?= t('Slumpa topic','Random topic') ?></button></div>
+<div class="inline" style="margin-top:12px"><?= sf(t('Åtkomsttoken (valfritt, för reserverat topic)','Access token (optional, for a reserved topic)'),'ntfy_pub_token','size="30"') ?></div>
 <div class="inline" style="margin-top:18px"><label class="chk"><input type="checkbox" name="ntfy_own" value="1"<?= setting('ntfy_own','0')==='1'?' checked':'' ?>> <b><?= t('Använd egen ntfy-server','Use your own ntfy server') ?></b></label></div>
-<div class="inline" style="margin-top:6px"><?= f(t('Serveradress','Server address'),'ntfy_own_url','','text','placeholder="https://ntfy.example.com" size="34"') ?><?= f('Topic','ntfy_own_topic','','text','size="26" placeholder="vmmon"') ?><?= sf(t('Token eller användare:lösenord (valfritt)','Token or user:password (optional)'),'ntfy_own_token','size="30"') ?></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Serveradress','Server address'),'ntfy_own_url','','text','placeholder="https://ntfy.example.com" size="34"') ?></div>
+<div class="inline" style="margin-top:12px"><?= f('Topic','ntfy_own_topic','','text','size="26" placeholder="vmmon"') ?></div>
+<div class="inline" style="margin-top:12px"><?= sf(t('Token eller användare:lösenord (valfritt)','Token or user:password (optional)'),'ntfy_own_token','size="30"') ?></div>
 <div class="inline" style="margin-top:14px"><button type="button" class="btn sm" onclick="document.getElementById('f_tn').submit()"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
 <script>
 document.getElementById('ntfyrnd').onclick = function () {
@@ -1524,7 +1527,7 @@ try{
 }
 ?>
 <div class="card ntp">
-<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="push"><?= nt_toggle('push') ?><button class="btn sm"><?= t('Spara','Save') ?></button></form>
+<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="push"><?= str_replace('type="checkbox"','type="checkbox" onchange="this.form.submit()"',nt_toggle('push')) ?></form>
 <?php if(!is_https()): ?><p class="badt"><?= t('Sidan körs inte över HTTPS – webbläsare tillåter Web Push bara över HTTPS.','The page is not served over HTTPS – browsers only allow Web Push over HTTPS.') ?></p><?php endif; ?>
 <?php if(!$vk): ?><p class="badt"><?= t('Kunde inte skapa VAPID-nycklar (PHP-tillägget openssl saknas?).','Could not create the VAPID keys (is the PHP openssl extension missing?).') ?></p>
 <?php elseif(!$ptab): ?><p class="badt"><?= t('Tabellen push_subs saknas – kör uppdateringen (sql/4.17.sql).','The table push_subs is missing – run the update (sql/4.17.sql).') ?></p>

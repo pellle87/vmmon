@@ -65,7 +65,7 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST') {
         set_setting('fwb_max_hour', (string)max(1, min(500, (int)($_POST['max_hour'] ?? 10))));
         $_SESSION['flash'] = t('Inställningarna sparades.', 'Settings saved.');
     }
-    header('Location: fwblocks.php');
+    header('Location: fwblocks.php' . (in_array($_POST['v'] ?? '', ['local', 'history'], true) ? '?v=' . $_POST['v'] : ''));
     exit;
 }
 
@@ -82,12 +82,29 @@ exit;
 endif;
 
 $devs = fwb_devices();
-$rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JOIN servers s ON s.id=b.server_id LEFT JOIN alert_rules r ON r.id=b.rule_id ORDER BY (b.status='pending') DESC, b.id DESC LIMIT 200")->fetchAll();
+$view = in_array($_GET['v'] ?? '', ['local', 'history'], true) ? $_GET['v'] : 'ext';
+$where = [
+    'ext' => "b.status IN ('pending','active','failed')",
+    'local' => "b.status='skipped'",
+    'history' => "b.status IN ('removed','rejected')",
+][$view];
+$cnt = [];
+foreach (db()->query("SELECT CASE WHEN status IN ('pending','active','failed') THEN 'ext' WHEN status='skipped' THEN 'local' ELSE 'history' END g,COUNT(*) n FROM fw_blocks GROUP BY g") as $x) {
+    $cnt[$x['g']] = (int)$x['n'];
+}
+$order = $view === 'history' ? 'COALESCE(b.removed,b.created) DESC, b.id DESC' : "(b.status='pending') DESC, b.id DESC";
+$rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JOIN servers s ON s.id=b.server_id LEFT JOIN alert_rules r ON r.id=b.rule_id WHERE $where ORDER BY $order LIMIT 500")->fetchAll();
 ?>
-<p class="mut"><?= t(
-    'Här ser du adresser som VM Monitor har blockerat på brandväggen (eller föreslagit att blockera) efter larm om brute force och portscan. Aktivera det per larmregel under Larmregler → Trap/syslog-händelse. Blockeringar tas bort automatiskt när tiden gått ut.',
-    'This shows addresses that VM Monitor has blocked on the firewall (or proposed to block) after brute force and port scan alerts. Enable it per alert rule under Alert rules → Trap/syslog event. Blocks are removed automatically when the time runs out.'
-) ?></p>
+<div class="rngn">
+    <?php foreach (['ext' => t('Externa adresser', 'External addresses'), 'local' => t('Lokala adresser (hoppade över)', 'Local addresses (skipped)'), 'history' => t('Historik', 'History')] as $k => $n): ?>
+        <a class="btn sm<?= $view === $k ? ' on' : '' ?>" href="fwblocks.php<?= $k === 'ext' ? '' : '?v=' . $k ?>"><?= h($n) ?> (<?= (int)($cnt[$k] ?? 0) ?>)</a>
+    <?php endforeach; ?>
+</div>
+<?php if ($view === 'local'): ?>
+    <p class="mut"><small><?= t('Privata adresser, skyddslistan och adresser som överskred gränsen per timme. De blockeras aldrig. Posterna sparas 30 dagar.', 'Private addresses, the whitelist and addresses over the hourly limit. They are never blocked. Entries are kept for 30 days.') ?></small></p>
+<?php elseif ($view === 'history'): ?>
+    <p class="mut"><small><?= t('Blockeringar vars tid gått ut eller som tagits bort, samt avvisade förslag. Historiken sparas.', 'Blocks that have expired or been removed, and rejected proposals. The history is kept.') ?></small></p>
+<?php endif; ?>
 
 <table class="card">
     <tr>
@@ -96,7 +113,7 @@ $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JO
         <th><?= t('Brandvägg', 'Firewall') ?></th>
         <th><?= t('Orsak', 'Reason') ?></th>
         <th><?= t('Skapad', 'Created') ?></th>
-        <th><?= t('Går ut', 'Expires') ?></th>
+        <th><?= $view === 'history' ? t('Borttagen', 'Removed') : t('Går ut', 'Expires') ?></th>
         <th></th>
     </tr>
     <?php
@@ -110,7 +127,7 @@ $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JO
             <td><?= h($b['dev'] ?? '–') ?></td>
             <td><?= h($b['reason'] ?? '') ?><?= $b['rname'] ? '<br><small class="mut">' . h($b['rname']) . '</small>' : '' ?></td>
             <td><?= h($b['created']) ?></td>
-            <td><?= $b['status'] === 'active' ? ($b['expires'] ? h($b['expires']) : t('Permanent', 'Permanent')) : '–' ?></td>
+            <td><?= $view === 'history' ? h($b['removed'] ?: '–') : ($b['status'] === 'active' ? ($b['expires'] ? h($b['expires']) : t('Permanent', 'Permanent')) : '–') ?></td>
             <td class="inline">
                 <?php if ($adm): ?>
                     <?php if ($b['status'] === 'pending'): ?>
@@ -126,7 +143,7 @@ $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JO
         </tr>
     <?php endforeach; ?>
     <?php if (!$rows): ?>
-        <tr><td colspan="7" class="mut"><?= t('Inga blockeringar ännu.', 'No blocks yet.') ?></td></tr>
+        <tr><td colspan="7" class="mut"><?= t('Inga poster.', 'No entries.') ?></td></tr>
     <?php endif; ?>
 </table>
 

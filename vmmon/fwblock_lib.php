@@ -264,6 +264,11 @@ function fwb_expire()
     foreach ($rows as $id) {
         fwb_remove((int)$id, 'expired');
     }
+    // Skipped addresses (private, whitelisted) are only noise: kept for 30 days. Removed blocks stay as history.
+    try {
+        db()->query("DELETE FROM fw_blocks WHERE status='skipped' AND created<NOW()-INTERVAL 30 DAY");
+    } catch (Throwable $e) {
+    }
 }
 
 // ---- Vendors ------------------------------------------------------------------------------------------------------

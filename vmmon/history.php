@@ -3,9 +3,13 @@ require 'config.php';
 require 'lib.php';
 need_login();
 track_user();
-$v=in_array($_GET['v']??'',['svc','srv','evt','log','blocks','logs','export'])?$_GET['v']:'alerts';
+$v=in_array($_GET['v']??'',['svc','srv','evt','log','blocks','logs','audit','export'])?$_GET['v']:'alerts';
 if($v==='logs'){
     require __DIR__.'/logs.php';
+    exit;
+}
+if($v==='audit'){
+    require __DIR__.'/audit_page.php';
     exit;
 }
 if($v==='export'){

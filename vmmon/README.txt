@@ -393,3 +393,4 @@ v4.17.15: A user icon with a menu (Profile, Log out) replaces the Log out link; 
 v4.17.16: Removed the listener/receiver status boxes on the Zabbix, Traps and Syslog settings pages (the dashboard dots show it). The Syslog settings page is now settings.php?v=syslog.
 v4.17.17: Audit trail. Every change a logged-in user makes (add/delete/disable devices, alert rules, users, groups, templates, settings...) is logged with the user name in History > Server Logs, source filter "User actions (audit)".
 v4.17.18: The audit log shows what a settings change was (name: old -> new). Secrets are logged only as changed.
+v4.17.19: New History > Audit page (who added, changed, disabled or deleted what, and when; filter by user, type, text and date). Devices, alert rules, templates, users and groups are logged field by field (before -> after, created, deleted). The audit lines are no longer shown in Server Logs.

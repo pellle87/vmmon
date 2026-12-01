@@ -20,7 +20,7 @@ function audit_begin()
     register_shutdown_function('audit_end');
 }
 
-// The object the request is about: [table label, id, name] (name as it is before the request is handled)
+// The object the request is about: [label, id, name, table, row before, highest id before]
 function audit_lookup($script)
 {
     $dev = ['servers.php' => 'Server', 'server.php' => 'Server', 'network.php' => 'Network device', 'netdev.php' => 'Network device', 'hosts.php' => 'Virtualization host', 'host.php' => 'Virtualization host', 'storage.php' => 'Storage device', 'bmc.php' => 'BMC', 'services.php' => 'Service'];
@@ -36,20 +36,90 @@ function audit_lookup($script)
         return null;
     }
     [$label, $tbl, $col, $keys] = $map[$script];
+    $max = 0;
+    try {
+        $max = (int)db()->query("SELECT COALESCE(MAX(id),0) FROM $tbl")->fetchColumn();
+    } catch (Throwable $e) {
+    }
     foreach ($keys as $k) {
         $id = (int)($_POST[$k] ?? ($_GET[$k] ?? 0));
         if ($id > 0) {
-            $name = '';
-            try {
-                $q = db()->prepare("SELECT $col FROM $tbl WHERE id=?");
-                $q->execute([$id]);
-                $name = (string)$q->fetchColumn();
-            } catch (Throwable $e) {
-            }
-            return [$label, $id, $name];
+            $row = audit_row($tbl, $id);
+            return [$label, $id, (string)($row[$col] ?? ''), $tbl, $row, $max];
         }
     }
-    return [$label, 0, ''];
+    return [$label, 0, '', $tbl, null, $max];
+}
+
+function audit_row($tbl, $id)
+{
+    try {
+        $q = db()->prepare("SELECT * FROM $tbl WHERE id=?");
+        $q->execute([$id]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+// Columns that change by themselves (polling, state, counters) are not a user's change; secrets are never shown
+function audit_col_noise($c)
+{
+    return (bool)preg_match('/(last|poll|beat|_ts$|^ts$|state|status|uptime|cpu|mem|disk|load|rx|tx|ping|seen|checked|updated|result|latency|ms$|cache|sort|pos$|^id$|created|since|started|firing|hash|salt|totp|session|login)/i', $c);
+}
+
+function audit_col_secret($c)
+{
+    return (bool)preg_match('/(pass|secret|token|key|community|auth|priv|hash|totp|conn)/i', $c);
+}
+
+function audit_fields($row, $max = 10)
+{
+    $o = [];
+    foreach ($row as $c => $v) {
+        if (count($o) >= $max) {
+            break;
+        }
+        if ($v === null || $v === '' || audit_col_noise($c) || audit_col_secret($c)) {
+            continue;
+        }
+        $o[] = $c . '=' . mb_substr((string)$v, 0, 40);
+    }
+    return implode(' ', $o);
+}
+
+// What happened to the object: created / deleted / field changes
+function audit_object_result($obj, $a)
+{
+    [$label, $id, $name, $tbl, $before, $max] = $obj;
+    $out = [];
+    if ($id > 0) {
+        $after = audit_row($tbl, $id);
+        if ($before && !$after) {
+            $out[] = 'DELETED ' . ($name !== '' ? '"' . $name . '"' : '#' . $id) . ' (' . audit_fields($before) . ')';
+        } elseif ($before && $after) {
+            foreach ($after as $c => $v) {
+                if (audit_col_noise($c) || !array_key_exists($c, $before)) {
+                    continue;
+                }
+                if ((string)$before[$c] === (string)$v) {
+                    continue;
+                }
+                $out[] = audit_col_secret($c) ? $c . ': (secret changed)' : $c . ': ' . audit_val($before[$c]) . ' → ' . audit_val($v);
+            }
+        }
+    }
+    try {
+        $q = db()->prepare("SELECT * FROM $tbl WHERE id>? ORDER BY id LIMIT 5");
+        $q->execute([$max]);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $nm = (string)($r['name'] ?? $r['username'] ?? '');
+            $out[] = 'CREATED ' . $label . ' ' . ($nm !== '' ? '"' . $nm . '" ' : '') . '(id ' . $r['id'] . ': ' . audit_fields($r) . ')';
+        }
+    } catch (Throwable $e) {
+    }
+    return $out;
 }
 
 // Called by set_setting() during a request by a logged-in user: remembers what a setting was and what it became
@@ -86,9 +156,11 @@ function audit_end()
     $a = (string)($_POST['a'] ?? '');
     $script = $A['script'];
     $what = $script;
+    $objRes = [];
     if (!empty($A['obj'])) {
         [$label, $id, $name] = $A['obj'];
         $what = $label . ($name !== '' ? ' "' . $name . '"' : '') . ($id ? ' (id ' . $id . ')' : '');
+        $objRes = audit_object_result($A['obj'], $a);
     }
     // visible, non-secret details of the request
     $det = [];
@@ -105,6 +177,9 @@ function audit_end()
         $ch[] = $k . ': ' . ($sec ? '(secret changed)' : audit_val($o) . ' → ' . audit_val($n));
     }
     $msg = ($a !== '' ? $a : 'save') . ': ' . $what . ' [' . $script . ']' . ($det ? ' ' . implode(' ', $det) : '');
+    if ($objRes) {
+        $msg .= ' | ' . implode('; ', $objRes);
+    }
     if ($ch) {
         $msg .= ' | changed: ' . implode('; ', $ch);
     } elseif ($script === 'settings.php' && !isset($_POST['ajax'])) {

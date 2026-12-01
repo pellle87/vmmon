@@ -3,6 +3,7 @@
 require_once __DIR__ . '/fwapi_lib.php';
 require_once __DIR__ . '/fwblock_lib.php';
 require_once __DIR__ . '/nscp_lib.php';
+require_once __DIR__ . '/push_lib.php';
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }
@@ -323,7 +324,7 @@ function settings_tabs($v){
     echo '</div>';
 }
 function notify_cfg(){
-    return ['email'=>trim((string)setting('smtp_host',''))!=='','tg'=>trim((string)secret('tg_token'))!==''&&trim((string)setting('tg_chat',''))!=='','wh'=>trim((string)setting('wh_url',''))!=='','sms'=>trim((string)setting('sms_url',''))!==''&&trim((string)setting('sms_to',''))!=='','signal'=>trim((string)setting('signal_url',''))!==''&&trim((string)setting('signal_from',''))!==''&&trim((string)setting('signal_to',''))!==''];
+    return ['email'=>trim((string)setting('smtp_host',''))!=='','tg'=>trim((string)secret('tg_token'))!==''&&trim((string)setting('tg_chat',''))!=='','wh'=>trim((string)setting('wh_url',''))!=='','sms'=>trim((string)setting('sms_url',''))!==''&&trim((string)setting('sms_to',''))!=='','signal'=>trim((string)setting('signal_url',''))!==''&&trim((string)setting('signal_from',''))!==''&&trim((string)setting('signal_to',''))!=='','ntfy'=>(function_exists('ntfy_targets')&&count(ntfy_targets())>0),'push'=>push_has_subs()];
 }
 function wh_send($payload,$text){
     $url=trim(setting('wh_url',''));
@@ -2701,6 +2702,14 @@ function alert_fire($r,$s,$ev,$info,$cx=[]){
     if(!empty($r['notify_signal'])){
         $e=signal_send(($ev==='ok'?'OK ':'').$subj."\n".($ev==='ok'?($since?t('Startade ','Started ').$since:''):$tm.$info));
         $res[]='Signal: '.($e?:'OK');
+    }
+    if(!empty($r['notify_ntfy'])){
+        $e=ntfy_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim($tm.$info),$ev);
+        $res[]='ntfy: '.($e?:'OK');
+    }
+    if(!empty($r['notify_push'])){
+        $e=push_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim(str_replace("\n",' · ',$tm.$info)),$ev);
+        $res[]='Push: '.($e?:'OK');
     }
     if(!empty($r['notify_sms'])){
         $e=sms_send($smsT!==null?$smsT:(($ev==='ok'?'OK ':'').$subj.($ev==='ok'?'':' – '.str_replace("\n",' ',$tm.$info))));
@@ -5388,6 +5397,14 @@ function upd_notify($tag){
     if(setting('upd_n_sms','0')==='1'){
         $e=sms_send($subj);
         $res[]='SMS: '.($e?:'OK');
+    }
+    if(setting('upd_n_ntfy','0')==='1'){
+        $e=ntfy_send($subj,$body,'repeat');
+        $res[]='ntfy: '.($e?:'OK');
+    }
+    if(setting('upd_n_push','0')==='1'){
+        $e=push_send($subj,str_replace("\n",' · ',$body),'repeat');
+        $res[]='Push: '.($e?:'OK');
     }
     $bad=array_filter($res,fn($x)=>!preg_match('/: OK$/',$x));
     applog($bad?'error':'info','notify','update '.$tag.': '.($res?implode(', ',$res):'no channel selected'));

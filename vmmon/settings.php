@@ -167,44 +167,74 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=$_SESSION['flash']??t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='save_notif'){
-        $back='notifications';
-        foreach(['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts','tg_chat','tg_thread','wh_url','wh_header','sms_url','sms_from','sms_to','sms_user','sms_header','sms_body','signal_url','signal_from','signal_to','signal_header'] as $k) set_setting($k,trim($_POST[$k]??''));
-        set_setting('smtp_port',(int)(($_POST['smtp_port']??'')?:25));
-        set_setting('smtp_sec',in_array($_POST['smtp_sec']??'',['none','tls','ssl'])?$_POST['smtp_sec']:'none');
-        set_setting('wh_format',in_array($_POST['wh_format']??'',['json','slack','discord'])?$_POST['wh_format']:'json');
-        save_secret('smtp_pass');
-        save_secret('tg_token');
-        save_secret('wh_secret');
-        save_secret('sms_pass');
-        save_secret('sms_secret');
-        save_secret('signal_secret');
-        set_setting('sms_method',($_POST['sms_method']??'')==='GET'?'GET':'POST');
-        set_setting('sms_format',($_POST['sms_format']??'')==='json'?'json':'form');
-        set_setting('sms_max',max(40,min(1000,(int)(($_POST['sms_max']??'')?:300))));
+        $sect=in_array($_POST['sect']??'',['email','tg','wh','signal','sms','ntfy'],true)?$_POST['sect']:'email';
+        $back='notifications&n='.$sect;
+        $KEYS=['email'=>['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts'],'tg'=>['tg_chat','tg_thread'],'wh'=>['wh_url','wh_header'],'sms'=>['sms_url','sms_from','sms_to','sms_user','sms_header','sms_body'],'signal'=>['signal_url','signal_from','signal_to','signal_header'],'ntfy'=>['ntfy_pub_topic','ntfy_own_url','ntfy_own_topic']];
+        foreach($KEYS[$sect] as $k) set_setting($k,trim($_POST[$k]??''));
+        if($sect==='email'){
+            set_setting('smtp_port',(int)(($_POST['smtp_port']??'')?:25));
+            set_setting('smtp_sec',in_array($_POST['smtp_sec']??'',['none','tls','ssl'])?$_POST['smtp_sec']:'none');
+            save_secret('smtp_pass');
+        }
+        if($sect==='tg') save_secret('tg_token');
+        if($sect==='wh'){
+            set_setting('wh_format',in_array($_POST['wh_format']??'',['json','slack','discord'])?$_POST['wh_format']:'json');
+            save_secret('wh_secret');
+        }
+        if($sect==='signal') save_secret('signal_secret');
+        if($sect==='sms'){
+            save_secret('sms_pass');
+            save_secret('sms_secret');
+            set_setting('sms_method',($_POST['sms_method']??'')==='GET'?'GET':'POST');
+            set_setting('sms_format',($_POST['sms_format']??'')==='json'?'json':'form');
+            set_setting('sms_max',max(40,min(1000,(int)(($_POST['sms_max']??'')?:300))));
+        }
+        if($sect==='ntfy'){
+            set_setting('ntfy_pub',!empty($_POST['ntfy_pub'])?'1':'0');
+            set_setting('ntfy_own',!empty($_POST['ntfy_own'])?'1':'0');
+            set_setting('ntfy_own_url',rtrim(trim((string)($_POST['ntfy_own_url']??'')),'/'));
+            save_secret('ntfy_pub_token');
+            save_secret('ntfy_own_token');
+        }
         $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='test'){
-        $back='notifications';
+        $back='notifications&n=email';
         $e=send_mail($_POST['to']??'','VM Monitor test',t('Testmail från VM Monitor.','Test mail from VM Monitor.'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Mailet skickades.','Mail sent.');
     }
     if($a==='test_tg'){
-        $back='notifications';
+        $back='notifications&n=tg';
         $e=tg_send('✅ VM Monitor – '.t('testmeddelande','test message'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Meddelandet skickades.','Message sent.');
     }
     if($a==='test_wh'){
-        $back='notifications';
+        $back='notifications&n=wh';
         $e=wh_send(['event'=>'test','subject'=>'VM Monitor test','message'=>'Test','time'=>date('c')],'✅ VM Monitor – '.t('testmeddelande','test message'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Webhook-anropet lyckades.','Webhook call succeeded.');
     }
     if($a==='test_signal'){
-        $back='notifications';
+        $back='notifications&n=signal';
         $e=signal_send('✅ VM Monitor – '.t('testmeddelande','test message'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Signal-meddelandet skickades.','Signal message sent.');
     }
+    if($a==='test_ntfy'){
+        $back='notifications&n=ntfy';
+        $e=ntfy_send('VM Monitor','✅ '.t('testmeddelande','test message'),'ok');
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Meddelandet skickades.','Message sent.');
+    }
+    if($a==='test_push'){
+        $back='notifications&n=push';
+        $e=push_send('VM Monitor','✅ '.t('testmeddelande','test message'),'ok');
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Meddelandet skickades till de registrerade enheterna.','Message sent to the registered devices.');
+    }
+    if($a==='push_del'){
+        $back='notifications&n=push';
+        db()->prepare('DELETE FROM push_subs WHERE id=?')->execute([(int)($_POST['id']??0)]);
+        $_SESSION['flash']=t('Enheten togs bort.','Device removed.');
+    }
     if($a==='test_sms'){
-        $back='notifications';
+        $back='notifications&n=sms';
         $e=sms_send('VM Monitor: '.t('testmeddelande','test message'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('SMS-anropet lyckades.','SMS call succeeded.');
     }
@@ -336,6 +366,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if($a==='test_tg') applog($e?'error':'info','notify','Telegram test: '.($e?:'OK'));
     if($a==='test_wh') applog($e?'error':'info','notify','Webhook test: '.($e?:'OK'));
     if($a==='test_sms') applog($e?'error':'info','notify','SMS test: '.($e?:'OK'));
+    if($a==='test_ntfy') applog($e?'error':'info','notify','ntfy test: '.($e?:'OK'));
+    if($a==='test_push') applog($e?'error':'info','notify','Push test: '.($e?:'OK'));
     header('Location: settings.php?v='.$back);
     exit;
 }
@@ -1340,29 +1372,73 @@ curl -H "Authorization: Bearer TOKEN" "<?= h($bu) ?>?r=series&amp;metric=cpu&amp
 <p><b>Grafana (Infinity / JSON API):</b> <?= t('URL','URL') ?> <code><?= h($bu) ?>?r=series&amp;metric=cpu&amp;device=1&amp;from=${__from}&amp;to=${__to}</code>, <?= t('rubrik','header') ?> <code>Authorization: Bearer TOKEN</code>, <?= t('rows-root','rows root') ?> <code>points</code> (<?= t('kolumner','columns') ?> <code>ts</code>/<code>value</code>).</p>
 <p class="mut"><?= t('Endpoints: r=devices, device&id=N, checks, interfaces, alerts, rules, events, alert_log, series, metrics. Se r= utan värde för en lista.','Endpoints: r=devices, device&id=N, checks, interfaces, alerts, rules, events, alert_log, series, metrics. Call without r= for a list.') ?></p>
 <?php else: ?>
-<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif">
-<div class="card"><h3 style="margin-top:0"><?= t('Notifieringsinställningar','Notification settings') ?></h3>
-<h4 class="sh"><?= t('E-post (SMTP)','Email (SMTP)') ?></h4>
+<?php
+$NS=['email'=>t('E-post','Email'),'tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS','ntfy'=>'ntfy','push'=>'Web Push'];
+$n=isset($NS[$_GET['n']??''])?$_GET['n']:'email';
+$NCf=notify_cfg();
+?>
+<p class="mut"><small><?= t('Välj hur larm ska skickas. Varje sätt har sin egen flik. En grön prick betyder att sättet är konfigurerat. Vilka sätt en larmregel använder väljer du på själva regeln under Larm.','Choose how alerts are sent. Each method has its own tab. A green dot means the method is configured. Which methods a rule uses is chosen on the rule itself under Alerts.') ?></small></p>
+<div class="stabs">
+<?php foreach($NS as $k=>$nm): ?><a<?= $n===$k?' class="on"':'' ?> href="settings.php?v=notifications&amp;n=<?= $k ?>"><?= h($nm) ?><?= !empty($NCf[$k])?' <span class="ndot"></span>':'' ?></a>
+<?php endforeach; ?>
+</div>
+<?php if($n==='email'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="email">
+<div class="card ntp">
 <div class="inline"><?= f(t('SMTP-server','SMTP server'),'smtp_host','','text','placeholder="smtp.exempel.se"') ?><?= f('Port','smtp_port','587','number') ?>
 <label class="f"><?= t('Kryptering','Encryption') ?><?= opts('smtp_sec',['none'=>t('Ingen','None'),'tls'=>'STARTTLS (587)','ssl'=>'SSL/TLS (465)'],setting('smtp_sec','none')) ?></label>
 <?= f(t('Användarnamn (tomt = ingen inloggning)','Username (empty = no login)'),'smtp_user','') ?><?= sf(t('Lösenord','Password'),'smtp_pass') ?>
 <?= f(t('Avsändaradress','Sender address'),'smtp_from','','email') ?><?= f(t('Avsändarnamn','Sender name'),'smtp_from_name','VM Monitor') ?>
 <label class="f" style="min-width:340px"><?= t('Larmkontakter (e-post, flera: komma eller ny rad)','Alarm contacts (email, several: comma or new line)') ?><textarea name="alarm_contacts" rows="2" cols="44" placeholder="a@exempel.se, b@exempel.se"><?= h(setting('alarm_contacts','')) ?></textarea></label></div>
 <div class="inline" style="margin-top:10px"><input form="f_tm" type="email" name="to" required placeholder="<?= t('Skicka testmail till…','Send test mail to…') ?>"><button form="f_tm" class="btn sm"><?= t('Skicka testmail','Send test mail') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
-<h4 class="sh">Telegram</h4>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='tg'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="tg">
+<div class="card ntp">
 <div class="inline"><?= sf(t('Bot-token','Bot token'),'tg_token','size="40"') ?><?= f(t('Chat-ID (flera: komma)','Chat ID (several: comma)'),'tg_chat','','text','placeholder="-1001234567890" size="30"') ?><?= f(t('Tråd-ID (valfritt, för forum-ämnen)','Thread ID (optional, for forum topics)'),'tg_thread','') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tt" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
-<h4 class="sh">Webhook</h4>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='wh'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="wh">
+<div class="card ntp">
 <div class="inline"><?= f('URL','wh_url','','text','placeholder="https://…" size="50"') ?>
 <label class="f"><?= t('Format','Format') ?><?= opts('wh_format',['json'=>t('Generisk JSON','Generic JSON'),'slack'=>'Slack / Teams ({"text"})','discord'=>'Discord ({"content"})'],setting('wh_format','json')) ?></label>
 <?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde / hemlighet','Header value / secret'),'wh_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tw" class="btn sm"><?= t('Skicka testanrop','Send test call') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
-<h4 class="sh">Signal</h4>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='signal'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="signal">
+<div class="card ntp">
 <p class="mut"><?= t('Signal har inget officiellt API. Detta kräver en egen <a href="https://github.com/bbernhard/signal-cli-rest-api" target="_blank" rel="noopener">signal-cli-rest-api</a> (Docker) där ett nummer är registrerat eller länkat. Ange dess adress, avsändarnumret och mottagare (E.164, t.ex. +46701234567).','Signal has no official API. This needs your own <a href="https://github.com/bbernhard/signal-cli-rest-api" target="_blank" rel="noopener">signal-cli-rest-api</a> (Docker) with a registered or linked number. Enter its address, the sender number and recipients (E.164, e.g. +46701234567).') ?></p>
 <div class="inline"><?= f(t('API-adress','API address'),'signal_url','','text','placeholder="http://localhost:8080" size="34"') ?><?= f(t('Avsändarnummer','Sender number'),'signal_from','','text','placeholder="+46701234567"') ?><?= f(t('Mottagare (flera: komma)','Recipients (several: comma)'),'signal_to','','text','placeholder="+46709876543" size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'signal_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'signal_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tsg" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
-<h4 class="sh">SMS (REST-API)</h4>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='ntfy'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="ntfy">
+<div class="card ntp">
+<p class="mut"><?= t('ntfy skickar notiser till en app på iPhone och Android (appen heter ntfy). Installera appen och prenumerera på ditt topic. Du kan använda den publika servern ntfy.sh, din egen server, eller båda. På ntfy.sh är topic-namnet det enda skyddet, så välj ett långt slumpmässigt namn.','ntfy sends notifications to an app on iPhone and Android (the app is called ntfy). Install the app and subscribe to your topic. You can use the public server ntfy.sh, your own server, or both. On ntfy.sh the topic name is the only protection, so choose a long random name.') ?></p>
+<div class="inline" style="margin-top:6px"><label class="chk"><input type="checkbox" name="ntfy_pub" value="1"<?= setting('ntfy_pub','0')==='1'?' checked':'' ?>> <b><?= t('Använd ntfy.sh (publik server)','Use ntfy.sh (public server)') ?></b></label></div>
+<div class="inline" style="margin-top:6px"><?= f('Topic','ntfy_pub_topic','','text','size="36" placeholder="vmmon-a1b2c3d4e5f6a7b8" id="ntfypt"') ?><button type="button" class="btn sm" id="ntfyrnd" style="align-self:flex-end"><?= t('Slumpa topic','Random topic') ?></button><?= sf(t('Åtkomsttoken (valfritt, för reserverat topic)','Access token (optional, for a reserved topic)'),'ntfy_pub_token','size="30"') ?></div>
+<div class="inline" style="margin-top:18px"><label class="chk"><input type="checkbox" name="ntfy_own" value="1"<?= setting('ntfy_own','0')==='1'?' checked':'' ?>> <b><?= t('Använd egen ntfy-server','Use your own ntfy server') ?></b></label></div>
+<div class="inline" style="margin-top:6px"><?= f(t('Serveradress','Server address'),'ntfy_own_url','','text','placeholder="https://ntfy.example.com" size="34"') ?><?= f('Topic','ntfy_own_topic','','text','size="26" placeholder="vmmon"') ?><?= sf(t('Token eller användare:lösenord (valfritt)','Token or user:password (optional)'),'ntfy_own_token','size="30"') ?></div>
+<div class="inline" style="margin-top:14px"><button type="button" class="btn sm" onclick="document.getElementById('f_tn').submit()"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<script>
+document.getElementById('ntfyrnd').onclick = function () {
+    var a = new Uint8Array(8);
+    crypto.getRandomValues(a);
+    document.getElementById('ntfypt').value = 'vmmon-' + Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+};
+</script>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='sms'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="sms">
+<div class="card ntp">
 <p class="mut"><?= t('Fungerar med de flesta SMS-leverantörer som har ett HTTP-API (46elks, Twilio, Sinch, Telnyx m.fl.). Skriv in leverantörens URL och en meddelandemall med {to}, {from} och {message}. Kom ihåg att SMS kostar per meddelande – använd det bara för kritiska larm.','Works with most SMS providers that have an HTTP API (46elks, Twilio, Sinch, Telnyx, etc.). Enter the provider URL and a body template using {to}, {from} and {message}. Remember that SMS costs per message – use it for critical alerts only.') ?></p>
 <div class="inline"><label class="f"><?= t('Mall (fyller i fälten nedan)','Preset (fills the fields below)') ?><select id="smsp"><option value="">–</option><option value="46elks">46elks</option><option value="twilio">Twilio</option><option value="generic">JSON-API (Bearer)</option></select></label>
 <?= f('URL','sms_url','','text','placeholder="https://api.46elks.com/a1/sms" size="46"') ?>
@@ -1405,13 +1481,43 @@ curl -H "Authorization: Bearer TOKEN" "<?= h($bu) ?>?r=series&amp;metric=cpu&amp
             );
     };
 })();
-</script></div>
-<button class="btn"><?= t('Spara','Save') ?></button></form>
+</script>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='push'):
+$vk=vapid_keys();
+try{
+    $pdv=db()->query('SELECT p.*,u.username FROM push_subs p LEFT JOIN users u ON u.id=p.user_id ORDER BY p.id')->fetchAll();
+    $ptab=true;
+}catch(Throwable $e){
+    $pdv=[];
+    $ptab=false;
+}
+?>
+<div class="card ntp">
+<p class="mut"><?= t('Web Push skickar notiser direkt till telefonens eller datorns webbläsare, utan någon app från en app-butik. Aktivera det på varje enhet där du vill ha notiserna. På Android fungerar det i Chrome. På iPhone/iPad (iOS 16.4 eller senare) måste sidan först läggas på hemskärmen (Dela → Lägg till på hemskärmen) och öppnas därifrån. Kräver HTTPS.','Web Push sends notifications straight to the browser on your phone or computer, without an app from an app store. Enable it on each device where you want the notifications. On Android it works in Chrome. On iPhone/iPad (iOS 16.4 or later) the page must first be added to the home screen (Share → Add to Home Screen) and opened from there. Requires HTTPS.') ?></p>
+<?php if(!is_https()): ?><p class="badt"><?= t('Sidan körs inte över HTTPS – webbläsare tillåter Web Push bara över HTTPS.','The page is not served over HTTPS – browsers only allow Web Push over HTTPS.') ?></p><?php endif; ?>
+<?php if(!$vk): ?><p class="badt"><?= t('Kunde inte skapa VAPID-nycklar (PHP-tillägget openssl saknas?).','Could not create the VAPID keys (is the PHP openssl extension missing?).') ?></p>
+<?php elseif(!$ptab): ?><p class="badt"><?= t('Tabellen push_subs saknas – kör uppdateringen (sql/4.17.sql).','The table push_subs is missing – run the update (sql/4.17.sql).') ?></p>
+<?php else: ?>
+<div id="pushbox" class="inline" style="margin-top:10px"><label class="f"><?= t('Enhetens namn','Device name') ?><input class="plabel" maxlength="100" placeholder="<?= h(t('t.ex. Pelles iPhone','e.g. My iPhone')) ?>"></label>
+<button type="button" class="btn go pon" style="align-self:flex-end"><?= t('Aktivera på den här enheten','Enable on this device') ?></button><button type="button" class="btn warn poff" style="align-self:flex-end" hidden><?= t('Stäng av på den här enheten','Disable on this device') ?></button><span class="pmsg mut" style="align-self:center"></span></div>
+<script>window.PUSHCFG = { key: <?= json_encode($vk[1]) ?>, t: <?= json_encode(csrf()) ?> };</script><script src="assets/push.js"></script>
+<h4 class="sh"><?= t('Registrerade enheter','Registered devices') ?></h4>
+<table class="card"><tr><th><?= t('Enhet','Device') ?></th><th><?= t('Användare','User') ?></th><th><?= t('Registrerad','Registered') ?></th><th><?= t('Senast levererad','Last delivered') ?></th><th><?= t('Senaste fel','Last error') ?></th><th></th></tr>
+<?php foreach($pdv as $d): ?><tr><td><b><?= h($d['label']?:'#'.$d['id']) ?></b></td><td><?= h($d['username']??'–') ?></td><td><?= h($d['created']) ?></td><td><?= h($d['last_ok']?:'–') ?></td><td class="<?= $d['last_err']?'badt':'' ?>"><?= h($d['last_err']?:'–') ?></td><td class="inline"><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="push_del"><input type="hidden" name="id" value="<?= (int)$d['id'] ?>"><button class="btn sm danger"><?= t('Ta bort','Remove') ?></button></form></td></tr><?php endforeach; ?>
+<?php if(!$pdv): ?><tr><td colspan="6" class="mut"><?= t('Inga enheter är registrerade ännu.','No devices are registered yet.') ?></td></tr><?php endif; ?></table>
+<div class="inline" style="margin-top:12px"><button type="button" class="btn sm" onclick="document.getElementById('f_tpush').submit()" <?= $pdv?'':'disabled' ?>><?= t('Skicka testnotis till alla enheter','Send a test notification to all devices') ?></button></div>
+<?php endif; ?>
+</div>
+<?php endif; ?>
 <form id="f_tm" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test"></form>
 <form id="f_tt" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_tg"></form>
 <form id="f_tw" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_wh"></form>
 <form id="f_tsg" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_signal"></form>
 <form id="f_ts" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_sms"></form>
+<form id="f_tn" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_ntfy"></form>
+<form id="f_tpush" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_push"></form>
 <?php endif; ?>
 <script>
 document.querySelectorAll('form input:not([type=hidden]):not([type=checkbox]),form select').forEach(function (i) {

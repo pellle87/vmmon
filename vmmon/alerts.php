@@ -94,6 +94,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $nw=!empty($_POST['n_wh'])?1:0;
         $ns=!empty($_POST['n_sms'])?1:0;
         $ng=!empty($_POST['n_signal'])?1:0;
+        $nn=!empty($_POST['n_ntfy'])?1:0;
+        $np=!empty($_POST['n_push'])?1:0;
         $tg=[];
         $net=strpos($m,'net_')===0;
         $mode=$_POST['mode_'.picker_of($m)]??'all';
@@ -113,7 +115,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             }
             if(strpos($m,'hv_vm_')===0) foreach((array)($_POST['tv']??[]) as $x) if(preg_match('/^\d+:.+$/',(string)$x)) $tg[]=['v'=>(string)$x];
         }
-        if(!isset($M[$m])||(!$ne&&!$nt&&!$nw&&!$ns&&!$ng)){
+        if(!isset($M[$m])||(!$ne&&!$nt&&!$nw&&!$ns&&!$ng&&!$nn&&!$np)){
             $_SESSION['flash']=t('Ogiltig regel – välj minst en kanal (e-post, Telegram eller webhook).','Invalid rule – select at least one channel (email, Telegram or webhook).');
         }
         elseif(in_array($mode,['sel','grp'],true)&&!$tg){
@@ -140,10 +142,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 header('Location: alerts.php'.($rid?'?edit='.$rid:''));
                 exit;
             }
-            $v=[$m,(float)($_POST['threshold']??0),($m==='log_event'?0:max(0,(int)($_POST['minutes']??0))),max(0,(int)($_POST['repeat_min']??0)),'',null,'',$ne,$nt,$nw,$ns,$ng,$tg?json_encode($tg):null,$m==='log_event'?$lg:($zk?implode(',',$zk):null),$s247,$s247?'1234567':$sd,$s247?'00:00:00':$sf,$s247?'23:59:00':$st];
-            if($rid) db()->prepare('UPDATE alert_rules SET metric=?,threshold=?,minutes=?,repeat_min=?,emails=?,server_id=?,iface=?,notify_email=?,notify_tg=?,notify_wh=?,notify_sms=?,notify_signal=?,targets=?,kinds=?,s_247=?,s_days=?,s_from=?,s_to=? WHERE id=?')->execute(array_merge($v,[$rid]));
+            $v=[$m,(float)($_POST['threshold']??0),($m==='log_event'?0:max(0,(int)($_POST['minutes']??0))),max(0,(int)($_POST['repeat_min']??0)),'',null,'',$ne,$nt,$nw,$ns,$ng,$nn,$np,$tg?json_encode($tg):null,$m==='log_event'?$lg:($zk?implode(',',$zk):null),$s247,$s247?'1234567':$sd,$s247?'00:00:00':$sf,$s247?'23:59:00':$st];
+            if($rid) db()->prepare('UPDATE alert_rules SET metric=?,threshold=?,minutes=?,repeat_min=?,emails=?,server_id=?,iface=?,notify_email=?,notify_tg=?,notify_wh=?,notify_sms=?,notify_signal=?,notify_ntfy=?,notify_push=?,targets=?,kinds=?,s_247=?,s_days=?,s_from=?,s_to=? WHERE id=?')->execute(array_merge($v,[$rid]));
             else {
-                db()->prepare('INSERT INTO alert_rules(metric,threshold,minutes,repeat_min,emails,server_id,iface,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,targets,kinds,s_247,s_days,s_from,s_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($v);
+                db()->prepare('INSERT INTO alert_rules(metric,threshold,minutes,repeat_min,emails,server_id,iface,notify_email,notify_tg,notify_wh,notify_sms,notify_signal,notify_ntfy,notify_push,targets,kinds,s_247,s_days,s_from,s_to) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute($v);
                 $rid=(int)db()->lastInsertId();
             }
             if($rid){
@@ -554,7 +556,7 @@ $SV=sev_names();
 <div class="f"><?= t('Skicka via','Send via') ?><div class="chk"><?php
 $NC=notify_cfg();
 $any=false;
-foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Telegram',0],'wh'=>['notify_wh','Webhook',0],'sms'=>['notify_sms','SMS',0],'signal'=>['notify_signal','Signal',0]] as $nk=>[$col,$lab,$def]){
+foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Telegram',0],'wh'=>['notify_wh','Webhook',0],'sms'=>['notify_sms','SMS',0],'signal'=>['notify_signal','Signal',0],'ntfy'=>['notify_ntfy','ntfy',0],'push'=>['notify_push','Web Push',0]] as $nk=>[$col,$lab,$def]){
     $on=(bool)($ed[$col]??($NC[$nk]?$def:0));
     if(!$NC[$nk]&&!$on) continue;
     $any=true;
@@ -778,7 +780,7 @@ $th=rtrim(rtrim(number_format((float)$r['threshold'],2,'.',''),'0'),'.');
 $gl=preg_replace('/\s+(över|above)(\s*\(.*\))?$/u','',$M[$r['metric']]??$r['metric']);
 if(trim((string)($r['name']??''))!==''):
 ?><b><?= h($r['name']) ?></b> <small class="mut"><?= h($gl) ?></small><?php else: ?><b><?= h($gl) ?></b><?php endif; ?><?= $r['enabled']?'':' <small>('.t('pausad','paused').')</small>' ?></td><td><?= isset($unit[$r['metric']])?h($th.' '.$unit[$r['metric']]):($r['metric']==='ha_unavail'?h($th):'–') ?></td><td title="<?= h($tt) ?>"><?= h($ts) ?><?= $tt?'<br><small class="mut">'.h(strlen($tt)>70?substr($tt,0,70).'…':$tt).'</small>':'' ?></td><td><?= $r['minutes'] ?></td><td><?= $r['repeat_min']?$r['repeat_min'].' min':t('en gång','once') ?></td>
-<td class="det"><?= h(sched_txt($r)) ?></td><td><?= h(implode(' + ',array_filter([$r['notify_email']?t('E-post','Email'):'',$r['notify_tg']?'Telegram':'',($r['notify_wh']??0)?'Webhook':'',($r['notify_sms']??0)?'SMS':'',($r['notify_signal']??0)?'Signal':'']))) ?></td><td class="<?= $r['n']?'badt':'okt' ?>"><?= $r['n']?$r['n']:'–' ?></td><?= tc_td($TN[(int)($r['template_id']??0)]??t('Standard (inbyggd)','Default (built-in)')),tc_td(trim((string)($r['emails']??''))!==''?trim((string)$r['emails']):($r['notify_email']?$AC:'')),tc_td($r['enabled']?t('Aktiv','Active'):t('Pausad','Paused')),tc_td($r['ls']??null) ?>
+<td class="det"><?= h(sched_txt($r)) ?></td><td><?= h(implode(' + ',array_filter([$r['notify_email']?t('E-post','Email'):'',$r['notify_tg']?'Telegram':'',($r['notify_wh']??0)?'Webhook':'',($r['notify_sms']??0)?'SMS':'',($r['notify_signal']??0)?'Signal':'',($r['notify_ntfy']??0)?'ntfy':'',($r['notify_push']??0)?'Web Push':'']))) ?></td><td class="<?= $r['n']?'badt':'okt' ?>"><?= $r['n']?$r['n']:'–' ?></td><?= tc_td($TN[(int)($r['template_id']??0)]??t('Standard (inbyggd)','Default (built-in)')),tc_td(trim((string)($r['emails']??''))!==''?trim((string)$r['emails']):($r['notify_email']?$AC:'')),tc_td($r['enabled']?t('Aktiv','Active'):t('Pausad','Paused')),tc_td($r['ls']??null) ?>
 <td class="inline"><?php if(is_admin()): ?><a class="btn sm" href="alerts.php?edit=<?= $r['id'] ?>"><?= t('Ändra','Edit') ?></a><?= rbtn('toggle',$r['id'],$r['enabled']?t('Pausa','Pause'):t('Återuppta','Resume'),$r['enabled']?'warn':'go') ?><?= rbtn('del',$r['id'],t('Ta bort','Delete'),'danger') ?><?php endif; ?></td></tr>
 <?php
 endforeach;

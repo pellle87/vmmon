@@ -4040,3 +4040,19 @@ table.tc-meas th {
 .wdd {
     cursor: default;
 }
+
+/* ntfy / notification tabs */
+.stabs + form > .card.ntp,
+.stabs + .card.ntp,
+.stabs ~ form > .card.ntp {
+    border-top-left-radius: 0;
+    margin-top: 0;
+}
+.ndot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: #3ecf6e;
+}

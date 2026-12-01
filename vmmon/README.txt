@@ -373,3 +373,4 @@ v4.13: Watchdog (v1.1+) check-ins are recorded (time, address, result) in the lo
 v4.14: The watchdog dot tooltip leads with how long ago the watchdog last checked.
 v4.15: The watchdog dot now shows its tooltip on hover (time since the last check, live), larger hover area.
 v4.16: Watchdog dot: one tooltip line per watchdog (last check, address, version; entries older than 14 days are dropped, no dot if none). Check-ins in the log say what was checked (watchdog 1.3+).
+v4.17: Notifications page redesigned with one tab per method (Email, Telegram, Webhook, Signal, SMS, ntfy, Web Push). New: ntfy (ntfy.sh, own server or both) and Web Push to phones/browsers without an app (needs HTTPS; iOS 16.4+ via home screen). Both can be chosen per alert rule. Run the update (sql/4.17.sql).

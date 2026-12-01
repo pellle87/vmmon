@@ -84,6 +84,14 @@ if($ok&&$_SERVER['REQUEST_METHOD']==='POST'){
             $e=signal_send($sub."\n".$bd);
             $res[]='Signal: '.($e?:'OK');
         }
+        if(!empty($_POST['n_ntfy'])){
+            $e=ntfy_send($sub,$bd,'alarm');
+            $res[]='ntfy: '.($e?:'OK');
+        }
+        if(!empty($_POST['n_push'])){
+            $e=push_send($sub,str_replace("\n",' · ',$bd),'alarm');
+            $res[]='Push: '.($e?:'OK');
+        }
         if(!empty($_POST['n_sms'])){
             $e=sms_send('[TEST] '.$smt);
             $res[]='SMS: '.($e?:'OK');
@@ -142,7 +150,7 @@ endif;
 <div class="inline" style="margin-top:12px"><button class="btn go"><?= t('Spara','Save') ?></button><a class="btn" href="alert_templates.php"><?= t('Avbryt','Cancel') ?></a>
 <span class="mut" style="margin-left:14px"><?= t('Skicka test till:','Send a test to:') ?></span><?php
 $NC=notify_cfg();
-foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS'] as $k=>$lb): $on=!empty($NC[$k]);
+foreach(['email'=>'E-mail','tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS','ntfy'=>'ntfy','push'=>'Web Push'] as $k=>$lb): $on=!empty($NC[$k]);
 ?><label class="chk"><input type="checkbox" name="n_<?= $k ?>" value="1"<?= $on?'':' disabled' ?>> <?= h($lb) ?></label><?php endforeach; ?><button class="btn" type="submit" name="a" value="test" formnovalidate><?= t('Skicka test','Send test') ?></button></div>
 </form>
 <script>

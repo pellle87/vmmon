@@ -677,7 +677,7 @@ function wdDot() {
     const age = WD.age + Math.round((Date.now() - WD.got) / 1000),
         ok = age <= 300 && WD.s !== "fail",
         ago = age < 90 ? age + " s" : Math.round(age / 60) + " min";
-    const tip = T("Watchdog", "Watchdog") + ": " + T("senaste incheckning ", "last check-in ") + WD.at + " (" + ago + T(" sedan", " ago") + ")" + (WD.ip ? " " + T("från ", "from ") + WD.ip : "") + (WD.v ? ", v" + WD.v : "");
+    const tip = T("Watchdog kollade senast för ", "Watchdog last checked ") + ago + T(" sedan", " ago") + " (" + WD.at + (WD.ip ? ", " + WD.ip : "") + (WD.v ? ", v" + WD.v : "") + ")" + (ok ? "" : " – " + T("ingen kontroll på över 5 min", "no check for over 5 min"));
     return `<span class="wdd ${ok ? "ok" : "bad"}" data-tip="${tip.replace(/"/g, "&quot;")}"></span>`;
 }
 function load() {

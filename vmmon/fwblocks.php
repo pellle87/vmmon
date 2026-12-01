@@ -72,8 +72,13 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST') {
 top(t('Blockeringar', 'Blocks'));
 flash();
 ?>
+<?php if (($_GET['v'] ?? '') === 'history'): ?>
+<h2><?= t('Historik', 'History') ?></h2>
+<?php hist_tabs('blocks'); ?>
+<?php else: ?>
 <h2><?= t('Larm', 'Alert') ?></h2>
 <?php alert_tabs('blocks'); ?>
+<?php endif; ?>
 <?php if (!$ok): ?>
     <p class="card badt"><?= t('Tabellen fw_blocks saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.', 'The table fw_blocks is missing – run the latest SQL file (Update tab) first.') ?></p>
 <?php
@@ -95,11 +100,13 @@ foreach (db()->query("SELECT CASE WHEN status IN ('pending','active','failed') T
 $order = $view === 'history' ? 'COALESCE(b.removed,b.created) DESC, b.id DESC' : "(b.status='pending') DESC, b.id DESC";
 $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JOIN servers s ON s.id=b.server_id LEFT JOIN alert_rules r ON r.id=b.rule_id WHERE $where ORDER BY $order LIMIT 500")->fetchAll();
 ?>
+<?php if ($view !== 'history'): ?>
 <div class="rngn">
-    <?php foreach (['ext' => t('Externa adresser', 'External addresses'), 'local' => t('Lokala adresser (hoppade över)', 'Local addresses (skipped)'), 'history' => t('Historik', 'History')] as $k => $n): ?>
+    <?php foreach (['ext' => t('Externa adresser', 'External addresses'), 'local' => t('Lokala adresser (hoppade över)', 'Local addresses (skipped)')] as $k => $n): ?>
         <a class="btn sm<?= $view === $k ? ' on' : '' ?>" href="fwblocks.php<?= $k === 'ext' ? '' : '?v=' . $k ?>"><?= h($n) ?> (<?= (int)($cnt[$k] ?? 0) ?>)</a>
     <?php endforeach; ?>
 </div>
+<?php endif; ?>
 <?php if ($view === 'local'): ?>
     <p class="mut"><small><?= t('Privata adresser, skyddslistan och adresser som överskred gränsen per timme. De blockeras aldrig. Posterna sparas 30 dagar.', 'Private addresses, the whitelist and addresses over the hourly limit. They are never blocked. Entries are kept for 30 days.') ?></small></p>
 <?php elseif ($view === 'history'): ?>

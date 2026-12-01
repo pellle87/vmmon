@@ -365,3 +365,4 @@ v4.05: CPU and memory (and temperature, if the switch reports it) for Broadcom F
 v4.06: Server/device lists: Name hidden and Hostname shown by default (hostname falls back to the name), the IP addresses column/row no longer repeats the monitored IP. Network map: a link learned only from the MAC table between two network devices already connected via a third device is no longer drawn.
 v4.07: Syslog alert rules: filter on incoming interface (e.g. the WAN port, suggestions from recent firewall logs), several actions can be selected, and the form is simplified (template and the main fields first, the rest under More filters).
 v4.08: Blocks page split into External addresses, Local addresses (skipped, kept 30 days) and History (expired/removed blocks and rejected proposals are kept). Intro text removed.
+v4.09: The block history moved to History -> Blocks (after All events).

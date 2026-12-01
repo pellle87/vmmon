@@ -328,7 +328,7 @@ function settings_sub($group,$active){
 function settings_tabs($v){
     $v=['groups'=>'general','mibs'=>'snmp'][$v]??$v;
     echo '<div class="rngn">';
-    foreach(['general'=>[t('Inställningar','Settings'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>['Syslog','settings.php?v=traps'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
+    foreach(['general'=>[t('Inställningar','Settings'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'syslog'=>['Syslog','settings.php?v=syslog'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
         if($k==='update'&&vm_container()) continue;
         echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     }

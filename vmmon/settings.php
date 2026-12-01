@@ -247,7 +247,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 
     if($a==='save_traps'){
         $sect=($_POST['sect']??'')==='trap'?'trap':'syslog';
-        $back=$sect==='trap'?'snmp&s=traps':'traps';
+        $back=$sect==='trap'?'snmp&s=traps':'syslog';
         $P=fn($k)=>!empty($_POST[$k])?1:0;
         if($sect==='trap'){
         set_setting('trap_on',$P('trap_on'));
@@ -381,7 +381,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     header('Location: settings.php?v='.$back);
     exit;
 }
-$v=in_array($_GET['v']??'',['security','snmp','notifications','zabbix','traps','api','mibs'])?$_GET['v']:'general';
+if(($_GET['v']??'')==='traps'){
+    header('Location: settings.php?v=syslog');
+    exit;
+}
+$v=in_array($_GET['v']??'',['security','snmp','notifications','zabbix','syslog','api','mibs'])?$_GET['v']:'general';
 function ib($sv,$en){
     return ' <button type="button" class="ib" data-i="'.h(t($sv,$en)).'" aria-label="info">i</button>';
 }
@@ -1212,11 +1216,6 @@ $zhost=parse_url(base_url(),PHP_URL_HOST)?:'MONITOR-IP';
 ?>
 <h3>Zabbix agent – active</h3>
 <?php if($zerr): ?><p class="card badt"><?= h($zerr) ?></p><?php endif; ?>
-<p data-live class="card <?= ($zon&&$zbeat<60)?'okt':($zon?'badt':'') ?>"><?php
-if(!$zon) echo '○ '.t('Lyssnaren är avstängd.','The listener is switched off.');
-elseif($zbeat<60) echo '● '.t('Lyssnaren körs (senast för '.$zbeat.' s sedan).','The listener is running (last seen '.$zbeat.' s ago).');
-else echo '○ '.t('Lyssnaren svarar inte. Starta tjänsten: sudo systemctl enable --now vmmon-zabbix','The listener is not responding. Start the service: sudo systemctl enable --now vmmon-zabbix');
-?></p>
 <form method="post" class="card" style="display:flex;flex-wrap:wrap;gap:14px 18px;align-items:flex-end"><?= csrf_field() ?><input type="hidden" name="a" value="save_zbx">
 <div style="flex:1 0 100%;display:flex;gap:8px;align-items:center"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" name="zbx_active_on" value="1"<?= $zon?' checked':'' ?> style="width:auto;margin:0"> <?= t('Ta emot data från Zabbix-agenter i active-läge','Accept data from Zabbix agents in active mode') ?></label><?= ib('I active-läge ansluter agenten till VM Monitor (port '.$zport.') i stället för tvärtom. Då behöver ingen port öppnas mot agenten, vilket passar servrar bakom NAT eller brandvägg. Passive (port 10050) fungerar som förut, och du väljer läge per server under Servrar → redigera.','In active mode the agent connects to VM Monitor (port '.$zport.') instead of the other way round. No port has to be opened towards the agent, which suits servers behind NAT or a firewall. Passive (port 10050) works as before, and you choose the mode per server under Servers → edit.') ?></div>
 <label class="f" style="width:110px"><?= t('Port','Port') ?><input name="zbx_active_port" type="number" min="1" max="65535" value="<?= $zport ?>"></label>
@@ -1240,7 +1239,7 @@ $sn=json_decode((string)setting('zbx_seen_'.(int)$r['id'],''),true)?:null;
 $cg=$sn?time()-(int)$sn['ts']:null;
 ?><td class="<?= $cg!==null&&$cg<300?'okt':'badt' ?>"><?= $cg===null?t('ingen kontakt ännu','no contact yet'):t($cg.' s sedan',$cg.' s ago').' · '.h($sn['req'].($sn['info']?' ('.$sn['info'].')':'')) ?></td><td class="<?= $ag!==null&&$ag<300?'okt':'badt' ?>"><?= $ag===null?t('inget ännu','nothing yet'):t($ag.' s sedan',$ag.' s ago') ?></td><td><?= (int)$r['n'].' / '.(int)$r['nk'] ?></td></tr><?php endforeach; ?></table><?php endif; ?>
 <?php
-elseif($v==='traps'): require __DIR__.'/settings_recv_head.php';
+elseif($v==='syslog'): require __DIR__.'/settings_recv_head.php';
 ?>
 <h3>Syslog</h3>
 <form method="post" class="card" id="trf"><?= csrf_field() ?><input type="hidden" name="a" value="save_traps"><input type="hidden" name="sect" value="syslog">

@@ -2674,6 +2674,23 @@ function fmt_dur_s($sec){
     if($sec<86400) return floor($sec/3600).' h '.floor($sec%3600/60).' min';
     return floor($sec/86400).' '.t('d','d').' '.floor($sec%86400/3600).' h '.floor($sec%3600/60).' min';
 }
+// Page of a device (for links in push notifications): the same pages as the alarm bell uses
+function dev_page_url($s){
+    $id=(int)($s['id']??0);
+    if($id<=0) return './';
+    if(!array_key_exists('nw_type',$s)||!array_key_exists('hv_type',$s)||!array_key_exists('is_services',$s)){
+        try{
+            $q=db()->prepare('SELECT nw_type,hv_type,is_services FROM servers WHERE id=?');
+            $q->execute([$id]);
+            $s=array_merge($s,$q->fetch()?:[]);
+        }catch(Throwable $e){
+        }
+    }
+    if(!empty($s['is_services'])) return 'services.php';
+    if(!empty($s['nw_type'])) return 'netdev.php?id='.$id;
+    if(!empty($s['hv_type'])) return 'host.php?id='.$id;
+    return 'server.php?id='.$id;
+}
 function alert_fire($r,$s,$ev,$info,$cx=[]){
     if(!empty($s['is_services'])) $s['name']=t('Tjänster','Services');
     $m=$r['metric'];
@@ -2750,7 +2767,7 @@ function alert_fire($r,$s,$ev,$info,$cx=[]){
         $res[]='ntfy: '.($e?:'OK');
     }
     if(!empty($r['notify_push'])&&notify_on('push')){
-        $e=push_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim(str_replace("\n",' · ',$tm.$info)),$ev);
+        $e=push_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim(str_replace("\n",' · ',$tm.$info)),$ev,dev_page_url($s));
         $res[]='Push: '.($e?:'OK');
     }
     if(!empty($r['notify_sms'])&&notify_on('sms')){
@@ -5445,7 +5462,7 @@ function upd_notify($tag){
         $res[]='ntfy: '.($e?:'OK');
     }
     if(setting('upd_n_push','0')==='1'&&notify_on('push')){
-        $e=push_send($subj,str_replace("\n",' · ',$body),'repeat');
+        $e=push_send($subj,str_replace("\n",' · ',$body),'repeat','update.php');
         $res[]='Push: '.($e?:'OK');
     }
     $bad=array_filter($res,fn($x)=>!preg_match('/: OK$/',$x));

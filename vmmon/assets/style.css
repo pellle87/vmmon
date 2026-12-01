@@ -4149,3 +4149,39 @@ main:has(#sum) {
         max-width: 100%;
     }
 }
+
+/* Pull-to-refresh indicator (assets/ptr.js) */
+#ptr {
+    position: fixed;
+    top: -44px;
+    left: 50%;
+    transform: translate(-50%, 0);
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--card);
+    border: 1px solid var(--bd2, var(--bd));
+    color: var(--acc);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    z-index: 90;
+    box-shadow: 0 2px 8px #0006;
+    pointer-events: none;
+}
+#ptr.show {
+    display: flex;
+}
+#ptr.rdy {
+    background: var(--acc);
+    color: var(--onacc);
+}
+#ptr.busy {
+    animation: ptrspin 0.8s linear infinite;
+}
+@keyframes ptrspin {
+    to {
+        transform: translate(-50%, 40px) rotate(360deg);
+    }
+}

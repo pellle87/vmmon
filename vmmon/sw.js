@@ -28,11 +28,22 @@ self.addEventListener('push', function (e) {
 });
 self.addEventListener('notificationclick', function (e) {
     e.notification.close();
-    var url = (e.notification.data && e.notification.data.url) || './';
+    var url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
     e.waitUntil(
         self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+            // an open VM Monitor window is taken to the device; without one (or if it cannot be navigated) a new window opens
             for (var i = 0; i < list.length; i++) {
-                if ('focus' in list[i]) return list[i].focus();
+                if (list[i].url.indexOf(self.registration.scope) === 0 && 'focus' in list[i]) {
+                    var c = list[i];
+                    return c
+                        .focus()
+                        .then(function (f) {
+                            return f && 'navigate' in f ? f.navigate(url) : self.clients.openWindow(url);
+                        })
+                        .catch(function () {
+                            return self.clients.openWindow(url);
+                        });
+                }
             }
             return self.clients.openWindow(url);
         })

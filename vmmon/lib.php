@@ -126,7 +126,20 @@ function applog($level,$src,$msg){
     try{
         if($level==='debug'&&setting('log_debug','0')!=='1') return;
         $u=PHP_SAPI!=='cli'?($_SESSION['u']['username']??null):null;
-        db()->prepare('INSERT INTO app_log(level,src,usr,msg) VALUES(?,?,?,?)')->execute([in_array($level,['debug','info','warning','error'],true)?$level:'info',substr($src,0,20),$u,mb_substr((string)$msg,0,600)]);
+        $lv=in_array($level,['debug','info','warning','error'],true)?$level:'info';
+        $sr=substr($src,0,20);
+        $m=mb_substr((string)$msg,0,600);
+        // lines written by a logged-in user's request are part of the audit trail: they also get who/where/what as columns
+        if($u!==null&&in_array($sr,['config','settings','audit'],true)&&function_exists('audit_meta')){
+            if($sr!=='audit') $GLOBALS['AUDIT_SELF']=($GLOBALS['AUDIT_SELF']??0)+1;
+            $mt=audit_meta($m);
+            try{
+                db()->prepare('INSERT INTO app_log(level,src,usr,msg,act,obj,target,ip,page) VALUES(?,?,?,?,?,?,?,?,?)')->execute([$lv,$sr,$u,$m,$mt['act'],$mt['obj'],$mt['target'],$mt['ip'],$mt['page']]);
+                return;
+            }catch(Throwable $e){
+            }
+        }
+        db()->prepare('INSERT INTO app_log(level,src,usr,msg) VALUES(?,?,?,?)')->execute([$lv,$sr,$u,$m]);
     }catch(Throwable $e){}
 }
 // Shared box at the top of the server, host, network and service pages: pause alerts, disable, hide/show the card on the dashboard
@@ -336,7 +349,16 @@ function settings_tabs($v){
     }
     echo '</div>';
 }
+// Channels can be switched off on their settings tab (nt_off_<channel> = 1); on by default
+function notify_on($ch){
+    return setting('nt_off_'.$ch,'0')!=='1';
+}
 function notify_cfg(){
+    $c=notify_cfg_raw();
+    foreach($c as $k=>$v) $c[$k]=$v&&notify_on($k);
+    return $c;
+}
+function notify_cfg_raw(){
     return ['email'=>trim((string)setting('smtp_host',''))!=='','tg'=>trim((string)secret('tg_token'))!==''&&trim((string)setting('tg_chat',''))!=='','wh'=>trim((string)setting('wh_url',''))!=='','sms'=>trim((string)setting('sms_url',''))!==''&&trim((string)setting('sms_to',''))!=='','signal'=>trim((string)setting('signal_url',''))!==''&&trim((string)setting('signal_from',''))!==''&&trim((string)setting('signal_to',''))!=='','ntfy'=>(function_exists('ntfy_targets')&&count(ntfy_targets())>0),'push'=>push_has_subs()];
 }
 function wh_send($payload,$text){
@@ -2700,31 +2722,31 @@ function alert_fire($r,$s,$ev,$info,$cx=[]){
     }catch(Throwable $e){
         applog('error','alert','template: '.$e->getMessage());
     }
-    if(!empty($r['notify_email'])){
+    if(!empty($r['notify_email'])&&notify_on('email')){
         $e=send_mail(setting('alarm_contacts',''),$subj,$body);
         $res[]='Email: '.($e?:'OK');
     }
-    if(!empty($r['notify_tg'])){
+    if(!empty($r['notify_tg'])&&notify_on('tg')){
         $e=tg_send(($tplName!==''?'':($ev==='ok'?'✅ ':($ev==='repeat'?'⚠️ ':'🔴 '))).$subj."\n".$body);
         $res[]='Telegram: '.($e?:'OK');
     }
-    if(!empty($r['notify_wh'])){
+    if(!empty($r['notify_wh'])&&notify_on('wh')){
         $e=wh_send(['event'=>$ev,'subject'=>$subj,'server'=>$s['name'],'host'=>$s['host'],'rule'=>$m,'rule_name'=>$ml,'threshold'=>(float)$r['threshold'],'message'=>$ev==='ok'?$prev:$info,'since'=>$since,'duration_sec'=>$age,'template'=>$tplName,'time'=>date('c')],$subj."\n".$body);
         $res[]='Webhook: '.($e?:'OK');
     }
-    if(!empty($r['notify_signal'])){
+    if(!empty($r['notify_signal'])&&notify_on('signal')){
         $e=signal_send(($ev==='ok'?'OK ':'').$subj."\n".($ev==='ok'?($since?t('Startade ','Started ').$since:''):$tm.$info));
         $res[]='Signal: '.($e?:'OK');
     }
-    if(!empty($r['notify_ntfy'])){
+    if(!empty($r['notify_ntfy'])&&notify_on('ntfy')){
         $e=ntfy_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim($tm.$info),$ev);
         $res[]='ntfy: '.($e?:'OK');
     }
-    if(!empty($r['notify_push'])){
+    if(!empty($r['notify_push'])&&notify_on('push')){
         $e=push_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim(str_replace("\n",' · ',$tm.$info)),$ev);
         $res[]='Push: '.($e?:'OK');
     }
-    if(!empty($r['notify_sms'])){
+    if(!empty($r['notify_sms'])&&notify_on('sms')){
         $e=sms_send($smsT!==null?$smsT:(($ev==='ok'?'OK ':'').$subj.($ev==='ok'?'':' – '.str_replace("\n",' ',$tm.$info))));
         $res[]='SMS: '.($e?:'OK');
     }
@@ -5391,31 +5413,31 @@ function upd_notify($tag){
     $subj=sprintf(t('[UPPDATERING] VM Monitor %s finns','[UPDATE] VM Monitor %s is available'),$tag);
     $body=sprintf(t("En ny version av VM Monitor finns: %s (installerad: %s).\nInstallera den under Konfiguration → Uppdatera.","A new version of VM Monitor is available: %s (installed: %s).\nInstall it under Configuration → Update."),$tag,VMMON_VERSION);
     $res=[];
-    if(setting('upd_n_email','0')==='1'){
+    if(setting('upd_n_email','0')==='1'&&notify_on('email')){
         $e=send_mail(setting('alarm_contacts',''),$subj,$body);
         $res[]='Email: '.($e?:'OK');
     }
-    if(setting('upd_n_tg','0')==='1'){
+    if(setting('upd_n_tg','0')==='1'&&notify_on('tg')){
         $e=tg_send('🔔 '.$subj."\n".$body);
         $res[]='Telegram: '.($e?:'OK');
     }
-    if(setting('upd_n_wh','0')==='1'){
+    if(setting('upd_n_wh','0')==='1'&&notify_on('wh')){
         $e=wh_send(['event'=>'update_available','subject'=>$subj,'version'=>$tag,'installed'=>VMMON_VERSION,'time'=>date('c')],$subj."\n".$body);
         $res[]='Webhook: '.($e?:'OK');
     }
-    if(setting('upd_n_signal','0')==='1'){
+    if(setting('upd_n_signal','0')==='1'&&notify_on('signal')){
         $e=signal_send($subj."\n".$body);
         $res[]='Signal: '.($e?:'OK');
     }
-    if(setting('upd_n_sms','0')==='1'){
+    if(setting('upd_n_sms','0')==='1'&&notify_on('sms')){
         $e=sms_send($subj);
         $res[]='SMS: '.($e?:'OK');
     }
-    if(setting('upd_n_ntfy','0')==='1'){
+    if(setting('upd_n_ntfy','0')==='1'&&notify_on('ntfy')){
         $e=ntfy_send($subj,$body,'repeat');
         $res[]='ntfy: '.($e?:'OK');
     }
-    if(setting('upd_n_push','0')==='1'){
+    if(setting('upd_n_push','0')==='1'&&notify_on('push')){
         $e=push_send($subj,str_replace("\n",' · ',$body),'repeat');
         $res[]='Push: '.($e?:'OK');
     }

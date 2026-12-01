@@ -147,6 +147,47 @@ function audit_val($v)
     return $v === '' ? '(empty)' : '"' . mb_substr($v, 0, 60) . (mb_strlen($v) > 60 ? '…' : '') . '"';
 }
 
+// Readable name of the page a request came from (used when the request is not about one specific object)
+function audit_page_label($script)
+{
+    $m = [
+        'settings.php' => 'Settings', 'update.php' => 'Update', 'logs.php' => 'Server Logs', 'history.php' => 'History',
+        'history_blocks.php' => 'Blocks', 'fwblocks.php' => 'Blocks', 'profile.php' => 'Profile', 'index.php' => 'Dashboard',
+        'netmap.php' => 'Map', 'syslog.php' => 'Syslog', 'passkey.php' => 'Passkey', 'oauth.php' => 'SSO', 'icon.php' => 'Icons',
+        'alerts.php' => 'Alert rule', 'alert_templates.php' => 'Alert template', 'users.php' => 'User', 'groups.php' => 'Device group',
+        'servers.php' => 'Server', 'server.php' => 'Server', 'network.php' => 'Network device', 'netdev.php' => 'Network device',
+        'hosts.php' => 'Virtualization host', 'host.php' => 'Virtualization host', 'storage.php' => 'Storage device',
+        'bmc.php' => 'BMC', 'services.php' => 'Service',
+    ];
+    return $m[$script] ?? ucfirst(preg_replace('/\.php$/', '', $script));
+}
+
+// What kind of change a line describes: created, deleted or changed
+function audit_classify($msg)
+{
+    if (preg_match('/(DELETED|delet|remov|borttag|raderad|purge|clear)/i', $msg)) {
+        return 'deleted';
+    }
+    if (preg_match('/(CREATED|creat|\badd|\bnew\b|install|tillagd|skapad|import)/i', $msg)) {
+        return 'created';
+    }
+    return 'changed';
+}
+
+// Columns for a line written to the application log by a logged-in user (called from applog())
+function audit_meta($msg)
+{
+    $M = $GLOBALS['AUDIT_META'] ?? [];
+    $script = (string)($GLOBALS['AUDIT']['script'] ?? basename((string)($_SERVER['SCRIPT_NAME'] ?? '')));
+    return [
+        'act' => $M['act'] ?? audit_classify($msg),
+        'obj' => mb_substr((string)($M['obj'] ?? audit_page_label($script)), 0, 40),
+        'target' => isset($M['target']) && $M['target'] !== '' ? mb_substr((string)$M['target'], 0, 150) : null,
+        'ip' => substr((string)(function_exists('client_ip') ? client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 45),
+        'page' => substr($script, 0, 40),
+    ];
+}
+
 function audit_end()
 {
     $A = $GLOBALS['AUDIT'] ?? null;
@@ -155,16 +196,27 @@ function audit_end()
     }
     $a = (string)($_POST['a'] ?? '');
     $script = $A['script'];
-    $what = $script;
+    $objType = audit_page_label($script);
+    $target = '';
     $objRes = [];
     if (!empty($A['obj'])) {
         [$label, $id, $name] = $A['obj'];
-        $what = $label . ($name !== '' ? ' "' . $name . '"' : '') . ($id ? ' (id ' . $id . ')' : '');
+        $objType = $label;
+        $target = $name !== '' ? $name : ($id ? '#' . $id : '');
         $objRes = audit_object_result($A['obj'], $a);
+        // a newly created object is the target when the request did not point at one
+        if ($target === '' && $objRes && preg_match('/^CREATED [^"]*"([^"]*)"/', $objRes[0], $mm)) {
+            $target = $mm[1];
+        }
+    } elseif ($script === 'settings.php') {
+        $target = trim((string)($_GET['v'] ?? $_POST['v'] ?? ''));
+        if (!empty($_POST['sect'])) {
+            $target .= ($target !== '' ? ' / ' : '') . $_POST['sect'];
+        }
     }
     // visible, non-secret details of the request
     $det = [];
-    foreach (['name', 'host', 'ip', 'username', 'sect', 'type', 'enabled'] as $k) {
+    foreach (['host', 'ip', 'username', 'type', 'enabled'] as $k) {
         if (isset($_POST[$k]) && is_scalar($_POST[$k]) && trim((string)$_POST[$k]) !== '') {
             $det[] = $k . '=' . mb_substr(trim((string)$_POST[$k]), 0, 60);
         }
@@ -176,14 +228,40 @@ function audit_end()
         }
         $ch[] = $k . ': ' . ($sec ? '(secret changed)' : audit_val($o) . ' → ' . audit_val($n));
     }
-    $msg = ($a !== '' ? $a : 'save') . ': ' . $what . ' [' . $script . ']' . ($det ? ' ' . implode(' ', $det) : '');
+    // the handler already wrote its own line (for example "Backup deleted") and nothing else changed: no second line
+    if (($GLOBALS['AUDIT_SELF'] ?? 0) > 0 && !$objRes && !$ch) {
+        return;
+    }
+    $act = 'other';
+    $joined = implode(' ', $objRes);
+    if (strpos($joined, 'DELETED ') !== false) {
+        $act = 'deleted';
+    } elseif (strpos($joined, 'CREATED ') !== false) {
+        $act = 'created';
+    } elseif ($objRes || $ch) {
+        $act = 'changed';
+    } elseif ($a !== '') {
+        $act = audit_classify($a);
+    }
+    $parts = [];
+    if ($a !== '') {
+        $parts[] = '[' . $a . ']';
+    }
+    if ($det) {
+        $parts[] = implode(' ', $det);
+    }
     if ($objRes) {
-        $msg .= ' | ' . implode('; ', $objRes);
+        $parts[] = implode('; ', $objRes);
     }
     if ($ch) {
-        $msg .= ' | changed: ' . implode('; ', $ch);
-    } elseif ($script === 'settings.php' && !isset($_POST['ajax'])) {
-        $msg .= ' | no changes';
+        $parts[] = implode('; ', $ch);
+    } elseif ($script === 'settings.php' && !$objRes) {
+        $parts[] = 'no changes';
     }
-    applog('info', 'audit', mb_substr($msg, 0, 590));
+    if (!$parts) {
+        $parts[] = $a !== '' ? '[' . $a . ']' : '(save)';
+    }
+    $GLOBALS['AUDIT_META'] = ['act' => $act, 'obj' => $objType, 'target' => $target];
+    applog('info', 'audit', mb_substr(implode(' ', $parts), 0, 590));
+    unset($GLOBALS['AUDIT_META']);
 }

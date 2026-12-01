@@ -173,9 +173,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=$_SESSION['flash']??t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='save_notif'){
-        $sect=in_array($_POST['sect']??'',['email','tg','wh','signal','sms','ntfy'],true)?$_POST['sect']:'email';
+        $sect=in_array($_POST['sect']??'',['email','tg','wh','signal','sms','ntfy','push'],true)?$_POST['sect']:'email';
         $back='notifications&n='.$sect;
-        $KEYS=['email'=>['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts'],'tg'=>['tg_chat','tg_thread'],'wh'=>['wh_url','wh_header'],'sms'=>['sms_url','sms_from','sms_to','sms_user','sms_header','sms_body'],'signal'=>['signal_url','signal_from','signal_to','signal_header'],'ntfy'=>['ntfy_pub_topic','ntfy_own_url','ntfy_own_topic']];
+        $KEYS=['email'=>['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts'],'tg'=>['tg_chat','tg_thread'],'wh'=>['wh_url','wh_header'],'sms'=>['sms_url','sms_from','sms_to','sms_user','sms_header','sms_body'],'signal'=>['signal_url','signal_from','signal_to','signal_header'],'ntfy'=>['ntfy_pub_topic','ntfy_own_url','ntfy_own_topic'],'push'=>[]];
+        if(isset($_POST['nt_form'])) set_setting('nt_off_'.$sect,!empty($_POST['nt_on'])?'0':'1');
         foreach($KEYS[$sect] as $k) set_setting($k,trim($_POST[$k]??''));
         if($sect==='email'){
             set_setting('smtp_port',(int)(($_POST['smtp_port']??'')?:25));
@@ -394,6 +395,10 @@ function f($label,$name,$def,$type='text',$extra='',$inf=''){
 }
 function sf($label,$name,$extra=''){
     return '<label class="f">'.$label.'<input name="'.$name.'" type="password" value="'.(setting($name,'')!==''?'********':'').'" autocomplete="new-password" onfocus="this.select()" '.$extra.'></label>';
+}
+// On/off switch for a notification channel (saved with the form; an unconfigured channel stays without a dot either way)
+function nt_toggle($sect){
+    return '<input type="hidden" name="nt_form" value="1"><div class="inline"><label class="chk"><input type="checkbox" name="nt_on" value="1"'.(notify_on($sect)?' checked':'').'> <b>'.t('Aktiverad','Enabled').'</b></label></div>';
 }
 function opts($name,$list,$cur){
     $o='<select name="'.$name.'">';
@@ -1403,6 +1408,7 @@ $NCf=notify_cfg();
 <?php if($n==='email'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="email">
 <div class="card ntp">
+<?= nt_toggle('email') ?>
 <div class="inline"><?= f(t('SMTP-server','SMTP server'),'smtp_host','','text','placeholder="smtp.exempel.se"') ?><?= f('Port','smtp_port','587','number') ?>
 <label class="f"><?= t('Kryptering','Encryption') ?><?= opts('smtp_sec',['none'=>t('Ingen','None'),'tls'=>'STARTTLS (587)','ssl'=>'SSL/TLS (465)'],setting('smtp_sec','none')) ?></label></div>
 <div class="inline" style="margin-top:12px"><?= f(t('Användarnamn (tomt = ingen inloggning)','Username (empty = no login)'),'smtp_user','') ?><?= sf(t('Lösenord','Password'),'smtp_pass') ?></div>
@@ -1414,6 +1420,7 @@ $NCf=notify_cfg();
 <?php if($n==='tg'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="tg">
 <div class="card ntp">
+<?= nt_toggle('tg') ?>
 <div class="inline"><?= sf(t('Bot-token','Bot token'),'tg_token','size="40"') ?></div>
 <div class="inline" style="margin-top:12px"><?= f(t('Chat-ID (flera: komma)','Chat ID (several: comma)'),'tg_chat','','text','placeholder="-1001234567890" size="30"') ?></div>
 <div class="inline" style="margin-top:12px"><?= f(t('Tråd-ID (valfritt, för forum-ämnen)','Thread ID (optional, for forum topics)'),'tg_thread','') ?></div>
@@ -1423,6 +1430,7 @@ $NCf=notify_cfg();
 <?php if($n==='wh'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="wh">
 <div class="card ntp">
+<?= nt_toggle('wh') ?>
 <div class="inline"><?= f('URL','wh_url','','text','placeholder="https://…" size="50"') ?></div>
 <div class="inline" style="margin-top:12px"><label class="f"><?= t('Format','Format') ?><?= opts('wh_format',['json'=>t('Generisk JSON','Generic JSON'),'slack'=>'Slack / Teams ({"text"})','discord'=>'Discord ({"content"})'],setting('wh_format','json')) ?></label></div>
 <div class="inline" style="margin-top:12px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?></div>
@@ -1433,6 +1441,7 @@ $NCf=notify_cfg();
 <?php if($n==='signal'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="signal">
 <div class="card ntp">
+<?= nt_toggle('signal') ?>
 <div class="inline"><?= f(t('API-adress','API address'),'signal_url','','text','placeholder="http://localhost:8080" size="34"') ?><?= f(t('Avsändarnummer','Sender number'),'signal_from','','text','placeholder="+46701234567"') ?><?= f(t('Mottagare (flera: komma)','Recipients (several: comma)'),'signal_to','','text','placeholder="+46709876543" size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'signal_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'signal_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tsg" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
@@ -1441,6 +1450,7 @@ $NCf=notify_cfg();
 <?php if($n==='ntfy'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="ntfy">
 <div class="card ntp">
+<?= nt_toggle('ntfy') ?>
 <div class="inline" style="margin-top:6px"><label class="chk"><input type="checkbox" name="ntfy_pub" value="1"<?= setting('ntfy_pub','0')==='1'?' checked':'' ?>> <b><?= t('Använd ntfy.sh (publik server)','Use ntfy.sh (public server)') ?></b></label></div>
 <div class="inline" style="margin-top:6px"><?= f('Topic','ntfy_pub_topic','','text','size="36" placeholder="vmmon-a1b2c3d4e5f6a7b8" id="ntfypt"') ?><button type="button" class="btn sm" id="ntfyrnd" style="align-self:flex-end"><?= t('Slumpa topic','Random topic') ?></button><?= sf(t('Åtkomsttoken (valfritt, för reserverat topic)','Access token (optional, for a reserved topic)'),'ntfy_pub_token','size="30"') ?></div>
 <div class="inline" style="margin-top:18px"><label class="chk"><input type="checkbox" name="ntfy_own" value="1"<?= setting('ntfy_own','0')==='1'?' checked':'' ?>> <b><?= t('Använd egen ntfy-server','Use your own ntfy server') ?></b></label></div>
@@ -1458,6 +1468,7 @@ document.getElementById('ntfyrnd').onclick = function () {
 <?php if($n==='sms'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="sms">
 <div class="card ntp">
+<?= nt_toggle('sms') ?>
 <div class="inline"><label class="f"><?= t('Mall (fyller i fälten nedan)','Preset (fills the fields below)') ?><select id="smsp"><option value="">–</option><option value="46elks">46elks</option><option value="twilio">Twilio</option><option value="generic">JSON-API (Bearer)</option></select></label>
 <?= f('URL','sms_url','','text','placeholder="https://api.46elks.com/a1/sms" size="46"') ?>
 <label class="f"><?= t('Metod','Method') ?><?= opts('sms_method',['POST'=>'POST','GET'=>'GET'],setting('sms_method','POST')) ?></label>
@@ -1513,6 +1524,7 @@ try{
 }
 ?>
 <div class="card ntp">
+<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="push"><?= nt_toggle('push') ?><button class="btn sm"><?= t('Spara','Save') ?></button></form>
 <?php if(!is_https()): ?><p class="badt"><?= t('Sidan körs inte över HTTPS – webbläsare tillåter Web Push bara över HTTPS.','The page is not served over HTTPS – browsers only allow Web Push over HTTPS.') ?></p><?php endif; ?>
 <?php if(!$vk): ?><p class="badt"><?= t('Kunde inte skapa VAPID-nycklar (PHP-tillägget openssl saknas?).','Could not create the VAPID keys (is the PHP openssl extension missing?).') ?></p>
 <?php elseif(!$ptab): ?><p class="badt"><?= t('Tabellen push_subs saknas – kör uppdateringen (sql/4.17.sql).','The table push_subs is missing – run the update (sql/4.17.sql).') ?></p>

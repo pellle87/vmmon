@@ -5,15 +5,7 @@
 // Web Push: RFC 8030 (protocol), RFC 8291 (message encryption, aes128gcm) and RFC 8292 (VAPID). The phone or browser registers a subscription
 // (assets/push.js + sw.js), the subscription is stored in the table push_subs and every alert is encrypted and sent to the push service of the browser.
 
-function b64u($s)
-{
-    return rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
-}
-
-function b64u_dec($s)
-{
-    return base64_decode(strtr((string)$s, '-_', '+/') . str_repeat('=', (4 - strlen((string)$s) % 4) % 4));
-}
+// b64u() and b64u_dec() already exist in lib.php
 
 // ---- ntfy ----------------------------------------------------------------------------------------------------------
 

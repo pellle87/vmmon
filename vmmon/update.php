@@ -29,7 +29,7 @@ function upd_bdir(){
 }
 // files that are never replaced/backed up: downloaded icons, local configuration, backups, logs
 function upd_skip($rel){
-    return strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
+    return $rel==='maintenance.flag'||strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
 }
 function upd_ver($zf,&$prefix,&$err){
     $err='';
@@ -155,7 +155,7 @@ function upd_restore_db($zipf,&$log){
     $z->close();
     $log[]='✔ '.sprintf(t('Databasen återställd (%d satser)','Database restored (%d statements)'),$n);
 }
-function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false){
+function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false,$wait=false){
     $f=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'.zip';
     $dump=null;
     $z=new ZipArchive;
@@ -174,7 +174,28 @@ function upd_backup($app,$bdir,$ver,$withdb=true,$bg=false){
     if($withdb&&$bg&&upd_php_cli()){
         $ok=$z->close();
         if($ok&&is_file($f)&&upd_bg_start($f)){
-            upd_prog(t('Filerna är säkerhetskopierade. Databasen dumpas och komprimeras i bakgrunden – du kan följa den under Backuper.','The files are backed up. The database is dumped and compressed in the background – follow it under Backups.'));
+            if(!$wait){
+                upd_prog(t('Filerna är säkerhetskopierade. Databasen dumpas och komprimeras i bakgrunden – du kan följa den under Backuper.','The files are backed up. The database is dumped and compressed in the background – follow it under Backups.'));
+                return $f;
+            }
+            // Updates with SQL migrations must have the complete backup first: wait for the background job, but keep the page alive with progress
+            upd_prog(t('Databasen dumpas och komprimeras i en bakgrundsprocess. Uppdateringen väntar på den.','The database is dumped and compressed by a background process. The update waits for it.'));
+            $lastMsg='';
+            $lastOut=time();
+            while(true){
+                sleep(2);
+                set_time_limit(300);
+                $j=upd_job($f);
+                if($j===null||($j['state']??'')==='done') break;
+                if(($j['state']??'')==='failed') throw new Exception(t('Databasbackupen misslyckades: ','The database backup failed: ').($j['msg']??''));
+                $m=(string)($j['msg']??'');
+                if($m!==$lastMsg||time()-$lastOut>=10){
+                    upd_prog($m!==''?$m:t('Väntar på databasbackupen…','Waiting for the database backup…'));
+                    $lastMsg=$m;
+                    $lastOut=time();
+                }
+            }
+            upd_prog(sprintf(t('Backup skriven (%s MB)','Backup written (%s MB)'),round(filesize($f)/1048576,1)));
             return $f;
         }
         $z=new ZipArchive;
@@ -326,6 +347,28 @@ function upd_stream_end(){
     bottom();
     exit;
 }
+// Maintenance flag: while files are being replaced and the database migrated, other pages answer 503 "maintenance" (see config.php)
+function upd_maint($on){
+    $f=__DIR__.'/maintenance.flag';
+    if($on){
+        @file_put_contents($f,(string)time());
+        register_shutdown_function(function() use($f){
+            @unlink($f);
+        });
+    } else {
+        @unlink($f);
+    }
+}
+// The update page streams for minutes. The session is released first so that other requests of the same user are not blocked,
+// so the result is handed over in a small file that is picked up on the next page load.
+function upd_res_file(){
+    $b=upd_bdir();
+    return $b?$b.'/.res-'.md5(session_id()).'.json':null;
+}
+function upd_res_set($res,$clearUpd=false){
+    $f=upd_res_file();
+    if($f) @file_put_contents($f,json_encode(['res'=>$res,'clear'=>$clearUpd]));
+}
 function upd_done(){
     if(function_exists('opcache_reset')) @opcache_reset();
 }
@@ -444,6 +487,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         set_time_limit(300);
         ignore_user_abort(true);
         $U=$_SESSION['upd'];
+        session_write_close();
         $log=[];
         $ok=false;
         $old=VMMON_VERSION;
@@ -456,10 +500,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $sq=upd_sqlfiles($U['file'],$U['prefix'],$old,$new);
             $bgdb=!$sq;
             upd_now('… '.t('Tar backup av filer och databas','Backing up files and database'));
-            $bk=upd_backup($APP,$bdir,$old,true,$bgdb);
+            $bk=upd_backup($APP,$bdir,$old,true,true,!$bgdb);
             $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).($bgdb&&is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':' ('.t('filer + databas','files + database').')');
             upd_say($log,$sent);
             upd_now('… '.t('Ersätter filer','Replacing files'));
+            upd_maint(true);
             try{
                 $n=upd_extract($U['file'],$U['prefix'],$APP);
                 $log[]='✔ '.sprintf(t('%d filer ersatta (ikoner och config.local.php rörs inte)','%d files replaced (icons and config.local.php are untouched)'),$n);
@@ -493,18 +538,19 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if(!$sq) $log[]='✔ '.t('Inga SQL-migreringar behövdes.','No SQL migrations were needed.');
             $ok=true;
             @unlink($U['file']);
-            unset($_SESSION['upd']);
             applog('info','config',"Updated VM Monitor $old -> $new");
             upd_say($log,$sent);
         }catch(Throwable $e){
             $log[]='✖ '.$e->getMessage();
             upd_say($log,$sent);
         }
-        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>$old,'new'=>$new];
+        upd_maint(false);
+        upd_res_set(['ok'=>$ok,'log'=>$log,'old'=>$old,'new'=>$new],$ok);
         upd_stream_end();
     }
     if($a==='backup'&&$bdir){
         set_time_limit(300);
+        session_write_close();
         $log=[];
         $ok=false;
         $sent=0;
@@ -519,7 +565,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $log[]='✖ '.$e->getMessage();
         }
         upd_say($log,$sent);
-        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1];
+        upd_res_set(['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1]);
         upd_stream_end();
     }
     if($a==='delete'&&$bdir){
@@ -538,6 +584,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
     if($a==='restore'&&$bdir){
         set_time_limit(300);
+        session_write_close();
         $n=basename((string)($_POST['bk']??''));
         $f=$bdir.'/'.$n;
         $log=[];
@@ -552,6 +599,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $log[]='✔ '.t('Nuvarande version säkerhetskopierad: ','Current version backed up: ').basename($sf);
             upd_say($log,$sent);
             upd_now('… '.t('Återställer filer','Restoring files'));
+            upd_maint(true);
             $c=extract_n($f,$APP);
             $log[]='✔ '.sprintf(t('%d filer återställda från ','%d files restored from ').'%s',$c,$n);
             upd_say($log,$sent);
@@ -570,7 +618,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $log[]='✖ '.$e->getMessage();
         }
         upd_say($log,$sent);
-        $_SESSION['upd_res']=['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1];
+        upd_maint(false);
+        upd_res_set(['ok'=>$ok,'log'=>$log,'old'=>VMMON_VERSION,'new'=>'','restore'=>1]);
         upd_stream_end();
     }
     header('Location: update.php');
@@ -580,6 +629,15 @@ function extract_n($f,$app){
     return upd_extract($f,'vmmon/',$app);
 }
 // ---- page
+$pf0=upd_res_file();
+if($pf0&&is_file($pf0)){
+    $pj=json_decode((string)@file_get_contents($pf0),true);
+    @unlink($pf0);
+    if(is_array($pj)){
+        $_SESSION['upd_res']=$pj['res']??null;
+        if(!empty($pj['clear'])) unset($_SESSION['upd']);
+    }
+}
 $U=$_SESSION['upd']??null;
 if($U&&!is_file($U['file'])){
     unset($_SESSION['upd']);

@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','4.17');
+defined('VMMON_VERSION')||define('VMMON_VERSION','4.17.1');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php';
 // DB credentials live in config.local.php so that config.php can always be replaced
@@ -16,6 +16,23 @@ function is_https(){
 }
 function base_url(){
     return (is_https()?'https':'http').'://'.($_SERVER['HTTP_HOST']??'localhost').rtrim(str_replace('\\','/',dirname($_SERVER['SCRIPT_NAME']??'/')),'/').'/';
+}
+// Maintenance (set by update.php while files are replaced): everything except the update page answers 503 for a while
+if(PHP_SAPI!=='cli'&&is_file(__DIR__.'/maintenance.flag')&&basename((string)($_SERVER['SCRIPT_NAME']??''))!=='update.php'){
+    if(time()-(int)@filemtime(__DIR__.'/maintenance.flag')<1800){
+        http_response_code(503);
+        header('Retry-After: 60');
+        header('Cache-Control: no-store');
+        if(basename((string)($_SERVER['SCRIPT_NAME']??''))==='v1.php'||strpos((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')!==false){
+            header('Content-Type: application/json');
+            echo json_encode(['maintenance'=>true,'message'=>'VM Monitor is being updated']);
+        } else {
+            header('Content-Type: text/html; charset=utf-8');
+            echo '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="10"><title>VM Monitor</title><body style="font-family:sans-serif;margin:3em"><h2>VM Monitor is being updated</h2><p>Maintenance in progress – this page reloads by itself.</p></body>';
+        }
+        exit;
+    }
+    @unlink(__DIR__.'/maintenance.flag');
 }
 if(PHP_SAPI!=='cli'){
     $sh=max(0,(int)setting('session_hours',0));

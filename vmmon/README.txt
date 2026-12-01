@@ -378,3 +378,4 @@ v4.17.1: Fixes a fatal error in 4.17 (b64u() declared twice) that made every pag
 v4.17.2: Notifications page cleaned up (help texts removed). Alert rules, update notifications and template tests only list the configured channels. The Icons settings moved to Settings > General (own box under Compact view).
 v4.17.3: Settings > General split into tabs (General settings, Dashboard settings, Icons). The worker status box was removed (it is shown on the dashboard).
 v4.17.4: Settings > Security split into tabs (User Settings, SSO Settings) and SNMP into tabs (SNMP v2c, SNMP v3, Custom OIDs, Autodiscover).
+v4.17.5: MIB is now a tab under Settings > SNMP, Device groups a tab under Settings > General (between Dashboard settings and Icons).

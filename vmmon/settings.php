@@ -418,10 +418,7 @@ flash();
 $GS=['general'=>t('Allmänna inställningar','General settings'),'dashboard'=>t('Dashboardinställningar','Dashboard settings'),'icons'=>t('Ikoner','Icons')];
 $g=isset($GS[$_GET['g']??''])?$_GET['g']:'general';
 ?>
-<div class="stabs">
-<?php foreach($GS as $k=>$nm): ?><a<?= $g===$k?' class="on"':'' ?> href="settings.php?v=general&amp;g=<?= $k ?>"><?= h($nm) ?></a>
-<?php endforeach; ?>
-</div>
+<?php settings_sub('general',$g); ?>
 <?php if($g==='general'): ?>
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_general">
 <div class="card gs"><label class="f"><span><?= t('Språk för larmmail och felmeddelanden','Language for alert mails and error messages') ?><?= ib('Språket som används i larmmail och felmeddelanden som skickas av systemet.','The language used in alert mails and error messages sent by the system.') ?></span><?= opts('sys_lang',['sv'=>'Svenska','en'=>'English'],setting('sys_lang','sv')) ?></label>
@@ -673,10 +670,7 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 $SS=['v2c'=>'SNMP v2c','v3'=>'SNMP v3','oid'=>t('Egna OID:er','Custom OIDs'),'disc'=>'Autodiscover'];
 $sn=isset($SS[$_GET['s']??''])?$_GET['s']:'v2c';
 ?>
-<div class="stabs">
-<?php foreach($SS as $k=>$nm): ?><a<?= $sn===$k?' class="on"':'' ?> href="settings.php?v=snmp&amp;s=<?= $k ?>"><?= h($nm) ?></a>
-<?php endforeach; ?>
-</div>
+<?php settings_sub('snmp',$sn); ?>
 <div class="card gs">
 <?php if($sn==='v2c'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_snmp_v2">
@@ -1303,7 +1297,7 @@ $perday=$mb/$days;
 <tr><td><?= t('Partitioner per dygn','Daily partitions') ?></td><td class="<?= $lst['pi']?'okt':'badt' ?>"><?= $lst['pi']?count($lst['pi']['parts']).' '.t('st','pcs'):t('Nej – kör den senaste SQL-filen (Uppdatera-fliken) så blir tabellen partitionerad. Tills dess raderas gamla rader i omgångar, vilket är långsammare.','No – run the latest SQL file (Update tab) to partition the table. Until then old rows are deleted in batches, which is slower.') ?></td></tr></table>
 <p class="mut"><?= t('Tips för stora volymer (MariaDB/MySQL, i serverns konfiguration): sätt innodb_buffer_pool_size till så mycket minne du kan avvara, innodb_flush_log_at_trx_commit=2 ger snabbare skrivning (men du kan förlora den sista sekunden vid strömavbrott) och lägg databasen på snabb disk. Höj även net.core.rmem_max (till exempel 16777216) så att mottagaren kan ha en stor mottagningsbuffert och inte tappar rader vid toppar.','Tips for large volumes (MariaDB/MySQL, in the server configuration): set innodb_buffer_pool_size to as much memory as you can spare, innodb_flush_log_at_trx_commit=2 gives faster writes (but you may lose the last second on a power failure) and put the database on fast disk. Also raise net.core.rmem_max (for example 16777216) so the receiver can use a large receive buffer and does not lose lines during bursts.') ?></p><?php endif; ?>
 <?php
-elseif($v==='mibs'): $mf=[];
+elseif($v==='mibs'): settings_sub('snmp','mibs'); $mf=[];
 $mn=0;
 $mq=trim((string)($_GET['q']??''));
 $mr=[];

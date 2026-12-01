@@ -103,8 +103,7 @@ top(t('Enhetsgrupper','Device groups'));
 flash();
 ?>
 <?php if($adm): ?><h2><?= t('Inställningar','Settings') ?></h2>
-<?php settings_tabs('groups'); ?><?php else: ?><h2><?= t('Enhetsgrupper','Device groups') ?></h2><?php endif; ?>
-<?php if($adm): ?><h3><?= t('Enhetsgrupper','Device groups') ?></h3><?php endif; ?>
+<?php settings_tabs('groups'); settings_sub('general','groups'); ?><?php else: ?><h2><?= t('Enhetsgrupper','Device groups') ?></h2><?php endif; ?>
 <p class="mut"><?= t('Gruppera servrar, hosts, nätverks- och lagringsenheter och tjänster. Grupperna kan visas som kolumn på listsidorna (Kolumner) och användas som mål för larmregler.','Group servers, hosts, network and storage devices and services. Groups can be shown as a column on the list pages (Columns) and used as the target of alert rules.') ?></p>
 <?php if($adm): ?><form method="post" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="create"><input name="name" maxlength="80" placeholder="<?= h(t('Ny grupp, t.ex. Kontoret','New group, e.g. Office')) ?>" style="min-width:240px"><button class="btn"><?= t('Skapa grupp','Create group') ?></button></form><?php endif; ?>
 <?php if(!$G): ?><p class="mut"><?= t('Inga grupper ännu.','No groups yet.') ?></p><?php endif; ?>

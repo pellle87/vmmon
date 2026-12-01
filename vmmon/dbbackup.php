@@ -12,7 +12,7 @@ require __DIR__.'/dump_lib.php';
 $_SESSION=[];
 $zip=$argv[1]??'';
 $bd=realpath(dirname($zip));
-if($zip===''||!is_file($zip)||!preg_match('~/vmmon-[0-9][0-9.]*-\d{8}-\d{6}\.zip$~',$zip)) exit(1);
+if($zip===''||!is_file($zip)||!preg_match('~/vmmon-[0-9][0-9.]*-\d{8}-\d{6}(?:-[0-9a-f]{12})?\.zip$~',$zip)) exit(1);
 $job=$zip.'.job';
 $last=0;
 $st=['state'=>'running','t'=>time(),'pid'=>getmypid(),'msg'=>''];

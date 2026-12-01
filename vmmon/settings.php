@@ -1405,17 +1405,19 @@ $NCf=notify_cfg();
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="email">
 <div class="card ntp">
 <div class="inline"><?= f(t('SMTP-server','SMTP server'),'smtp_host','','text','placeholder="smtp.exempel.se"') ?><?= f('Port','smtp_port','587','number') ?>
-<label class="f"><?= t('Kryptering','Encryption') ?><?= opts('smtp_sec',['none'=>t('Ingen','None'),'tls'=>'STARTTLS (587)','ssl'=>'SSL/TLS (465)'],setting('smtp_sec','none')) ?></label>
-<?= f(t('Användarnamn (tomt = ingen inloggning)','Username (empty = no login)'),'smtp_user','') ?><?= sf(t('Lösenord','Password'),'smtp_pass') ?>
-<?= f(t('Avsändaradress','Sender address'),'smtp_from','','email') ?><?= f(t('Avsändarnamn','Sender name'),'smtp_from_name','VM Monitor') ?>
-<label class="f" style="min-width:340px"><?= t('Larmkontakter (e-post, flera: komma eller ny rad)','Alarm contacts (email, several: comma or new line)') ?><textarea name="alarm_contacts" rows="2" cols="44" placeholder="a@exempel.se, b@exempel.se"><?= h(setting('alarm_contacts','')) ?></textarea></label></div>
-<div class="inline" style="margin-top:10px"><input form="f_tm" type="email" name="to" required placeholder="<?= t('Skicka testmail till…','Send test mail to…') ?>"><button form="f_tm" class="btn sm"><?= t('Skicka testmail','Send test mail') ?></button></div>
+<label class="f"><?= t('Kryptering','Encryption') ?><?= opts('smtp_sec',['none'=>t('Ingen','None'),'tls'=>'STARTTLS (587)','ssl'=>'SSL/TLS (465)'],setting('smtp_sec','none')) ?></label></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Användarnamn (tomt = ingen inloggning)','Username (empty = no login)'),'smtp_user','') ?><?= sf(t('Lösenord','Password'),'smtp_pass') ?></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Avsändaradress','Sender address'),'smtp_from','','email') ?><?= f(t('Avsändarnamn','Sender name'),'smtp_from_name','VM Monitor') ?></div>
+<div class="inline" style="margin-top:12px"><label class="f" style="min-width:340px"><?= t('Larmkontakter (e-post, flera: komma eller ny rad)','Alarm contacts (email, several: comma or new line)') ?><textarea name="alarm_contacts" rows="2" cols="44" placeholder="a@exempel.se, b@exempel.se"><?= h(setting('alarm_contacts','')) ?></textarea></label></div>
+<div class="inline" style="margin-top:12px"><input form="f_tm" type="email" name="to" required placeholder="<?= t('Skicka testmail till…','Send test mail to…') ?>"><button form="f_tm" class="btn sm"><?= t('Skicka testmail','Send test mail') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='tg'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="tg">
 <div class="card ntp">
-<div class="inline"><?= sf(t('Bot-token','Bot token'),'tg_token','size="40"') ?><?= f(t('Chat-ID (flera: komma)','Chat ID (several: comma)'),'tg_chat','','text','placeholder="-1001234567890" size="30"') ?><?= f(t('Tråd-ID (valfritt, för forum-ämnen)','Thread ID (optional, for forum topics)'),'tg_thread','') ?></div>
+<div class="inline"><?= sf(t('Bot-token','Bot token'),'tg_token','size="40"') ?></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Chat-ID (flera: komma)','Chat ID (several: comma)'),'tg_chat','','text','placeholder="-1001234567890" size="30"') ?></div>
+<div class="inline" style="margin-top:12px"><?= f(t('Tråd-ID (valfritt, för forum-ämnen)','Thread ID (optional, for forum topics)'),'tg_thread','') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tt" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>

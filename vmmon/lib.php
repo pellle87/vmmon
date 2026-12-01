@@ -318,7 +318,7 @@ function hist_tabs($on){
 // Second tab row under a settings tab (same look as the notification tabs)
 function settings_sub($group,$active){
     $T=[
-        'general'=>['general'=>[t('Allmänna inställningar','General settings'),'settings.php?v=general&g=general'],'dashboard'=>[t('Dashboardinställningar','Dashboard settings'),'settings.php?v=general&g=dashboard'],'icons'=>[t('Ikoner','Icons'),'settings.php?v=general&g=icons']],
+        'general'=>['general'=>[t('Allmänna inställningar','General settings'),'settings.php?v=general&g=general'],'dashboard'=>[t('Dashboardinställningar','Dashboard settings'),'settings.php?v=general&g=dashboard'],'groups'=>[t('Enhetsgrupper','Device groups'),'groups.php'],'icons'=>[t('Ikoner','Icons'),'settings.php?v=general&g=icons']],
         'snmp'=>['v2c'=>['SNMP v2c','settings.php?v=snmp&s=v2c'],'v3'=>['SNMP v3','settings.php?v=snmp&s=v3'],'oid'=>[t('Egna OID:er','Custom OIDs'),'settings.php?v=snmp&s=oid'],'disc'=>['Autodiscover','settings.php?v=snmp&s=disc'],'traps'=>['Traps','settings.php?v=snmp&s=traps'],'mibs'=>['MIB','settings.php?v=mibs']],
     ];
     echo '<div class="stabs">';

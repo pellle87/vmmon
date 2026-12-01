@@ -52,10 +52,35 @@ function audit_lookup($script)
     return [$label, 0, ''];
 }
 
+// Called by set_setting() during a request by a logged-in user: remembers what a setting was and what it became
+function audit_change($k, $new)
+{
+    if (preg_match('/(_beat|_ts|_cache|_info|_seeded|^upd_latest|^upd_chk|^app_tz$|^vapid_pub$|^recv_|^worker_)/', $k)) {
+        return;
+    }
+    $secret = (bool)preg_match('/(pass|secret|token|key|priv|trap_v3|oidc_secret)/i', $k);
+    $old = (string)setting($k, '');
+    if (!$secret && $old === $new) {
+        return;
+    }
+    $C = &$GLOBALS['AUDIT_CHG'];
+    if (!isset($C[$k])) {
+        $C[$k] = [$secret ? '' : $old, $secret ? '' : $new, $secret];
+    } else {
+        $C[$k][1] = $secret ? '' : $new;
+    }
+}
+
+function audit_val($v)
+{
+    $v = str_replace(["\r", "\n"], ' ', (string)$v);
+    return $v === '' ? '(empty)' : '"' . mb_substr($v, 0, 60) . (mb_strlen($v) > 60 ? '…' : '') . '"';
+}
+
 function audit_end()
 {
     $A = $GLOBALS['AUDIT'] ?? null;
-    if (!$A || !empty($GLOBALS['AUDIT_SEEN'])) {
+    if (!$A) {
         return;
     }
     $a = (string)($_POST['a'] ?? '');
@@ -72,6 +97,18 @@ function audit_end()
             $det[] = $k . '=' . mb_substr(trim((string)$_POST[$k]), 0, 60);
         }
     }
+    $ch = [];
+    foreach ($GLOBALS['AUDIT_CHG'] ?? [] as $k => [$o, $n, $sec]) {
+        if (!$sec && $o === $n) {
+            continue;
+        }
+        $ch[] = $k . ': ' . ($sec ? '(secret changed)' : audit_val($o) . ' → ' . audit_val($n));
+    }
     $msg = ($a !== '' ? $a : 'save') . ': ' . $what . ' [' . $script . ']' . ($det ? ' ' . implode(' ', $det) : '');
-    applog('info', 'audit', mb_substr($msg, 0, 480));
+    if ($ch) {
+        $msg .= ' | changed: ' . implode('; ', $ch);
+    } elseif ($script === 'settings.php' && !isset($_POST['ajax'])) {
+        $msg .= ' | no changes';
+    }
+    applog('info', 'audit', mb_substr($msg, 0, 590));
 }

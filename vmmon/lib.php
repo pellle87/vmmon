@@ -123,7 +123,6 @@ function zbx_run($c,$h){
 }
 // ---- Application log (Configuration > Logs)
 function applog($level,$src,$msg){
-    if(PHP_SAPI!=='cli'&&$src==='settings') $GLOBALS['AUDIT_SEEN']=true;
     try{
         if($level==='debug'&&setting('log_debug','0')!=='1') return;
         $u=PHP_SAPI!=='cli'?($_SESSION['u']['username']??null):null;

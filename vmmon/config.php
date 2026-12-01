@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','4.17.17');
+defined('VMMON_VERSION')||define('VMMON_VERSION','4.17.18');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php';
 // DB credentials live in config.local.php so that config.php can always be replaced
@@ -98,6 +98,7 @@ function setting($k,$d='',$reset=false){
     return $s[$k]??$d;
 }
 function set_setting($k,$v){
+    if(isset($GLOBALS['AUDIT'])&&function_exists('audit_change')) audit_change($k,(string)$v);
     db()->prepare('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)')->execute([$k,(string)$v]);
 }
 function client_ip(){

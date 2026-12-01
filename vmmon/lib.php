@@ -317,7 +317,7 @@ function hist_tabs($on){
 }
 function settings_tabs($v){
     echo '<div class="rngn">';
-    foreach(['general'=>[t('Allmänt','General'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'groups'=>[t('Enhetsgrupper','Device groups'),'groups.php'],'icons'=>[t('Ikoner','Icons'),'settings.php?v=icons'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>[t('Trap / syslog','Trap / syslog'),'settings.php?v=traps'],'mibs'=>['MIB','settings.php?v=mibs'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
+    foreach(['general'=>[t('Allmänt','General'),'settings.php?v=general'],'security'=>[t('Säkerhet','Security'),'settings.php?v=security'],'snmp'=>['SNMP','settings.php?v=snmp'],'notifications'=>[t('Notifieringar','Notifications'),'settings.php?v=notifications'],'groups'=>[t('Enhetsgrupper','Device groups'),'groups.php'],'zabbix'=>['Zabbix','settings.php?v=zabbix'],'traps'=>[t('Trap / syslog','Trap / syslog'),'settings.php?v=traps'],'mibs'=>['MIB','settings.php?v=mibs'],'api'=>['API','settings.php?v=api'],'users'=>[t('Användare','Users'),'users.php'],'update'=>[t('Uppdatera','Update'),'update.php']] as $k=>[$n,$u]){
         if($k==='update'&&vm_container()) continue;
         echo '<a class="btn sm'.($v===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     }

@@ -62,7 +62,7 @@
                 if (!sub) {
                     btn.hidden = false;
                     off.hidden = true;
-                    say(Notification.permission === 'denied' ? L('Notiser är blockerade för den här sidan i webbläsaren – tillåt dem i webbläsarens inställningar.', 'Notifications are blocked for this site – allow them in the browser settings.') : L('Den här enheten får inte push-notiser än.', 'This device does not receive push notifications yet.'), Notification.permission === 'denied');
+                    say(Notification.permission === 'denied' ? L('Notiser är blockerade för den här sidan i webbläsaren – tillåt dem i webbläsarens inställningar.', 'Notifications are blocked for this site – allow them in the browser settings.') : '', Notification.permission === 'denied');
                     return;
                 }
                 return post({ a: 'has', endpoint: sub.endpoint }).then(function (r) {

@@ -92,7 +92,7 @@
                     if (!d.lib && (set === "mdi" || set === "si" || (set === "all" && q)))
                         m.innerHTML =
                             T("Biblioteken är inte hämtade ännu: ", "The libraries are not downloaded yet: ") +
-                            '<a href="settings.php?v=icons">' +
+                            '<a href="settings.php?v=general#icons">' +
                             T("Inställningar → Ikoner", "Settings → Icons") +
                             "</a>";
                 });

@@ -104,13 +104,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='icons_fetch'){
-        $back='icons';
+        $back='general';
         [$ok,$m]=icon_fetch_lib();
         $_SESSION['flash']=$ok?'✔ '.t('Ikonbiblioteken hämtades ','Icon libraries downloaded ').'('.$m.')':'✖ '.$m;
         applog($ok?'info':'error','settings','Icon libraries: '.$m);
     }
     if($a==='icon_upload'){
-        $back='icons';
+        $back='general';
         $f=$_FILES['svg']??null;
         $svg=($f&&$f['error']===UPLOAD_ERR_OK&&$f['size']<=150000)?icon_sanitize_svg((string)file_get_contents($f['tmp_name'])):null;
         if($svg===null) $_SESSION['flash']='✖ '.t('Ogiltig SVG (max 150 kB).','Invalid SVG (max 150 kB).');
@@ -122,7 +122,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }
     }
     if($a==='icon_del'){
-        $back='icons';
+        $back='general';
         $iid=(int)($_POST['id']??0);
         db()->prepare('DELETE FROM icons WHERE id=?')->execute([$iid]);
         db()->prepare("UPDATE server_checks SET icon='' WHERE icon=?")->execute(['up:'.$iid]);
@@ -371,7 +371,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     header('Location: settings.php?v='.$back);
     exit;
 }
-$v=in_array($_GET['v']??'',['security','snmp','notifications','icons','zabbix','traps','api','mibs'])?$_GET['v']:'general';
+$v=in_array($_GET['v']??'',['security','snmp','notifications','zabbix','traps','api','mibs'])?$_GET['v']:'general';
 function ib($sv,$en){
     return ' <button type="button" class="ib" data-i="'.h(t($sv,$en)).'" aria-label="info">i</button>';
 }
@@ -571,6 +571,24 @@ $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
 <label class="chk"><input type="checkbox" name="cmp_hide_vm" value="1"<?= setting('cmp_hide_vm','0')==='1'?' checked':'' ?>> <?= t('Dölj VM-ikon','Hide VM icon') ?><?= ib('Döljer OS-ikonen respektive ikonen för virtuell maskin på korten. Det normala kortet och kortet som visas vid hover påverkas inte.','Hides the OS icon and the virtual machine icon on the cards. The normal card and the card shown on hover are not affected.') ?></label><br>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
+<div class="card" id="icons" style="margin-top:12px">
+<?php
+$ix=icon_lib_index(true);
+$up=icon_uploaded();
+?>
+<h4 style="margin-top:0"><?= t('Ikoner för tjänstekontroller','Icons for service checks') ?></h4>
+<div><p><?= t('Detta ersätter standardikonerna med MDI-/SI-ikoner.','This replaces the standard icons with MDI/SI icons.') ?></p>
+<p class="mut"><?= t('Standardikoner: ','Built-in icons: ') ?><b><?= count(icon_list_std()) ?></b> · Material Design Icons: <b><?= count($ix['mdi']??[]) ?></b> · Simple Icons: <b><?= count($ix['si']??[]) ?></b> · <?= t('egna','custom') ?>: <b><?= count($up) ?></b></p>
+<?php if(is_admin()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="icons_fetch"><button class="btn"><?= $ix?t('Uppdatera ikonbiblioteken','Update icon libraries'):t('Hämta ikonbiblioteken (MDI + Simple Icons)','Download icon libraries (MDI + Simple Icons)') ?></button></form>
+<p class="mut" style="margin-top:8px"><?= t('Material Design Icons: Apache-2.0. Simple Icons: CC0 (varumärkena tillhör respektive ägare).','Material Design Icons: Apache-2.0. Simple Icons: CC0 (trademarks belong to their owners).') ?></p><?php endif; ?></div>
+<h4 style="margin-top:18px"><?= t('Egna ikoner (SVG)','Custom icons (SVG)') ?></h4>
+<div><?php if(is_admin()): ?><form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="icon_upload"><input type="file" name="svg" accept=".svg,image/svg+xml" required><input name="name" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
+<p class="mut"><?= t('En enfärgad SVG fungerar bäst (max 150 kB, helst med viewBox). Färgen ersätts av statusfärgen, så flerfärgade SVG blir en siluett.','A single-colour SVG works best (max 150 kB, preferably with a viewBox). The colour is replaced by the status colour, so multi-colour SVGs become a silhouette.') ?></p><?php endif; ?>
+<div class="icu"><?php foreach($up as $r): ?><div><i class="ico" style="-webkit-mask-image:url(icon.php?id=<?= (int)$r['id'] ?>);mask-image:url(icon.php?id=<?= (int)$r['id'] ?>)"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><?= h($r['name']) ?></span><?php if(is_admin()): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="a" value="icon_del"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn sm danger">✕</button></form><?php endif; ?></div><?php
+endforeach;
+if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons yet.').'</span>';
+?></div></div>
+</div>
 <?php elseif($v==='security'): ?>
 <form method="post" class="sg"><?= csrf_field() ?><input type="hidden" name="a" value="save_security">
 <h3><?= t('Säkerhet','Security') ?></h3>
@@ -626,22 +644,6 @@ if($pwOff&&defined('VMMON_FORCE_PASSWORD_LOGIN')&&VMMON_FORCE_PASSWORD_LOGIN) ec
 <p class="mut" style="margin:4px 0 8px"><?= t('Redirect-URI att ange hos leverantören:','Redirect URI to enter at the provider:') ?> <code><?= h(base_url().'oauth.php') ?></code></p>
 </div>
 <button class="btn"><?= t('Spara','Save') ?></button></form>
-<?php
-elseif($v==='icons'): $ix=icon_lib_index(true);
-$up=icon_uploaded();
-?>
-<h3><?= t('Ikoner för tjänstekontroller','Icons for service checks') ?></h3>
-<div class="card"><p><?= t('Detta ersätter standardikonerna med MDI-/SI-ikoner.','This replaces the standard icons with MDI/SI icons.') ?></p>
-<p class="mut"><?= t('Standardikoner: ','Built-in icons: ') ?><b><?= count(icon_list_std()) ?></b> · Material Design Icons: <b><?= count($ix['mdi']??[]) ?></b> · Simple Icons: <b><?= count($ix['si']??[]) ?></b> · <?= t('egna','custom') ?>: <b><?= count($up) ?></b></p>
-<?php if(is_admin()): ?><form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="icons_fetch"><button class="btn"><?= $ix?t('Uppdatera ikonbiblioteken','Update icon libraries'):t('Hämta ikonbiblioteken (MDI + Simple Icons)','Download icon libraries (MDI + Simple Icons)') ?></button></form>
-<p class="mut" style="margin-top:8px"><?= t('Material Design Icons: Apache-2.0. Simple Icons: CC0 (varumärkena tillhör respektive ägare).','Material Design Icons: Apache-2.0. Simple Icons: CC0 (trademarks belong to their owners).') ?></p><?php endif; ?></div>
-<h3><?= t('Egna ikoner (SVG)','Custom icons (SVG)') ?></h3>
-<div class="card"><?php if(is_admin()): ?><form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="icon_upload"><input type="file" name="svg" accept=".svg,image/svg+xml" required><input name="name" placeholder="<?= t('Namn (valfritt)','Name (optional)') ?>"><button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
-<p class="mut"><?= t('En enfärgad SVG fungerar bäst (max 150 kB, helst med viewBox). Färgen ersätts av statusfärgen, så flerfärgade SVG blir en siluett.','A single-colour SVG works best (max 150 kB, preferably with a viewBox). The colour is replaced by the status colour, so multi-colour SVGs become a silhouette.') ?></p><?php endif; ?>
-<div class="icu"><?php foreach($up as $r): ?><div><i class="ico" style="-webkit-mask-image:url(icon.php?id=<?= (int)$r['id'] ?>);mask-image:url(icon.php?id=<?= (int)$r['id'] ?>)"></i><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><?= h($r['name']) ?></span><?php if(is_admin()): ?><form method="post" style="margin:0"><?= csrf_field() ?><input type="hidden" name="a" value="icon_del"><input type="hidden" name="id" value="<?= (int)$r['id'] ?>"><button class="btn sm danger">✕</button></form><?php endif; ?></div><?php
-endforeach;
-if(!$up) echo '<span class="mut">'.t('Inga egna ikoner ännu.','No custom icons yet.').'</span>';
-?></div></div>
 <?php elseif($v==='snmp'): ?>
 <h3>SNMP</h3>
 <div class="card gs">
@@ -1377,7 +1379,6 @@ $NS=['email'=>t('E-post','Email'),'tg'=>'Telegram','wh'=>'Webhook','signal'=>'Si
 $n=isset($NS[$_GET['n']??''])?$_GET['n']:'email';
 $NCf=notify_cfg();
 ?>
-<p class="mut"><small><?= t('Välj hur larm ska skickas. Varje sätt har sin egen flik. En grön prick betyder att sättet är konfigurerat. Vilka sätt en larmregel använder väljer du på själva regeln under Larm.','Choose how alerts are sent. Each method has its own tab. A green dot means the method is configured. Which methods a rule uses is chosen on the rule itself under Alerts.') ?></small></p>
 <div class="stabs">
 <?php foreach($NS as $k=>$nm): ?><a<?= $n===$k?' class="on"':'' ?> href="settings.php?v=notifications&amp;n=<?= $k ?>"><?= h($nm) ?><?= !empty($NCf[$k])?' <span class="ndot"></span>':'' ?></a>
 <?php endforeach; ?>
@@ -1390,14 +1391,14 @@ $NCf=notify_cfg();
 <?= f(t('Användarnamn (tomt = ingen inloggning)','Username (empty = no login)'),'smtp_user','') ?><?= sf(t('Lösenord','Password'),'smtp_pass') ?>
 <?= f(t('Avsändaradress','Sender address'),'smtp_from','','email') ?><?= f(t('Avsändarnamn','Sender name'),'smtp_from_name','VM Monitor') ?>
 <label class="f" style="min-width:340px"><?= t('Larmkontakter (e-post, flera: komma eller ny rad)','Alarm contacts (email, several: comma or new line)') ?><textarea name="alarm_contacts" rows="2" cols="44" placeholder="a@exempel.se, b@exempel.se"><?= h(setting('alarm_contacts','')) ?></textarea></label></div>
-<div class="inline" style="margin-top:10px"><input form="f_tm" type="email" name="to" required placeholder="<?= t('Skicka testmail till…','Send test mail to…') ?>"><button form="f_tm" class="btn sm"><?= t('Skicka testmail','Send test mail') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:10px"><input form="f_tm" type="email" name="to" required placeholder="<?= t('Skicka testmail till…','Send test mail to…') ?>"><button form="f_tm" class="btn sm"><?= t('Skicka testmail','Send test mail') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='tg'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="tg">
 <div class="card ntp">
 <div class="inline"><?= sf(t('Bot-token','Bot token'),'tg_token','size="40"') ?><?= f(t('Chat-ID (flera: komma)','Chat ID (several: comma)'),'tg_chat','','text','placeholder="-1001234567890" size="30"') ?><?= f(t('Tråd-ID (valfritt, för forum-ämnen)','Thread ID (optional, for forum topics)'),'tg_thread','') ?></div>
-<div class="inline" style="margin-top:10px"><button form="f_tt" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:10px"><button form="f_tt" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='wh'): ?>
@@ -1406,27 +1407,25 @@ $NCf=notify_cfg();
 <div class="inline"><?= f('URL','wh_url','','text','placeholder="https://…" size="50"') ?>
 <label class="f"><?= t('Format','Format') ?><?= opts('wh_format',['json'=>t('Generisk JSON','Generic JSON'),'slack'=>'Slack / Teams ({"text"})','discord'=>'Discord ({"content"})'],setting('wh_format','json')) ?></label>
 <?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde / hemlighet','Header value / secret'),'wh_secret','size="30"') ?></div>
-<div class="inline" style="margin-top:10px"><button form="f_tw" class="btn sm"><?= t('Skicka testanrop','Send test call') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:10px"><button form="f_tw" class="btn sm"><?= t('Skicka testanrop','Send test call') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='signal'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="signal">
 <div class="card ntp">
-<p class="mut"><?= t('Signal har inget officiellt API. Detta kräver en egen <a href="https://github.com/bbernhard/signal-cli-rest-api" target="_blank" rel="noopener">signal-cli-rest-api</a> (Docker) där ett nummer är registrerat eller länkat. Ange dess adress, avsändarnumret och mottagare (E.164, t.ex. +46701234567).','Signal has no official API. This needs your own <a href="https://github.com/bbernhard/signal-cli-rest-api" target="_blank" rel="noopener">signal-cli-rest-api</a> (Docker) with a registered or linked number. Enter its address, the sender number and recipients (E.164, e.g. +46701234567).') ?></p>
 <div class="inline"><?= f(t('API-adress','API address'),'signal_url','','text','placeholder="http://localhost:8080" size="34"') ?><?= f(t('Avsändarnummer','Sender number'),'signal_from','','text','placeholder="+46701234567"') ?><?= f(t('Mottagare (flera: komma)','Recipients (several: comma)'),'signal_to','','text','placeholder="+46709876543" size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'signal_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'signal_secret','size="30"') ?></div>
-<div class="inline" style="margin-top:10px"><button form="f_tsg" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:10px"><button form="f_tsg" class="btn sm"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='ntfy'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="ntfy">
 <div class="card ntp">
-<p class="mut"><?= t('ntfy skickar notiser till en app på iPhone och Android (appen heter ntfy). Installera appen och prenumerera på ditt topic. Du kan använda den publika servern ntfy.sh, din egen server, eller båda. På ntfy.sh är topic-namnet det enda skyddet, så välj ett långt slumpmässigt namn.','ntfy sends notifications to an app on iPhone and Android (the app is called ntfy). Install the app and subscribe to your topic. You can use the public server ntfy.sh, your own server, or both. On ntfy.sh the topic name is the only protection, so choose a long random name.') ?></p>
 <div class="inline" style="margin-top:6px"><label class="chk"><input type="checkbox" name="ntfy_pub" value="1"<?= setting('ntfy_pub','0')==='1'?' checked':'' ?>> <b><?= t('Använd ntfy.sh (publik server)','Use ntfy.sh (public server)') ?></b></label></div>
 <div class="inline" style="margin-top:6px"><?= f('Topic','ntfy_pub_topic','','text','size="36" placeholder="vmmon-a1b2c3d4e5f6a7b8" id="ntfypt"') ?><button type="button" class="btn sm" id="ntfyrnd" style="align-self:flex-end"><?= t('Slumpa topic','Random topic') ?></button><?= sf(t('Åtkomsttoken (valfritt, för reserverat topic)','Access token (optional, for a reserved topic)'),'ntfy_pub_token','size="30"') ?></div>
 <div class="inline" style="margin-top:18px"><label class="chk"><input type="checkbox" name="ntfy_own" value="1"<?= setting('ntfy_own','0')==='1'?' checked':'' ?>> <b><?= t('Använd egen ntfy-server','Use your own ntfy server') ?></b></label></div>
 <div class="inline" style="margin-top:6px"><?= f(t('Serveradress','Server address'),'ntfy_own_url','','text','placeholder="https://ntfy.example.com" size="34"') ?><?= f('Topic','ntfy_own_topic','','text','size="26" placeholder="vmmon"') ?><?= sf(t('Token eller användare:lösenord (valfritt)','Token or user:password (optional)'),'ntfy_own_token','size="30"') ?></div>
-<div class="inline" style="margin-top:14px"><button type="button" class="btn sm" onclick="document.getElementById('f_tn').submit()"><?= t('Skicka testmeddelande','Send test message') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:14px"><button type="button" class="btn sm" onclick="document.getElementById('f_tn').submit()"><?= t('Skicka testmeddelande','Send test message') ?></button></div>
 <script>
 document.getElementById('ntfyrnd').onclick = function () {
     var a = new Uint8Array(8);
@@ -1439,7 +1438,6 @@ document.getElementById('ntfyrnd').onclick = function () {
 <?php if($n==='sms'): ?>
 <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="sms">
 <div class="card ntp">
-<p class="mut"><?= t('Fungerar med de flesta SMS-leverantörer som har ett HTTP-API (46elks, Twilio, Sinch, Telnyx m.fl.). Skriv in leverantörens URL och en meddelandemall med {to}, {from} och {message}. Kom ihåg att SMS kostar per meddelande – använd det bara för kritiska larm.','Works with most SMS providers that have an HTTP API (46elks, Twilio, Sinch, Telnyx, etc.). Enter the provider URL and a body template using {to}, {from} and {message}. Remember that SMS costs per message – use it for critical alerts only.') ?></p>
 <div class="inline"><label class="f"><?= t('Mall (fyller i fälten nedan)','Preset (fills the fields below)') ?><select id="smsp"><option value="">–</option><option value="46elks">46elks</option><option value="twilio">Twilio</option><option value="generic">JSON-API (Bearer)</option></select></label>
 <?= f('URL','sms_url','','text','placeholder="https://api.46elks.com/a1/sms" size="46"') ?>
 <label class="f"><?= t('Metod','Method') ?><?= opts('sms_method',['POST'=>'POST','GET'=>'GET'],setting('sms_method','POST')) ?></label>
@@ -1448,7 +1446,7 @@ document.getElementById('ntfyrnd').onclick = function () {
 <?= f(t('Avsändare (från)','Sender (from)'),'sms_from','','text','placeholder="VMMonitor"') ?><?= f(t('Mottagare (flera: komma)','Recipients (several: comma)'),'sms_to','','text','placeholder="+46701234567" size="30"') ?><?= f(t('Max tecken','Max characters'),'sms_max','300','number') ?></div>
 <div class="inline" style="margin-top:10px"><?= f(t('API-användare / konto (Basic auth, valfritt)','API user / account (Basic auth, optional)'),'sms_user','') ?><?= sf(t('API-lösenord / token','API password / token'),'sms_pass') ?>
 <?= f(t('Header-namn (valfritt)','Header name (optional)'),'sms_header','','text','placeholder="Authorization"') ?><?= sf(t('Header-värde, t.ex. Bearer …','Header value, e.g. Bearer …'),'sms_secret','size="30"') ?></div>
-<div class="inline" style="margin-top:10px"><button form="f_ts" class="btn sm"><?= t('Skicka test-SMS','Send test SMS') ?></button><span class="mut"><?= t('(använder sparade inställningar)','(uses saved settings)') ?></span></div>
+<div class="inline" style="margin-top:10px"><button form="f_ts" class="btn sm"><?= t('Skicka test-SMS','Send test SMS') ?></button></div>
 <script>
 (function () {
     var p = document.getElementById('smsp');
@@ -1495,7 +1493,6 @@ try{
 }
 ?>
 <div class="card ntp">
-<p class="mut"><?= t('Web Push skickar notiser direkt till telefonens eller datorns webbläsare, utan någon app från en app-butik. Aktivera det på varje enhet där du vill ha notiserna. På Android fungerar det i Chrome. På iPhone/iPad (iOS 16.4 eller senare) måste sidan först läggas på hemskärmen (Dela → Lägg till på hemskärmen) och öppnas därifrån. Kräver HTTPS.','Web Push sends notifications straight to the browser on your phone or computer, without an app from an app store. Enable it on each device where you want the notifications. On Android it works in Chrome. On iPhone/iPad (iOS 16.4 or later) the page must first be added to the home screen (Share → Add to Home Screen) and opened from there. Requires HTTPS.') ?></p>
 <?php if(!is_https()): ?><p class="badt"><?= t('Sidan körs inte över HTTPS – webbläsare tillåter Web Push bara över HTTPS.','The page is not served over HTTPS – browsers only allow Web Push over HTTPS.') ?></p><?php endif; ?>
 <?php if(!$vk): ?><p class="badt"><?= t('Kunde inte skapa VAPID-nycklar (PHP-tillägget openssl saknas?).','Could not create the VAPID keys (is the PHP openssl extension missing?).') ?></p>
 <?php elseif(!$ptab): ?><p class="badt"><?= t('Tabellen push_subs saknas – kör uppdateringen (sql/4.17.sql).','The table push_subs is missing – run the update (sql/4.17.sql).') ?></p>

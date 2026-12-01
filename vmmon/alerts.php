@@ -557,10 +557,10 @@ $SV=sev_names();
 $NC=notify_cfg();
 $any=false;
 foreach(['email'=>['notify_email',t('E-post','Email'),1],'tg'=>['notify_tg','Telegram',0],'wh'=>['notify_wh','Webhook',0],'sms'=>['notify_sms','SMS',0],'signal'=>['notify_signal','Signal',0],'ntfy'=>['notify_ntfy','ntfy',0],'push'=>['notify_push','Web Push',0]] as $nk=>[$col,$lab,$def]){
-    $on=(bool)($ed[$col]??($NC[$nk]?$def:0));
-    if(!$NC[$nk]&&!$on) continue;
+    $on=(bool)($ed[$col]??$def);
+    if(!$NC[$nk]) continue;
     $any=true;
-    echo '<label><input type="checkbox" name="n_'.$nk.'" value="1"'.($on?' checked':'').'> '.h($lab).(!$NC[$nk]?' <small class="mut">('.t('inte konfigurerad','not configured').')</small>':'').'</label>';
+    echo '<label><input type="checkbox" name="n_'.$nk.'" value="1"'.($on?' checked':'').'> '.h($lab).'</label>';
 }
 if(!$any) echo '<span class="mut">'.t('Inga notifieringskanaler är konfigurerade – ställ in dem under Inställningar > Notifieringar.','No notification channels are configured – set them up under Settings > Notifications.').'</span>';
 ?></div></div></div>

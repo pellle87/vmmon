@@ -216,19 +216,33 @@ function api_prometheus(){
 
 // Health of VM Monitor itself, for the external watchdog (api/v1.php?r=health).
 // status: ok, degraded (a service the watchdog should warn about) or fail.
-// The watchdog (separate container, User-Agent vmmon-watchdog/<version>) records every check-in: time, address and result are saved in the settings
-// (for the dot on the dashboard) and in the log (source Watchdog, History -> Logs).
-function api_watchdog_checkin($ver, $h)
+// The watchdog (separate container, User-Agent vmmon-watchdog/<version>) records every check-in: per watchdog (by address) the time, version and result are saved
+// in the settings (for the dot on the dashboard, entries older than 14 days are dropped) and in the log (source Watchdog, History -> Logs).
+function api_watchdog_checkin($ver, $h, $checks)
 {
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
     $bad = [];
     foreach ($h['services'] ?? [] as $n => $x) {
-        if (empty($x['ok'])) {
+        if (empty($x['ok']) && (!$checks || in_array($n, $checks, true))) {
             $bad[] = $n;
         }
     }
-    set_setting('wd_last', json_encode(['t' => time(), 'ip' => $ip, 'v' => $ver, 's' => $h['status'] ?? '']));
-    applog($bad ? 'warning' : 'info', 'watchdog', 'Check-in from ' . $ip . ' (watchdog ' . $ver . '): ' . ($h['status'] ?? '?') . ($bad ? ' – ' . implode(', ', $bad) : ''));
+    $map = json_decode((string)setting('wd_last', ''), true);
+    if (!is_array($map)) {
+        $map = [];
+    }
+    if (isset($map['t'])) {
+        $map = [(string)($map['ip'] ?? '?') => $map];
+    }
+    $now = time();
+    $map[$ip] = ['t' => $now, 'ip' => $ip, 'v' => $ver, 's' => $bad ? 'problem' : 'ok'];
+    foreach ($map as $k => $x) {
+        if (!is_array($x) || $now - (int)($x['t'] ?? 0) > 14 * 86400) {
+            unset($map[$k]);
+        }
+    }
+    set_setting('wd_last', json_encode($map));
+    applog($bad ? 'warning' : 'info', 'watchdog', 'Check-in from ' . $ip . ' (watchdog ' . $ver . '): ' . ($bad ? 'problem – ' . implode(', ', $bad) : 'ok') . '. ' . ($checks ? 'Checked: ' . implode(', ', $checks) : 'Checked: all'));
 }
 function api_health()
 {

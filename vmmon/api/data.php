@@ -319,5 +319,15 @@ try{
     if(is_array($pv)) $out[]=['posmeta'=>1,'cols'=>(int)($pv['cols']??0),'u'=>(int)($pv['u']??1),'p'=>$pv['p']??new stdClass];
 }catch(Throwable $e){}
 $wdj=json_decode((string)setting('wd_last',''),true);
-if(is_array($wdj)&&!empty($wdj['t'])) $out[]=['wdmeta'=>1,'age'=>max(0,time()-(int)$wdj['t']),'at'=>date('Y-m-d H:i:s',(int)$wdj['t']),'ip'=>(string)($wdj['ip']??''),'v'=>(string)($wdj['v']??''),'s'=>(string)($wdj['s']??'')];
+if(is_array($wdj)){
+    if(isset($wdj['t'])) $wdj=[(string)($wdj['ip']??'?')=>$wdj];
+    $wl=[];
+    foreach($wdj as $x){
+        $ag=time()-(int)($x['t']??0);
+        if(!is_array($x)||$ag>14*86400) continue;
+        $wl[]=['age'=>max(0,$ag),'ip'=>(string)($x['ip']??''),'v'=>(string)($x['v']??''),'s'=>(string)($x['s']??'')];
+    }
+    usort($wl,fn($p,$q)=>strcmp($p['ip'],$q['ip']));
+    if($wl) $out[]=['wdmeta'=>1,'list'=>$wl];
+}
 echo json_encode($out);

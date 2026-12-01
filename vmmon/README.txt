@@ -372,3 +372,4 @@ v4.12: Block tabs (History -> Blocks and Alert -> Blocks) now look like tabs, th
 v4.13: Watchdog (v1.1+) check-ins are recorded (time, address, result) in the log under source Watchdog (History -> Logs) and shown as a glowing dot at the top left of the dashboard toolbar. History -> Logs and Export are now history.php?v=logs and ?v=export (old addresses redirect). Docker source filter fixed.
 v4.14: The watchdog dot tooltip leads with how long ago the watchdog last checked.
 v4.15: The watchdog dot now shows its tooltip on hover (time since the last check, live), larger hover area.
+v4.16: Watchdog dot: one tooltip line per watchdog (last check, address, version; entries older than 14 days are dropped, no dot if none). Check-ins in the log say what was checked (watchdog 1.3+).

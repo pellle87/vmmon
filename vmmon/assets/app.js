@@ -672,25 +672,31 @@ wkPoll();
 setInterval(wkPoll, 5000);
 // Watchdog check-in dot (top left in the toolbar box): green when the watchdog has checked in within the last 5 minutes, red otherwise
 let WD = null;
-function wdAge() {
-    return WD.age + Math.round((Date.now() - WD.got) / 1000);
+function wdAge(w) {
+    return w.age + Math.round((Date.now() - WD.got) / 1000);
+}
+function wdOk() {
+    return WD.list.some((w) => wdAge(w) <= 300 && w.s !== "problem");
 }
 function wdTip() {
-    const age = wdAge(),
-        ok = age <= 300 && WD.s !== "fail",
-        ago = age < 90 ? age + " s" : Math.round(age / 60) + " min";
-    return T("Watchdog kollade senast för ", "Watchdog last checked ") + ago + T(" sedan", " ago") + " (" + WD.at + (WD.ip ? ", " + WD.ip : "") + (WD.v ? ", v" + WD.v : "") + ")" + (ok ? "" : " – " + T("ingen kontroll på över 5 min", "no check for over 5 min"));
+    return WD.list
+        .map((w) => {
+            const age = wdAge(w),
+                ago = age < 90 ? age + " s" : age < 7200 ? Math.round(age / 60) + " min" : age < 172800 ? Math.round(age / 3600) + " h" : Math.round(age / 86400) + " d";
+            return `<div class="${age > 300 || w.s === "problem" ? "badt" : ""}">${e(T("Watchdog kollade senast för ", "Watchdog last checked ") + ago + T(" sedan", " ago") + (w.ip ? " " + T("från ", "from ") + w.ip : "") + (w.v ? " v" + w.v : ""))}</div>`;
+        })
+        .join("");
 }
 function wdDot() {
-    if (!WD) return "";
-    return `<span class="wdd ${wdAge() <= 300 && WD.s !== "fail" ? "ok" : "bad"}"></span>`;
+    if (!WD || !WD.list.length) return "";
+    return `<span class="wdd ${wdOk() ? "ok" : "bad"}"></span>`;
 }
 function load() {
     if (dragging || hover || (EDIT && !FORCE)) return;
     $.getJSON("api/data.php", { view: VIEW, edit: EDIT ? 1 : 0, lay: LAY }, (all) => {
         if (dragging || hover) return;
         const wm = all.find((x) => x.wdmeta);
-        WD = wm ? { age: wm.age, at: wm.at, ip: wm.ip, v: wm.v, s: wm.s, got: Date.now() } : null;
+        WD = wm ? { list: wm.list, got: Date.now() } : null;
         all = all.filter((x) => !x.wdmeta);
         const pm = all.find((x) => x.posmeta);
         if (pm || LAYSW) POSS = pm || null;
@@ -1962,10 +1968,10 @@ $("#grid")
     });
 $("#sum")
     .on("mouseenter", ".wdd", function (ev) {
-        if (!WD) return;
+        if (!WD || !WD.list.length) return;
         hover = true;
         hk++;
-        $("#tip").addClass("sm pt").html(`<div>${e(wdTip())}</div>`).show();
+        $("#tip").addClass("sm pt").html(wdTip()).show();
         posTip(ev);
     })
     .on("mousemove", ".wdd", function (ev) {

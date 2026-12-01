@@ -127,7 +127,8 @@ try{
             header('Cache-Control: no-store');
             $hh = api_health();
             if (preg_match('~^vmmon-watchdog/([\w.]+)~', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''), $wm)) {
-                api_watchdog_checkin($wm[1], $hh);
+                $wc = array_values(array_intersect(['database', 'worker', 'receiver', 'zabbix_listener', 'disk'], array_map('trim', explode(',', (string)($_GET['checks'] ?? '')))));
+                api_watchdog_checkin($wm[1], $hh, $wc);
             }
             api_json($hh);
         case 'metrics':

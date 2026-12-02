@@ -184,8 +184,12 @@ $cat=catalog(true);
 $checks=db()->query('SELECT * FROM server_checks ORDER BY server_id,id')->fetchAll();
 $CK=[];
 $svcOf=[];
+$SVCSET=[];
+foreach($servers as $s){
+    if($s['is_services']) $SVCSET[$s['id']]=true;
+}
 foreach($checks as $c){
-    $isv=!empty($servers)&&array_filter($servers,fn($s)=>$s['id']==$c['server_id']&&$s['is_services']);
+    $isv=!empty($SVCSET[$c['server_id']]);
     $CK[$c['id']]=$isv?(($c['target']?:'?').' – '.($cat[$c['source']][$c['kind']][0]??$c['kind'])):(($ST[$c['server_id']]??'?').' – '.$c['label']);
 }
 $nifs=db()->query('SELECT server_id,if_index,name,speed_mbps,oper FROM net_if ORDER BY server_id,name')->fetchAll();
@@ -328,9 +332,11 @@ echo pbox('p_srv','src_zabbix zbx src_pbs ha_state ha_supported ha_updates ha_un
 $cl='';
 $srvs=$servers;
 $ord=array_flip(['srv','hv','nw','st','bmc','svc']);
+$CBYS=[];
+foreach($checks as $c) $CBYS[$c['server_id']][]=$c;
 usort($srvs,fn($a,$b)=>(($ord[dev_cat($a)]??9)<=>($ord[dev_cat($b)]??9))?:strcasecmp((string)$ST[$a['id']],(string)$ST[$b['id']]));
 foreach($srvs as $s){
-    $its=array_filter($checks,fn($c)=>$c['server_id']==$s['id']);
+    $its=$CBYS[$s['id']]??[];
     if(!$its) continue;
     $svc=(int)$s['is_services']===1;
     $ic=$ICO[dev_cat($s)];

@@ -415,3 +415,4 @@ v4.20.3: The watchdog check-in now records the same client address as the API to
 v4.20.4: Syslog has moved from the main menu to a tab under History (Log lines and Firewall summary as sub-tabs, same look as FW blocks). The receiver-status box is gone (a warning only appears if the receiver is not running). The Blocks tab and the menu entry are now called FW blocks. No new migration.
 v4.20.5: Syslog tab moved between Alerts and Server Logs; the Log lines / Firewall summary tabs now sit directly on the filter box like the tabs under FW blocks. No new migration.
 v4.20.6: Removed the explanatory texts above the Audit, All events, FW blocks and Firewall summary tables. No new migration.
+v4.20.7: Speed: the Alert rules page no longer loops over every device for each service check (built once), and the Firewall summary keeps its result for 60 s (1 h for a period that has ended). No new migration.

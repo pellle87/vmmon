@@ -40,16 +40,26 @@ $devs=[];
 $any=false;
 try{
     $devs=db()->query('SELECT id,name FROM servers WHERE is_services=0 ORDER BY name')->fetchAll();
-    $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act ORDER BY day DESC');
-    $q->execute($p);
-    foreach($q->fetchAll() as $r){
-        $days[$r['day']][$r['act']]=(int)$r['c'];
-    }
-    foreach(['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'] as $k=>$col){
-        $g=$k==='dport'?'proto,dport':$k;
-        $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".($k==='rule'?"rule<>''":($k==='dport'?'dport>0':"$k<>''"))." GROUP BY $g ORDER BY c DESC LIMIT 15");
-        $q->execute($pa);
-        $tops[$k]=$q->fetchAll();
+    // The four top lists scan every row in the period, so the result is kept for a short time (a closed period for longer)
+    $ck=sys_get_temp_dir().'/vmmon-fwsum-'.md5(__DIR__.'|'.$from.'|'.$to.'|'.$fd.'|'.$fa).'.json';
+    $ttl=$to<date('Y-m-d')?3600:60;
+    $hit=is_file($ck)&&filemtime($ck)>time()-$ttl?json_decode((string)@file_get_contents($ck),true):null;
+    if(is_array($hit)&&isset($hit['days'],$hit['tops'])){
+        $days=$hit['days'];
+        $tops=$hit['tops'];
+    } else {
+        $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act ORDER BY day DESC');
+        $q->execute($p);
+        foreach($q->fetchAll() as $r){
+            $days[$r['day']][$r['act']]=(int)$r['c'];
+        }
+        foreach(['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'] as $k=>$col){
+            $g=$k==='dport'?'proto,dport':$k;
+            $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".($k==='rule'?"rule<>''":($k==='dport'?'dport>0':"$k<>''"))." GROUP BY $g ORDER BY c DESC LIMIT 15");
+            $q->execute($pa);
+            $tops[$k]=$q->fetchAll();
+        }
+        @file_put_contents($ck,json_encode(['days'=>$days,'tops'=>$tops]),LOCK_EX);
     }
     $any=(bool)db()->query('SELECT 1 FROM log_fw_daily LIMIT 1')->fetchColumn();
 }catch(Throwable $e){

@@ -103,7 +103,6 @@ flash();
 <h2><?= t('Historik', 'History') ?></h2>
 <?php hist_tabs('audit'); ?>
 <?php if (!$tbl) echo '<p class="card badt">' . t('Tabellen app_log saknas.', 'The app_log table is missing.') . '</p>'; ?>
-<p class="mut"><?= t('Vem som lade till, ändrade, inaktiverade eller tog bort något, och när. Raderna rensas enligt loggretentionen under Konfiguration.', 'Who added, changed, disabled or deleted what, and when. Rows are removed according to the log retention under Configuration.') ?></p>
 <form method="get" class="card inline"><input type="hidden" name="v" value="audit">
 <label class="f"><?= t('Användare', 'User') ?><select name="u"><option value=""><?= t('Alla', 'All') ?></option><?php foreach ($users as $x) echo '<option' . ($x === $usr ? ' selected' : '') . '>' . h($x) . '</option>'; ?></select></label>
 <label class="f"><?= t('Åtgärd', 'Action') ?><select name="k"><option value=""><?= t('Alla', 'All') ?></option><?php foreach ($kinds as $k => $lb) echo '<option value="' . $k . '"' . ($k === $kind ? ' selected' : '') . '>' . h($lb) . '</option>'; ?></select></label>

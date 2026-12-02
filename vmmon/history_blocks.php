@@ -38,7 +38,6 @@ foreach (db()->query("SELECT CASE WHEN status IN ('pending','active','failed') T
 $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JOIN servers s ON s.id=b.server_id LEFT JOIN alert_rules r ON r.id=b.rule_id WHERE $where ORDER BY GREATEST(b.created, COALESCE(b.removed,b.created)) DESC, b.id DESC LIMIT $lim")->fetchAll();
 $names = ['' => t('Alla', 'All'), 'active' => t('Aktiva', 'Active'), 'expired' => t('Utgångna', 'Expired'), 'removed' => t('Borttagna', 'Removed'), 'rejected' => t('Avvisade', 'Rejected')];
 ?>
-<p class="mut"><small><?= t('Aktiva, utgångna och borttagna blockeringar samt avvisade förslag. Historiken sparas. Fler kolumner kan läggas till med Kolumner-knappen.', 'Active, expired and removed blocks, and rejected proposals. The history is kept. More columns can be added with the Columns button.') ?></small></p>
 <div class="stabs">
     <?php foreach ($names as $k => $n): ?>
         <a<?= $fs === $k ? ' class="on"' : '' ?> href="history.php?v=blocks<?= $k !== '' ? '&amp;s=' . $k : '' ?>"><?= h($n) ?> (<?= (int)$cnt[$k] ?>)</a>

@@ -89,7 +89,7 @@ function api_auth(){
             $al=trim((string)($r['allowed_ips']??''));
             if($al!==''&&!api_ip_match(client_ip(),$al)){
                 usleep(400000);
-                applog('warning','api','API token "'.$r['name'].'" used from an address that is not allowed: '.client_ip());
+                applog('warning','api','API token "'.$r['name'].'" used from an address that is not allowed: '.client_ip().' (connection from '.($_SERVER['REMOTE_ADDR']??'?').')');
                 http_response_code(403);
                 header('Content-Type: application/json');
                 echo json_encode(['error'=>'forbidden','message'=>'This token may not be used from your IP address']);
@@ -277,7 +277,7 @@ function api_prometheus(){
 // in the settings (for the dot on the dashboard, entries older than 14 days are dropped) and in the log (source Watchdog, History -> Logs).
 function api_watchdog_checkin($ver, $h, $checks)
 {
-    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $ip = client_ip();
     $bad = [];
     foreach ($h['services'] ?? [] as $n => $x) {
         if (empty($x['ok']) && (!$checks || in_array($n, $checks, true))) {

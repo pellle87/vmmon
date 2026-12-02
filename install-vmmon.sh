@@ -196,6 +196,10 @@ install_packages(){
   [[ $VMMON_TLS == letsencrypt ]] && { [[ $VMMON_WEB == apache ]] && pk+=(certbot python3-certbot-apache) || pk+=(certbot python3-certbot-nginx); }
   info "Installing: ${pk[*]}"
   apt_i "${pk[@]}"
+  if ! command -v fping >/dev/null; then
+    info "fping did not get installed, trying it on its own…"
+    apt_i fping || warn "Could not install fping ($(apt-cache policy fping 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -1)). Check: apt-get install fping"
+  fi
   if [[ $VMMON_PHP != distro ]]; then update-alternatives --set php "/usr/bin/php$VMMON_PHP" >/dev/null 2>&1 || true; fi
   PHPV=$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
   php -r 'exit(PHP_MAJOR_VERSION>=8?0:1);' || die "PHP $PHPV is too old – VM Monitor needs PHP 8+. Let the script add Ondřej Surý's package source (remove VMMON_PHP=distro)."
@@ -638,7 +642,7 @@ EOF
   if systemctl is-active --quiet vmmon-worker; then ok "The vmmon-worker service is running$(systemctl is-enabled --quiet vmmon-worker && echo ' and starts automatically on reboot')"; else warn "vmmon-worker did not start – see: journalctl -u vmmon-worker -n 50"; fi
   # fping pings many devices in parallel (the worker falls back to plain ping if it does not work for the service user)
   if command -v fping >/dev/null; then
-    if su -s /bin/sh "$WEBUSER" -c 'fping -C 1 -q -t 500 127.0.0.1' >/dev/null 2>&1; then ok "fping works for $WEBUSER (parallel ping)"; else warn "fping is installed but does not work for $WEBUSER – vmmon uses plain ping (check: getcap \$(command -v fping))"; fi
+    if su -s /bin/sh "$WEBUSER" -c 'fping -C 1 -q -t 500 127.0.0.1' >/dev/null 2>&1; then ok "fping works for $WEBUSER (parallel ping)"; else if command -v setcap >/dev/null && setcap cap_net_raw+ep "$(command -v fping)" 2>/dev/null && su -s /bin/sh "$WEBUSER" -c 'fping -C 1 -q -t 500 127.0.0.1' >/dev/null 2>&1; then ok "fping works for $WEBUSER after setting cap_net_raw (parallel ping)"; else warn "fping is installed but does not work for $WEBUSER – vmmon uses plain ping (check: getcap \$(command -v fping); inside an unprivileged container raw sockets can be blocked)"; fi; fi
   else warn "fping is missing – vmmon uses plain ping one at a time"; fi
   # Listener for Zabbix agents in active mode (only if you chose it). It opens no port until it is turned on under Settings > Zabbix.
   # Large UDP receive buffer so syslog/traps are not dropped in bursts (the receiver asks for 16 MB)

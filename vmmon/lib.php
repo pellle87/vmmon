@@ -323,9 +323,10 @@ function log_dev_note($kind,$sid){
 }
 function hist_tabs($on){
     $T=['alerts'=>[t('Larm','Alerts'),'history.php?v=alerts']];
+    $T['syslog']=['Syslog','syslog.php'];
     if(is_admin()) $T['logs']=[t('Serverloggar','Server Logs'),'history.php?v=logs'];
     if(is_admin()) $T['audit']=['Audit','history.php?v=audit'];
-    $T+=['svc'=>[t('Tjänster','Services'),'history.php?v=svc'],'srv'=>[t('Server-checks','Server checks'),'history.php?v=srv'],'evt'=>[t('Alla events','All events'),'history.php?v=evt'],'blocks'=>['FW blocks','history.php?v=blocks'],'log'=>['Trap','history.php?v=log'],'syslog'=>['Syslog','syslog.php'],'export'=>['Export','history.php?v=export']];
+    $T+=['svc'=>[t('Tjänster','Services'),'history.php?v=svc'],'srv'=>[t('Server-checks','Server checks'),'history.php?v=srv'],'evt'=>[t('Alla events','All events'),'history.php?v=evt'],'blocks'=>['FW blocks','history.php?v=blocks'],'log'=>['Trap','history.php?v=log'],'export'=>['Export','history.php?v=export']];
     echo '<div class="rngn">';
     foreach($T as $k=>[$n,$u]) echo '<a class="btn sm'.($on===$k?' on':'').'" href="'.$u.'">'.h($n).'</a>';
     echo '</div>';

@@ -4018,7 +4018,8 @@ table.tc-meas th {
     font-weight: 600;
 }
 .stabs + .tcw table.card,
-.stabs + table.card {
+.stabs + table.card,
+.stabs + form.card.hf {
     border-top-left-radius: 0;
     margin-top: 0;
 }

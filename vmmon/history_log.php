@@ -157,9 +157,10 @@ top(t('Historik','History'));
 flash();
 ?>
 <h2><?= t('Historik','History') ?></h2>
-<?php if($LM==='syslog'){ hist_tabs('syslog'); syslog_tabs('log'); } else hist_tabs('log'); ?>
+<?php hist_tabs($LM==='syslog'?'syslog':'log'); ?>
 <?php if(!$err&&!$run): ?><p class="card badt">○ <?= t('Mottagaren körs inte, så inga nya händelser tas emot.','The receiver is not running, so no new events are received.') ?> <a href="settings.php?v=syslog"><?= t('Se Konfiguration → Syslog','See Configuration → Syslog') ?></a></p><?php endif; ?>
 <?php if(!empty($ri['cnt']['drop'])&&$run): ?><p class="card badt">⚠ <?= sprintf(t('%d rader har släppts sedan mottagaren startade (för många per minut från en avsändare). Höj eller stäng av gränsen under Konfiguration → Syslog.','%d lines were dropped since the receiver started (too many per minute from one sender). Raise or disable the limit under Configuration → Syslog.'),(int)$ri['cnt']['drop']) ?></p><?php endif; ?>
+<?php if($LM==='syslog') syslog_tabs('log'); ?>
 <form method="get" class="card hf"><?php if($LM==='trap'): ?><input type="hidden" name="v" value="log"><?php endif; ?>
  <label class="hl"><span><?= t('Från','From') ?></span><input type="datetime-local" name="from" value="<?= h($from) ?>"></label>
  <label class="hl"><span><?= t('Till','To') ?></span><input type="datetime-local" name="to" value="<?= h($to) ?>"></label>

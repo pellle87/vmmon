@@ -19,47 +19,143 @@ if($from>$to){
 }
 $fd=trim((string)($_GET['dev']??''));
 $fa=in_array($_GET['act']??'block',['block','pass','all'],true)?($_GET['act']??'block'):'block';
-$w=['day>=?','day<=?'];
-$p=[$from,$to];
-if($fd==='u') $w[]='server_id=0';
-elseif(ctype_digit($fd)&&$fd!==''){
-    $w[]='server_id=?';
-    $p[]=(int)$fd;
-}
-$wh=' WHERE '.implode(' AND ',$w);
-$wa=$wh;
-$pa=$p;
-if($fa!=='all'){
-    $wa.=' AND act=?';
-    $pa[]=$fa;
-}
 $err='';
 $days=[];
 $tops=[];
 $devs=[];
 $any=false;
+$FWK=['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'];
+$FWC=['src'=>"src<>''",'dst'=>"dst<>''",'dport'=>'dport>0','rule'=>"rule<>''"];
+$FWG=['src'=>'src','dst'=>'dst','dport'=>'proto,dport','rule'=>'rule'];
+function fw_where($dates,$fd,$fa,$useAct)
+{
+    $w=['day IN ('.implode(',',array_fill(0,count($dates),'?')).')'];
+    $p=$dates;
+    if($fd==='u'){
+        $w[]='server_id=0';
+    } elseif($fd!==''&&ctype_digit($fd)){
+        $w[]='server_id=?';
+        $p[]=(int)$fd;
+    }
+    if($useAct&&$fa!=='all'){
+        $w[]='act=?';
+        $p[]=$fa;
+    }
+    return [' WHERE '.implode(' AND ',$w),$p];
+}
+// Days that are not summarised yet (or are still running): counted straight from the raw daily table
+function fw_live($dates,$fd,$fa,&$days,&$acc)
+{
+    global $FWK,$FWC,$FWG;
+    if(!$dates) return;
+    [$wh,$p]=fw_where($dates,$fd,$fa,false);
+    $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act');
+    $q->execute($p);
+    foreach($q->fetchAll() as $r){
+        $days[$r['day']][$r['act']]=($days[$r['day']][$r['act']]??0)+(int)$r['c'];
+    }
+    [$wa,$pa]=fw_where($dates,$fd,$fa,true);
+    foreach($FWK as $k=>$col){
+        $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".$FWC[$k]." GROUP BY ".$FWG[$k]." ORDER BY c DESC LIMIT 300");
+        $q->execute($pa);
+        foreach($q->fetchAll() as $r){
+            $acc[$k][$r['v']]=($acc[$k][$r['v']]??0)+(int)$r['c'];
+        }
+    }
+}
+// Finished days are summarised once into log_fw_dtop (per day, device, action: totals and the 300 biggest values per list)
+function fw_rollup($dates,$fd,$fa,&$days,&$acc)
+{
+    if(!$dates) return;
+    [$wh,$p]=fw_where($dates,$fd,$fa,false);
+    $q=db()->prepare("SELECT day,act,SUM(cnt) c FROM log_fw_dtop$wh AND k='tot' GROUP BY day,act");
+    $q->execute($p);
+    foreach($q->fetchAll() as $r){
+        $days[$r['day']][$r['act']]=($days[$r['day']][$r['act']]??0)+(int)$r['c'];
+    }
+    [$wa,$pa]=fw_where($dates,$fd,$fa,true);
+    foreach(['src','dst','dport','rule'] as $k){
+        $q=db()->prepare("SELECT v,SUM(cnt) c FROM log_fw_dtop$wa AND k=? GROUP BY v ORDER BY c DESC LIMIT 300");
+        $q->execute(array_merge($pa,[$k]));
+        foreach($q->fetchAll() as $r){
+            $acc[$k][$r['v']]=($acc[$k][$r['v']]??0)+(int)$r['c'];
+        }
+    }
+}
+function fw_build_day($day)
+{
+    global $FWK,$FWC,$FWG;
+    $rows=[];
+    $q=db()->prepare('SELECT server_id,act,SUM(cnt) c FROM log_fw_daily WHERE day=? GROUP BY server_id,act');
+    $q->execute([$day]);
+    foreach($q->fetchAll() as $r){
+        $rows[]=[$day,(int)$r['server_id'],$r['act'],'tot','',(int)$r['c']];
+    }
+    foreach($FWK as $k=>$col){
+        $q=db()->prepare("SELECT server_id,act,$col AS v,SUM(cnt) c FROM log_fw_daily WHERE day=? AND ".$FWC[$k]." GROUP BY server_id,act,".$FWG[$k]);
+        $q->execute([$day]);
+        $grp=[];
+        foreach($q->fetchAll() as $r){
+            $grp[$r['server_id'].'|'.$r['act']][]=[(int)$r['server_id'],$r['act'],(string)$r['v'],(int)$r['c']];
+        }
+        foreach($grp as $g){
+            usort($g,fn($a,$b)=>$b[3]<=>$a[3]);
+            foreach(array_slice($g,0,300) as $x){
+                $rows[]=[$day,$x[0],$x[1],$k,mb_substr($x[2],0,60),$x[3]];
+            }
+        }
+    }
+    foreach(array_chunk($rows,300) as $ch){
+        $ph=implode(',',array_fill(0,count($ch),'(?,?,?,?,?,?)'));
+        $flat=[];
+        foreach($ch as $r){
+            foreach($r as $v) $flat[]=$v;
+        }
+        db()->prepare('INSERT INTO log_fw_dtop(day,server_id,act,k,v,cnt) VALUES '.$ph.' ON DUPLICATE KEY UPDATE cnt=VALUES(cnt)')->execute($flat);
+    }
+    db()->prepare('INSERT IGNORE INTO log_fw_dtop_done(day) VALUES(?)')->execute([$day]);
+    db()->exec('DELETE FROM log_fw_dtop WHERE day<DATE_SUB(CURDATE(),INTERVAL 400 DAY)');
+    db()->exec('DELETE FROM log_fw_dtop_done WHERE day<DATE_SUB(CURDATE(),INTERVAL 400 DAY)');
+}
 try{
     $devs=db()->query('SELECT id,name FROM servers WHERE is_services=0 ORDER BY name')->fetchAll();
-    // The four top lists scan every row in the period, so the result is kept for a short time (a closed period for longer)
-    $ck=sys_get_temp_dir().'/vmmon-fwsum-'.md5(__DIR__.'|'.$from.'|'.$to.'|'.$fd.'|'.$fa).'.json';
-    $ttl=$to<date('Y-m-d')?3600:60;
-    $hit=is_file($ck)&&filemtime($ck)>time()-$ttl?json_decode((string)@file_get_contents($ck),true):null;
-    if(is_array($hit)&&isset($hit['days'],$hit['tops'])){
-        $days=$hit['days'];
-        $tops=$hit['tops'];
-    } else {
-        $q=db()->prepare('SELECT day,act,SUM(cnt) c FROM log_fw_daily'.$wh.' GROUP BY day,act ORDER BY day DESC');
-        $q->execute($p);
-        foreach($q->fetchAll() as $r){
-            $days[$r['day']][$r['act']]=(int)$r['c'];
+    $all=[];
+    for($t=strtotime($from);$t<=strtotime($to)&&count($all)<400;$t+=86400){
+        $all[]=date('Y-m-d',$t);
+    }
+    $today=date('Y-m-d');
+    $closed=array_values(array_filter($all,fn($d)=>$d<$today));
+    $done=[];
+    $roll=false;
+    if($closed){
+        try{
+            $q=db()->prepare('SELECT day FROM log_fw_dtop_done WHERE day IN ('.implode(',',array_fill(0,count($closed),'?')).')');
+            $q->execute($closed);
+            $done=array_flip($q->fetchAll(PDO::FETCH_COLUMN));
+            $roll=true;
+        }catch(Throwable $e){
+            $roll=false;
         }
-        foreach(['src'=>'src','dst'=>'dst','dport'=>"CONCAT(proto,'/',dport)",'rule'=>'rule'] as $k=>$col){
-            $g=$k==='dport'?'proto,dport':$k;
-            $q=db()->prepare("SELECT $col AS v, SUM(cnt) c FROM log_fw_daily$wa AND ".($k==='rule'?"rule<>''":($k==='dport'?'dport>0':"$k<>''"))." GROUP BY $g ORDER BY c DESC LIMIT 15");
-            $q->execute($pa);
-            $tops[$k]=$q->fetchAll();
+    }
+    if($roll){
+        // summarise up to 6 missing finished days per page load, newest first; the rest are counted live this time
+        $miss=array_reverse(array_values(array_filter($closed,fn($d)=>!isset($done[$d]))));
+        foreach(array_slice($miss,0,6) as $d){
+            fw_build_day($d);
+            $done[$d]=1;
         }
-        @file_put_contents($ck,json_encode(['days'=>$days,'tops'=>$tops]),LOCK_EX);
+    }
+    $rolled=$roll?array_values(array_filter($closed,fn($d)=>isset($done[$d]))):[];
+    $live=array_values(array_diff($all,$rolled));
+    $acc=[];
+    fw_rollup($rolled,$fd,$fa,$days,$acc);
+    fw_live($live,$fd,$fa,$days,$acc);
+    krsort($days);
+    foreach($acc as $k=>$m){
+        arsort($m);
+        foreach(array_slice($m,0,15,true) as $v=>$c){
+            $tops[$k][]=['v'=>(string)$v,'c'=>$c];
+        }
     }
     $any=(bool)db()->query('SELECT 1 FROM log_fw_daily LIMIT 1')->fetchColumn();
 }catch(Throwable $e){

@@ -1368,15 +1368,16 @@ else {
     }catch(Throwable $e){}
 }
 ?>
-<h3><?= t('MIB-filer','MIB files') ?></h3>
-<p class="card"><?= t('Ladda upp tillverkarens MIB-filer (.mib, .my, .txt eller en .zip med flera). Många MIB:ar bygger på andra: ladda upp även de som listas som saknade.','Upload the vendor MIB files (.mib, .my, .txt or a .zip with many). Many MIBs depend on others: also upload the ones listed as missing.') ?><br><span class="mut"><?= $mn ?> <?= t('namn kända','names known') ?> · <?= t('max uppladdning','upload limit') ?> <?= h(ini_get('upload_max_filesize')) ?> / <?= h(ini_get('post_max_size')) ?></span></p>
-<?php if(!$mf&&setting('mib_seeded','')!=='1'): ?><p class="card warnt"><?= t('Inga MIB-filer inlästa än. De medföljande läses in automatiskt av bakgrundsprocessen, eller klicka här:','No MIB files loaded yet. The bundled ones are loaded automatically by the background service, or click here:') ?></p><?php endif; ?>
-<form method="post" class="inline" style="margin:0 0 8px"><?= csrf_field() ?><input type="hidden" name="a" value="mib_seed"><button class="btn"><?= t('Läs in medföljande MIB-filer (Cisco, HP/Aruba, Fortinet, UniFi, MikroTik, Windows m.fl.)','Load the bundled MIB files (Cisco, HP/Aruba, Fortinet, UniFi, MikroTik, Windows etc.)') ?></button></form>
-<form method="post" enctype="multipart/form-data" class="card inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_upload"><input type="file" name="mibs[]" multiple accept=".mib,.my,.txt,.zip,.xml,.smi"> <button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
-<?php if($miss): ?><p class="card warnt"><?= t('Saknade MIB-filer (importeras av dina uppladdade):','Missing MIB files (imported by your uploads):') ?> <?= h(implode(', ',array_slice(array_keys($miss),0,25))) ?></p><?php endif; ?>
-<h3><?= t('Sök namn / OID','Look up name / OID') ?></h3>
-<form method="get" class="card inline"><input type="hidden" name="v" value="mibs"><input name="q" value="<?= h($mq) ?>" placeholder="ifOperStatus / 1.3.6.1.4.1.11…" size="40"> <button class="btn"><?= t('Sök','Search') ?></button> <span class="mut"><?= t('Hitta numeriskt OID för egna SNMP-värden (Konfiguration → SNMP).','Find the numeric OID for custom SNMP values (Configuration → SNMP).') ?></span></form>
-<?php if($mq!==''): ?><div class="tw"><table class="card"><tr><th>OID</th><th><?= t('Namn','Name') ?></th><th>MIB</th><th><?= t('Typ','Type') ?></th><th><?= t('Värden','Values') ?></th></tr>
+<div class="card mibc">
+<h4><?= t('MIB-filer','MIB files') ?></h4>
+<p><?= t('Ladda upp tillverkarens MIB-filer (.mib, .my, .txt eller en .zip med flera). Många MIB:ar bygger på andra: ladda upp även de som listas som saknade.','Upload the vendor MIB files (.mib, .my, .txt or a .zip with many). Many MIBs depend on others: also upload the ones listed as missing.') ?><br><span class="mut"><?= $mn ?> <?= t('namn kända','names known') ?> · <?= t('max uppladdning','upload limit') ?> <?= h(ini_get('upload_max_filesize')) ?> / <?= h(ini_get('post_max_size')) ?></span></p>
+<?php if(!$mf&&setting('mib_seeded','')!=='1'): ?><p class="warnt"><?= t('Inga MIB-filer inlästa än. De medföljande läses in automatiskt av bakgrundsprocessen, eller klicka här:','No MIB files loaded yet. The bundled ones are loaded automatically by the background service, or click here:') ?></p><?php endif; ?>
+<form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_seed"><button class="btn"><?= t('Läs in medföljande MIB-filer (Cisco, HP/Aruba, Fortinet, UniFi, MikroTik, Windows m.fl.)','Load the bundled MIB files (Cisco, HP/Aruba, Fortinet, UniFi, MikroTik, Windows etc.)') ?></button></form>
+<form method="post" enctype="multipart/form-data" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_upload"><input type="file" name="mibs[]" multiple accept=".mib,.my,.txt,.zip,.xml,.smi"> <button class="btn"><?= t('Ladda upp','Upload') ?></button></form>
+<?php if($miss): ?><p class="warnt"><?= t('Saknade MIB-filer (importeras av dina uppladdade):','Missing MIB files (imported by your uploads):') ?> <?= h(implode(', ',array_slice(array_keys($miss),0,25))) ?></p><?php endif; ?>
+<h4><?= t('Sök namn / OID','Look up name / OID') ?></h4>
+<form method="get" class="inline"><input type="hidden" name="v" value="mibs"><input name="q" value="<?= h($mq) ?>" placeholder="ifOperStatus / 1.3.6.1.4.1.11…" size="40"> <button class="btn"><?= t('Sök','Search') ?></button> <span class="mut"><?= t('Hitta numeriskt OID för egna SNMP-värden (Konfiguration → SNMP).','Find the numeric OID for custom SNMP values (Configuration → SNMP).') ?></span></form>
+<?php if($mq!==''): ?><div class="tw"><table><tr><th>OID</th><th><?= t('Namn','Name') ?></th><th>MIB</th><th><?= t('Typ','Type') ?></th><th><?= t('Värden','Values') ?></th></tr>
 <?php
 foreach($mr as $x): $en=$x['enums']?json_decode($x['enums'],true):[];
 $et=[];
@@ -1385,8 +1386,10 @@ foreach((array)$en as $k=>$nm) $et[]=$nm.'='.$k;
 endforeach;
 if(!$mr):
 ?><tr><td colspan="5"><?= t('Inga träffar.','No matches.') ?></td></tr><?php endif; ?></table></div><?php endif; ?>
-<?php if($mf): ?><details<?= $mq===''?'':'' ?>><summary><b><?= t('Uppladdade MIB-filer','Uploaded MIB files') ?> (<?= count($mf) ?>)</b></summary><div class="tw"><table class="card"><tr><th>Module</th><th><?= t('Fil','File') ?></th><th><?= t('Definitioner','Definitions') ?></th><th><?= t('Uppladdad','Uploaded') ?></th><th></th></tr>
+<?php if($mf): ?><h4><?= t('Uppladdade MIB-filer','Uploaded MIB files') ?> (<?= count($mf) ?>)</h4>
+<details><summary><?= t('Visa listan','Show the list') ?></summary><div class="tw"><table><tr><th>Module</th><th><?= t('Fil','File') ?></th><th><?= t('Definitioner','Definitions') ?></th><th><?= t('Uppladdad','Uploaded') ?></th><th></th></tr>
 <?php foreach($mf as $x): ?><tr><td><?= h($x['module']) ?></td><td><?= h($x['fname']) ?></td><td><?= (int)$x['n'] ?></td><td><?= h($x['uploaded']) ?></td><td><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="a" value="mib_del"><input type="hidden" name="id" value="<?= (int)$x['id'] ?>"><button class="btn sm" onclick="return confirm('<?= h(t('Ta bort denna MIB?','Remove this MIB?')) ?>')"><?= t('Ta bort','Remove') ?></button></form></td></tr><?php endforeach; ?></table></div></details><?php endif; ?>
+</div>
 <?php
 elseif($v==='api'): require_once 'api_lib.php';
 $ok=api_tokens_ok();

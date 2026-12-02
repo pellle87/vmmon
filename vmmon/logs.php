@@ -11,7 +11,7 @@ csrf_check();
 $LV=['debug'=>0,'info'=>1,'warning'=>2,'error'=>3];
 $LN=['debug'=>'Debug','info'=>'Info','warning'=>t('Varning','Warning'),'error'=>t('Fel','Error')];
 $GRP=['auth'=>['auth'],'snmp'=>['snmp','network'],'tcp'=>['tcp'],'url'=>['url'],'zabbix'=>['zabbix'],'pbs'=>['pbs'],'proxmox'=>['proxmox'],'vmhv'=>['vmware','hyperv'],'worker'=>['worker'],'watchdog'=>['watchdog'],'docker'=>['docker'],'alerts'=>['alert','notify'],'config'=>['config','settings'],'csp'=>['csp']];
-$GN=['auth'=>t('Inloggning','Login'),'snmp'=>'SNMP','tcp'=>t('TCP-kontroller','TCP checks'),'url'=>t('URL-kontroller','URL checks'),'zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmhv'=>'VMware / Hyper-V','worker'=>t('Worker (systemd)','Worker (systemd)'),'watchdog'=>'Watchdog','alerts'=>t('Larm och notifieringar','Alerts and notifications'),'config'=>t('Konfiguration','Configuration')];
+$GN=['auth'=>t('Inloggning','Login'),'snmp'=>'SNMP','tcp'=>t('TCP-kontroller','TCP checks'),'url'=>t('URL-kontroller','URL checks'),'zabbix'=>'Zabbix agent','pbs'=>'PBS API','docker'=>'Docker','proxmox'=>'Proxmox API','vmhv'=>'VMware / Hyper-V','worker'=>t('Worker (systemd)','Worker (systemd)'),'watchdog'=>'Watchdog','alerts'=>t('Larm och notifieringar','Alerts and notifications'),'config'=>t('Konfiguration','Configuration'),'csp'=>'CSP (Content-Security-Policy)'];
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $a=$_POST['a']??'';
     if($a==='debug'){

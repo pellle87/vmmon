@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','4.21');
+defined('VMMON_VERSION')||define('VMMON_VERSION','4.21.1');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php';
 // DB credentials live in config.local.php so that config.php can always be replaced

@@ -69,10 +69,10 @@ if ($ok && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-top('Fw blocks');
+top('FW blocks');
 flash();
 ?>
-<h2>Fw blocks</h2>
+<h2>FW blocks</h2>
 <?php if (!$ok): ?>
     <p class="card badt"><?= t('Tabellen fw_blocks saknas – kör den senaste SQL-filen (Uppdatera-fliken) först.', 'The table fw_blocks is missing – run the latest SQL file (Update tab) first.') ?></p>
 <?php
@@ -100,7 +100,7 @@ $rows = db()->query("SELECT b.*,s.name dev,r.name rname FROM fw_blocks b LEFT JO
 ?>
 <p class="mut"><small><?= $view === 'local'
     ? t('Privata adresser, skyddslistan och adresser som överskred gränsen per timme. De blockeras aldrig. Posterna sparas 30 dagar.', 'Private addresses, the whitelist and addresses over the hourly limit. They are never blocked. Entries are kept for 30 days.')
-    : t('Adresser som VM Monitor har blockerat eller föreslagit att blockera. Utgångna och borttagna blockeringar finns under Historik → Blockeringar.', 'Addresses VM Monitor has blocked or proposed to block. Expired and removed blocks are under History → Blocks.') ?></small></p>
+    : t('Adresser som VM Monitor har blockerat eller föreslagit att blockera. Utgångna och borttagna blockeringar finns under Historik → FW blocks.', 'Addresses VM Monitor has blocked or proposed to block. Expired and removed blocks are under History → FW blocks.') ?></small></p>
 <div class="stabs">
     <?php foreach (['ext' => t('Externa adresser', 'External addresses'), 'local' => t('Lokala adresser (hoppade över)', 'Local addresses (skipped)')] as $k => $n): ?>
         <a<?= $view === $k ? ' class="on"' : '' ?> href="fwblocks.php<?= $k === 'ext' ? '' : '?v=' . $k ?>"><?= h($n) ?> (<?= (int)($cnt[$k] ?? 0) ?>)</a>

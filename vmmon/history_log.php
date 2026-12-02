@@ -153,14 +153,12 @@ unset($rr);
 $beat=time()-(int)setting('recv_beat',0);
 $ri=json_decode((string)setting('recv_info',''),true)?:[];
 $run=$beat<40&&($LM==='trap'?(int)($ri['trap']??0):((int)($ri['syslog']??0)||(int)($ri['tcp']??0)));
-top($LM==='syslog'?'Syslog':t('Historik','History'));
+top(t('Historik','History'));
 flash();
 ?>
-<h2><?= $LM==='syslog'?'Syslog':t('Historik','History') ?></h2>
-<?php if($LM==='syslog'): ?><div class="rngn"><a class="btn sm on" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
-<?php else: ?><?php hist_tabs('log'); ?><?php endif; ?>
-<?php if(!$err): ?><p class="card <?= $run?'okt':'badt' ?>"><?php if($run): ?>● <?= t('Mottagaren körs','The receiver is running') ?> (<?= $LM==='trap'?'SNMP trap UDP '.(int)($ri['trap']??0):h(implode(', ',array_filter([($ri['syslog']??0)?'syslog UDP '.(int)$ri['syslog']:'',!empty($ri['tcp'])?'syslog TCP '.(int)$ri['tcp']:'']))) ?>)<?php if(!empty($ri['err'])) echo ' – '.h($ri['err']); ?>
-<?php else: ?>○ <?= t('Mottagaren körs inte, så inga nya händelser tas emot.','The receiver is not running, so no new events are received.') ?> <a href="settings.php?v=syslog"><?= t('Se Konfiguration → Syslog','See Configuration → Syslog') ?></a><?php endif; ?></p><?php endif; ?>
+<h2><?= t('Historik','History') ?></h2>
+<?php if($LM==='syslog'){ hist_tabs('syslog'); syslog_tabs('log'); } else hist_tabs('log'); ?>
+<?php if(!$err&&!$run): ?><p class="card badt">○ <?= t('Mottagaren körs inte, så inga nya händelser tas emot.','The receiver is not running, so no new events are received.') ?> <a href="settings.php?v=syslog"><?= t('Se Konfiguration → Syslog','See Configuration → Syslog') ?></a></p><?php endif; ?>
 <?php if(!empty($ri['cnt']['drop'])&&$run): ?><p class="card badt">⚠ <?= sprintf(t('%d rader har släppts sedan mottagaren startade (för många per minut från en avsändare). Höj eller stäng av gränsen under Konfiguration → Syslog.','%d lines were dropped since the receiver started (too many per minute from one sender). Raise or disable the limit under Configuration → Syslog.'),(int)$ri['cnt']['drop']) ?></p><?php endif; ?>
 <form method="get" class="card hf"><?php if($LM==='trap'): ?><input type="hidden" name="v" value="log"><?php endif; ?>
  <label class="hl"><span><?= t('Från','From') ?></span><input type="datetime-local" name="from" value="<?= h($from) ?>"></label>

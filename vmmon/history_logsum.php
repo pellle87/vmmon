@@ -66,11 +66,11 @@ function ls_link($k,$v,$from,$to,$fd,$fa){
     } else $q[$k]=$v;
     return 'syslog.php?'.http_build_query($q);
 }
-top('Syslog');
+top(t('Historik','History'));
 flash();
 ?>
-<h2>Syslog</h2>
-<div class="rngn"><a class="btn sm" href="syslog.php"><?= t('Loggrader','Log lines') ?></a><a class="btn sm on" href="syslog.php?v=sum"><?= t('Brandvägg, sammanställning','Firewall summary') ?></a></div>
+<h2><?= t('Historik','History') ?></h2>
+<?php hist_tabs('syslog'); syslog_tabs('sum'); ?>
 <p class="mut"><?= t('Dygnssummor av brandväggstrafik (pass och block) som mottagaren räknar upp löpande. Räknas även när "spara inte pass" är på, och finns kvar länge efter att råloggen rensats. Siffrorna börjar räknas från den dag uppdateringen installerades. Klicka på ett värde för att se råloggraderna.','Daily totals of firewall traffic (pass and block) counted continuously by the receiver. Pass traffic is counted even when "do not store pass" is on, and the totals remain long after the raw log is cleaned. Counting starts the day the update was installed. Click a value to see the raw log lines.') ?></p>
 <?php if($err): ?><p class="card badt"><?= h($err) ?></p><?php else: ?>
 <form method="get" class="card hf"><input type="hidden" name="v" value="sum">

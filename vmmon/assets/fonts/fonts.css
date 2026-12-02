@@ -1,0 +1,211 @@
+/* Fonts that ship with VM Monitor (nothing is loaded from the internet). Licences: LICENSES.txt */
+@font-face {
+    font-family: "VM Inter";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("inter-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Inter";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("inter-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Poppins";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("poppins-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Poppins";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("poppins-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Work Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("worksans-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Work Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("worksans-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Outfit";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("outfit-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Outfit";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("outfit-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Instrument Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("instrument-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Instrument Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("instrument-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Bricolage Grotesque";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("bricolage-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Bricolage Grotesque";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("bricolage-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Carlito";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("carlito-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Carlito";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("carlito-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Liberation Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("liberation-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Liberation Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("liberation-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM DejaVu Sans";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("dejavu-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM DejaVu Sans";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("dejavu-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM JetBrains Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("jetbrains-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM JetBrains Mono";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("jetbrains-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM IBM Plex Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("plexmono-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM IBM Plex Mono";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("plexmono-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Red Hat Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("redhatmono-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Red Hat Mono";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("redhatmono-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Geist Mono";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("geistmono-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Geist Mono";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("geistmono-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Lora";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("lora-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM Lora";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("lora-700.woff") format("woff");
+}
+@font-face {
+    font-family: "VM IBM Plex Serif";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("plexserif-400.woff") format("woff");
+}
+@font-face {
+    font-family: "VM IBM Plex Serif";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("plexserif-700.woff") format("woff");
+}

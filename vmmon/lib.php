@@ -1335,6 +1335,50 @@ function themes_list(){
         });
     return $L;
 }
+// Fonts that ship with VM Monitor (assets/fonts, nothing is loaded from the internet). '' = the system font.
+function fonts_list(){
+    return [
+        'inter'=>['Inter','"VM Inter",system-ui,sans-serif','sans'],
+        'poppins'=>['Poppins','"VM Poppins",system-ui,sans-serif','sans'],
+        'worksans'=>['Work Sans','"VM Work Sans",system-ui,sans-serif','sans'],
+        'outfit'=>['Outfit','"VM Outfit",system-ui,sans-serif','sans'],
+        'instrument'=>['Instrument Sans','"VM Instrument Sans",system-ui,sans-serif','sans'],
+        'bricolage'=>['Bricolage Grotesque','"VM Bricolage Grotesque",system-ui,sans-serif','sans'],
+        'carlito'=>['Carlito (Calibri-like)','"VM Carlito",system-ui,sans-serif','sans'],
+        'liberation'=>['Liberation Sans (Arial-like)','"VM Liberation Sans",Arial,sans-serif','sans'],
+        'dejavu'=>['DejaVu Sans','"VM DejaVu Sans",Verdana,sans-serif','sans'],
+        'lora'=>['Lora','"VM Lora",Georgia,serif','serif'],
+        'plexserif'=>['IBM Plex Serif','"VM IBM Plex Serif",Georgia,serif','serif'],
+        'jetbrains'=>['JetBrains Mono','"VM JetBrains Mono",ui-monospace,monospace','mono'],
+        'plexmono'=>['IBM Plex Mono','"VM IBM Plex Mono",ui-monospace,monospace','mono'],
+        'redhatmono'=>['Red Hat Mono','"VM Red Hat Mono",ui-monospace,monospace','mono'],
+        'geistmono'=>['Geist Mono','"VM Geist Mono",ui-monospace,monospace','mono'],
+    ];
+}
+// The font in use: the user's own choice, otherwise the global one, otherwise '' (system font)
+function font_effective(){
+    $L=fonts_list();
+    $u=(string)($_SESSION['u']['font']??'');
+    if($u!==''&&isset($L[$u])) return $u;
+    $g=(string)setting('font_global','');
+    return isset($L[$g])?$g:'';
+}
+function font_link(){
+    $f=font_effective();
+    if($f==='') return '';
+    $st=fonts_list()[$f][1];
+    return '<link rel="stylesheet" href="assets/fonts/fonts.css?v='.VMMON_VERSION.'"><style>body,button,input,select,textarea{font-family:'.$st.'}</style>';
+}
+function font_options($sel,$emptyLabel){
+    $G=['sans'=>t('Utan serif','Sans-serif'),'serif'=>'Serif','mono'=>t('Monospace','Monospace')];
+    $o='<option value=""'.($sel===''?' selected':'').'>'.h($emptyLabel).'</option>';
+    foreach($G as $gk=>$gn){
+        $o.='<optgroup label="'.h($gn).'">';
+        foreach(fonts_list() as $k=>$x) if($x[2]===$gk) $o.='<option value="'.h($k).'"'.($sel===$k?' selected':'').'>'.h($x[0]).'</option>';
+        $o.='</optgroup>';
+    }
+    return $o;
+}
 function theme_href(){
     $id=(string)($_SESSION['u']['theme']??'');
     $l=themes_list();
@@ -1345,6 +1389,7 @@ function theme_href(){
 function theme_link(){
     $hr=theme_href();
     $o=$hr!==''?'<link id="vmtheme" rel="stylesheet" href="'.h($hr).'">':'';
+    $o.=font_link();
     if(empty($_SESSION['u'])) return $o;
     return $o.'<script nonce="'.CSPN.'">(function(){var cur='.json_encode($hr).';setInterval(function(){if(document.hidden||!window.fetch)return;fetch("theme.php",{credentials:"same-origin",cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){if(!j||typeof j.href!=="string"||j.href===cur)return;cur=j.href;var e=document.getElementById("vmtheme");if(!cur){if(e)e.remove();return}if(!e){e=document.createElement("link");e.id="vmtheme";e.rel="stylesheet";document.head.appendChild(e)}e.href=cur}).catch(function(){})},15000)})();</script>';
 }
@@ -1366,16 +1411,22 @@ function track_user(){
     $id=(int)$_SESSION['u']['id'];
     $u=null;
     try{
-        $q=db()->prepare('SELECT role,disabled,theme,sound FROM users WHERE id=?');
+        $q=db()->prepare('SELECT role,disabled,theme,sound,font FROM users WHERE id=?');
         $q->execute([$id]);
         $u=$q->fetch();
-    }catch(Throwable $e){
+    }catch(Throwable $e0){
+        try{
+            $q=db()->prepare('SELECT role,disabled,theme,sound FROM users WHERE id=?');
+            $q->execute([$id]);
+            $u=$q->fetch();
+        }catch(Throwable $e){
         try{
             $q=db()->prepare('SELECT role,disabled FROM users WHERE id=?');
             $q->execute([$id]);
             $u=$q->fetch();
         }catch(Throwable $e2){
             $u=null;
+        }
         }
     }
     if($u===false||($u&&!empty($u['disabled']))){
@@ -1394,6 +1445,7 @@ function track_user(){
             $_SESSION['u']['theme']=$u['theme'];
             $_SESSION['u']['sound']=$u['sound'];
         }
+        if(array_key_exists('font',$u)) $_SESSION['u']['font']=$u['font'];
     }
     if(time()-($_SESSION['seen']??0)<60) return;
     $_SESSION['seen']=time();

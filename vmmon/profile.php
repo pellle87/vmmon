@@ -77,6 +77,16 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $_SESSION['flash']=t('Kör sql/migrate_v40.sql för att kunna spara tema.','Run sql/migrate_v40.sql to be able to save the theme.');
         }
     }
+    elseif($a==='font'){
+        $fv=(string)($_POST['font']??'');
+        $fv=isset(fonts_list()[$fv])?$fv:null;
+        try{
+            db()->prepare('UPDATE users SET font=? WHERE id=?')->execute([$fv,$uid]);
+            $_SESSION['u']['font']=$fv;
+        }catch(Throwable $e){
+            $_SESSION['flash']=t('Kör sql/4.22.sql för att kunna spara typsnitt.','Run sql/4.22.sql to be able to save the font.');
+        }
+    }
     elseif($a==='sound'){
         $v=(string)($_POST['sound']??'');
         $v=($v==='off'||isset(snd_types()[$v]))?$v:null;
@@ -183,6 +193,8 @@ flash();
 <section class="ps"><h4 class="sh"><?= t('Tema','Theme') ?></h4>
 <form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="theme">
 <label class="f"><?= t('Färgtema (sparas för ditt konto)','Colour theme (saved for your account)') ?><select name="theme" onchange="this.form.submit()"><option value=""<?= empty($_SESSION['u']['theme'])?' selected':'' ?>><?= t('Standard','Default') ?></option><?php foreach(themes_list() as $tid=>$tm) echo '<option value="'.h($tid).'"'.(($_SESSION['u']['theme']??'')===$tid?' selected':'').'>'.h($tm['name']).($tm['builtin']?'':' ★').'</option>'; ?></select></label></form>
+<form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="font">
+<label class="f"><?= t('Typsnitt (sparas för ditt konto)','Font (saved for your account)') ?><select name="font" onchange="this.form.submit()"><?= font_options((string)($_SESSION['u']['font']??''),t('Som standard för alla','Same as everyone')) ?></select></label></form>
 </section>
 <section class="ps"><h4 class="sh"><?= t('Larmljud','Alert sound') ?></h4>
 <form method="post" class="pf"><?= csrf_field() ?><input type="hidden" name="a" value="sound"><?php

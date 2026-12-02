@@ -1,0 +1,30 @@
+/* name: SweC Dark */
+:root{
+    --bg:#1b1b1b;
+    --card:#262626;
+    --bd:#363636;
+    --tx:#f2f2f2;
+    --mut:#a0a0a0;
+    --ok:#3fae4f;
+    --warn:#f0a030;
+    --bad:#e5534b;
+    --off:#6b6b6b;
+    --acc:#ee8a2e;
+    --acc2:#ffa24d;
+    --onacc:#1b1208;
+    --inp:#161616;
+    --btn:#333333;
+    --hov:#2e2e2e;
+    --pill:#333333;
+    --okbg:#183020;
+    --okbd:#27573a;
+    --warnbg:#35280f;
+    --warnbd:#6a4d1a;
+    --badbg:#3a1c1b;
+    --badbd:#6b2a27;
+    --infobg:#16293c;
+    --infotx:#5aa7e0;
+    --mut2:#6a6a6a;
+    --bd2:#454545;
+    color-scheme:dark;
+}

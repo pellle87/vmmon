@@ -174,6 +174,36 @@ function audit_classify($msg)
     return 'changed';
 }
 
+// Read-only requests that never change anything: no audit line
+function audit_readonly($a)
+{
+    return in_array($a, ['has', 'status', 'poll', 'list', 'search', 'check', 'preview'], true);
+}
+
+// Readable text for an internal action name such as gh_check or test_push (empty = unknown)
+function audit_action_text($a)
+{
+    $m = [
+        'gh_check' => 'Checked GitHub for updates',
+        'sub' => 'Registered this browser for push',
+        'unsub' => 'Removed this browser from push',
+        'push_del' => 'Removed a push device',
+        'test_push' => 'Sent a push test',
+        'test_sms' => 'Sent an SMS test',
+        'test_email' => 'Sent an email test',
+        'test_telegram' => 'Sent a Telegram test',
+        'test_webhook' => 'Sent a webhook test',
+        'test_ntfy' => 'Sent an ntfy test',
+    ];
+    if (isset($m[$a])) {
+        return $m[$a];
+    }
+    if (strpos($a, 'test_') === 0) {
+        return 'Sent a test (' . substr($a, 5) . ')';
+    }
+    return '';
+}
+
 // Columns for a line written to the application log by a logged-in user (called from applog())
 function audit_meta($msg)
 {
@@ -195,6 +225,9 @@ function audit_end()
         return;
     }
     $a = (string)($_POST['a'] ?? '');
+    if (audit_readonly($a)) {
+        return;
+    }
     $script = $A['script'];
     $objType = audit_page_label($script);
     $target = '';
@@ -241,10 +274,13 @@ function audit_end()
     } elseif ($objRes || $ch) {
         $act = 'changed';
     } elseif ($a !== '') {
-        $act = audit_classify($a);
+        $act = preg_match('/^(test_|gh_)/', $a) ? 'other' : audit_classify($a);
     }
     $parts = [];
-    if ($a !== '') {
+    $txt = audit_action_text($a);
+    if ($txt !== '') {
+        $parts[] = $txt;
+    } elseif ($a !== '') {
         $parts[] = '[' . $a . ']';
     }
     if ($det) {
@@ -255,7 +291,7 @@ function audit_end()
     }
     if ($ch) {
         $parts[] = implode('; ', $ch);
-    } elseif ($script === 'settings.php' && !$objRes) {
+    } elseif ($script === 'settings.php' && !$objRes && $txt === '') {
         $parts[] = 'no changes';
     }
     if (!$parts) {

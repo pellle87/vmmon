@@ -11,6 +11,25 @@ if($_SERVER['REQUEST_METHOD']==='POST'&&!is_admin()){
 if($_SERVER['REQUEST_METHOD']==='POST'){
     $pdo=db();
     if(($_POST['a']??'')==='add'&&trim($_POST['host'])!==''){
+        // A network, storage or BMC device added here by mistake is identified over SNMP and added on its own page instead.
+        $sv0=$_POST['snmp']??'';
+        if($sv0===''&&trim($_POST['community']??'')!=='') $sv0='2';
+        if($sv0==='2'||$sv0==='3') $par0=$sv0==='3'?snmp_param_build('3',$_POST,''):snmp_param_build('2',['s_comm'=>$_POST['community']??''],'');
+        else {
+            $par0='default';
+            $GLOBALS['snmp_fast']=1;
+        }
+        $g0=nw_autodetect(trim($_POST['host']),$par0);
+        $pg0=$g0?dev_page_of((string)$g0['kind']):'';
+        if($pg0==='nw'&&($g0['type']??'')==='generic'&&($g0['kind']??'')==='switch') $pg0='';
+        if($pg0!==''&&$pg0!=='srv'){
+            $i0=dev_page_info($pg0);
+            dev_add_as($pg0,$g0,trim($_POST['host']),trim($_POST['name']),$par0,iv_post('ping_iv'));
+            $_SESSION['flash']=t('Enheten ser ut att vara ','The device looks like ').$i0[0].' ('.$g0['descr'].t('), så den lades till under ','), so it was added under ').$i0[0].'.';
+            header('Location: '.$i0[1]);
+            exit;
+        }
+        unset($GLOBALS['snmp_fast']);
         $pdo->prepare('INSERT INTO servers(name,host) VALUES(?,?)')->execute([trim($_POST['name'])?:trim($_POST['host']),trim($_POST['host'])]);
         $id=$pdo->lastInsertId();
         $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label,interval_sec) VALUES(?,'tcp','ping','','Ping',?)")->execute([$id,iv_post('ping_iv')]);
@@ -68,6 +87,7 @@ if(isset($_GET['edit'])&&is_admin()){
     $ed=$q->fetch()?:null;
 }
 top(t('Servrar','Servers'));
+flash();
 ?>
 <h2><?= t('Servrar','Servers') ?></h2>
 <?php if(isset($_GET['added'])) echo '<p class="okt">'.t('Server tillagd med ping-kontroll (och SNMP-check om du angav community). Klicka på servern för att lägga till fler tjänster och kontroller.','Server added with a ping check (and an SNMP check if you entered a community). Click the server to add more services and checks.').'</p>'; ?>

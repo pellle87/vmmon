@@ -4212,20 +4212,77 @@ function nw_autodetect($host,$param){
     $r['descr']=mb_substr($d,0,120);
     return $r;
 }
+// Which page a device kind (from nw_autodetect/disc_guess) belongs on: srv | nw | st | bmc, '' when unknown.
+function dev_page_of($kind){
+    if($kind==='srv') return 'srv';
+    if(in_array($kind,['switch','router','firewall','ap'],true)) return 'nw';
+    if(in_array($kind,['nas','san'],true)) return 'st';
+    return $kind==='bmc'?'bmc':'';
+}
+function dev_page_info($pg){
+    return [
+        'srv'=>[t('Servrar','Servers'),'servers.php'],
+        'nw'=>[t('Nätverk','Network'),'network.php'],
+        'st'=>[t('Lagring','Storage'),'storage.php'],
+        'bmc'=>['BMC','bmc.php'],
+    ][$pg];
+}
+// Adds a new device on the page it was identified for. $g is the result of nw_autodetect. Returns the new id.
+function dev_add_as($pg,$g,$host,$name,$param,$ping_iv=null){
+    $pdo=db();
+    $name=$name!==''?$name:$host;
+    if($pg==='srv'){
+        $pdo->prepare('INSERT INTO servers(name,host) VALUES(?,?)')->execute([$name,$host]);
+    } else {
+        $kind=(string)($g['kind']??'');
+        $tl=['nw'=>nw_types(),'st'=>st_types(),'bmc'=>bmc_types()][$pg];
+        $def=['nw'=>'generic','st'=>'generic','bmc'=>'ipmi'][$pg];
+        $ty=isset($tl[$g['type']??''])?$g['type']:$def;
+        $role=$pg==='bmc'?'bmc':$kind;
+        $pdo->prepare('INSERT INTO servers(name,host,nw_type,nw_role,nw_conn) VALUES(?,?,?,?,?)')->execute([$name,$host,$ty,$role,json_encode(['snmp'=>$param])]);
+    }
+    $id=(int)$pdo->lastInsertId();
+    $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,label,interval_sec) VALUES(?,'tcp','ping','','Ping',?)")->execute([$id,$ping_iv]);
+    if($pg==='srv'&&$param!=='none'){
+        $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,param,label) VALUES(?,'snmp','all','',?,'SNMP')")->execute([$id,$param]);
+    }
+    applog('info','config','Device identified as '.$pg.' and added there: '.$name.' ('.$host.')');
+    return $id;
+}
+// Moves an existing device to another page (changes what kind it is). Keeps checks, history and alert rules.
+function dev_move($id,$pg,$g,$param){
+    $pdo=db();
+    if($pg==='srv'){
+        $pdo->prepare('UPDATE servers SET nw_type=NULL,nw_role=NULL,nw_conn=NULL,nw_data=NULL,nw_poll=NULL,nw_status=NULL,nw_error=NULL WHERE id=?')->execute([(int)$id]);
+        $q=$pdo->prepare("SELECT COUNT(*) FROM server_checks WHERE server_id=? AND source='snmp'");
+        $q->execute([(int)$id]);
+        if(!(int)$q->fetchColumn()&&$param!=='none'){
+            $pdo->prepare("INSERT INTO server_checks(server_id,source,kind,target,param,label) VALUES(?,'snmp','all','',?,'SNMP')")->execute([(int)$id,$param]);
+        }
+    } else {
+        $tl=['nw'=>nw_types(),'st'=>st_types(),'bmc'=>bmc_types()][$pg];
+        $def=['nw'=>'generic','st'=>'generic','bmc'=>'ipmi'][$pg];
+        $ty=isset($tl[$g['type']??''])?$g['type']:$def;
+        $role=$pg==='bmc'?'bmc':(string)$g['kind'];
+        $pdo->prepare('UPDATE servers SET nw_type=?,nw_role=?,nw_poll=NULL,nw_data=NULL WHERE id=?')->execute([$ty,$role,(int)$id]);
+    }
+    applog('info','config','Device id '.(int)$id.' moved to '.$pg.' (identified over SNMP)');
+}
 // Called before add/edit on Network, Storage and BMC. Type or role "auto" is replaced by what the SNMP answer shows. $page = nw | st | bmc.
 // If the device belongs on another page, or cannot be identified, it is not added and a message is shown instead (host is cleared).
 function nw_resolve_post($page){
     if(($_POST['type']??'')!=='auto'&&($_POST['role']??'')!=='auto') return;
-    $names=['nw'=>[t('Nätverk','Network'),'network.php'],'st'=>[t('Lagring','Storage'),'storage.php'],'bmc'=>['BMC','bmc.php']];
     $host=trim((string)($_POST['host']??''));
     $param=snmp_param_build($_POST['s_ver']??'2',$_POST,'');
     $g=$host!==''?nw_autodetect($host,$param):null;
     $kind=$g['kind']??'';
-    $pg=in_array($kind,['switch','router','firewall','ap'],true)?'nw':(in_array($kind,['nas','san'],true)?'st':($kind==='bmc'?'bmc':''));
+    $pg=dev_page_of($kind);
     if($g&&$pg!==''&&$pg!==$page&&($_POST['type']??'')==='auto'){
-        $_SESSION['flash']=t('Enheten ser ut att vara ','The device looks like ').($names[$pg][0]).' ('.$g['descr'].t('). Lägg till den på sidan ','). Add it on the page ').$names[$pg][0].'.';
-        $_POST['host']='';
-        return;
+        $i=dev_page_info($pg);
+        dev_add_as($pg,$g,$host,trim((string)($_POST['name']??'')),$param,iv_post('ping_iv'));
+        $_SESSION['flash']=t('Enheten ser ut att vara ','The device looks like ').$i[0].' ('.$g['descr'].t('), så den lades till under ','), so it was added under ').$i[0].'.';
+        header('Location: '.$i[1]);
+        exit;
     }
     $ok=$g&&$pg===$page;
     $defT=['nw'=>'generic','st'=>'generic','bmc'=>'ipmi'][$page];
@@ -4259,7 +4316,18 @@ function nw_reidentify($page,$hid){
     $g=nw_autodetect($host,$param);
     if(!$g) return;
     $kind=(string)($g['kind']??'');
-    $pg=in_array($kind,['switch','router','firewall','ap'],true)?'nw':(in_array($kind,['nas','san'],true)?'st':($kind==='bmc'?'bmc':''));
+    $pg=dev_page_of($kind);
+    // A Linux answer is ambiguous (many routers run Linux), so only a clear Windows answer moves a device to Servers.
+    if($pg==='srv'&&!preg_match('/windows/i',(string)($g['descr']??''))) return;
+    if($pg!==''&&$pg!==$page){
+        $i=dev_page_info($pg);
+        $nm=trim((string)($_POST['name']??''));
+        db()->prepare('UPDATE servers SET name=?,host=?,comment=? WHERE id=?')->execute([$nm!==''?$nm:$host,$host,trim((string)($_POST['comment']??'')),(int)$hid]);
+        dev_move($hid,$pg,$g,$oc['snmp']??$param);
+        $_SESSION['flash']=t('Enheten ser ut att vara ','The device looks like ').$i[0].' ('.$g['descr'].t('), så den flyttades dit.','), so it was moved there.');
+        header('Location: '.$i[1]);
+        exit;
+    }
     if($pg!==$page) return;
     $tl=['nw'=>nw_types(),'st'=>st_types(),'bmc'=>bmc_types()][$page];
     $nt=(string)($g['type']??'');

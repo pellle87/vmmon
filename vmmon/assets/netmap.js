@@ -24,7 +24,8 @@
         }
     });
     var RANK = { firewall: 0, router: 0, switch: 1, nas: 3, san: 3, bmc: 3, ap: 2, host: 2, server: 3, unknown: 4 };
-    var ISL = [];
+    var ISL = [],
+        NMN = window.NMN || {};
     function LV() {
         return Math.max(110, H + 30);
     }
@@ -97,7 +98,9 @@
                     c.loc[id] = [(c.w - tw) / 2 + m * (W + 30), j * LV()];
                 });
             });
-            c.label = (window.NMX.is || "Net") + " " + (i + 1) + " · " + N[c.all[0]].n + " · " + c.all.length;
+            c.key = c.all.slice().sort()[0];
+            c.auto = (window.NMX.is || "Net") + " " + (i + 1) + " · " + N[c.all[0]].n + " · " + c.all.length;
+            c.label = NMN[c.key] || c.auto;
         });
         var iso = D.nodes.filter(function (n) {
             return !deg[n.id];
@@ -107,7 +110,8 @@
         });
         if (iso.length) {
             var per = Math.max(6, Math.ceil(Math.sqrt(iso.length * 2))),
-                c = { all: [], loc: {}, label: (window.NMX.iu || "Unlinked") + " · " + iso.length };
+                c = { all: [], loc: {}, key: "_u", auto: (window.NMX.iu || "Unlinked") + " · " + iso.length };
+            c.label = NMN._u || c.auto;
             iso.forEach(function (n, i) {
                 c.all.push(n.id);
                 c.loc[n.id] = [(i % per) * (W + 20), Math.floor(i / per) * LI()];
@@ -134,7 +138,7 @@
             });
             x += c.w + GAP;
             rh = Math.max(rh, c.h);
-            ISL.push({ ids: c.all, label: c.label });
+            ISL.push({ ids: c.all, label: c.label, key: c.key, auto: c.auto });
         });
     }
     function applySaved() {
@@ -244,11 +248,12 @@
             I._g = g;
             var d = null;
             I._t.addEventListener("pointerdown", function (e) {
-                if (e.button || !ADM) return;
+                if (e.button) return;
                 e.stopPropagation();
                 d = {
                     x: e.clientX,
                     y: e.clientY,
+                    moved: false,
                     o: I.ids.map(function (id) {
                         return [N[id].x, N[id].y];
                     }),
@@ -256,7 +261,9 @@
                 I._t.setPointerCapture(e.pointerId);
             });
             I._t.addEventListener("pointermove", function (e) {
-                if (!d) return;
+                if (!d || !ADM) return;
+                if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 5) return;
+                d.moved = true;
                 var k = vb.w / svg.getBoundingClientRect().width,
                     dx = snap((e.clientX - d.x) * k),
                     dy = snap((e.clientY - d.y) * k);
@@ -266,9 +273,14 @@
                 });
                 pos();
             });
-            I._t.addEventListener("pointerup", function () {
+            I._t.addEventListener("pointerup", function (e) {
                 if (!d) return;
+                var moved = d.moved;
                 d = null;
+                if (!moved) {
+                    islPanel(I, e);
+                    return;
+                }
                 var o = {};
                 I.ids.forEach(function (id) {
                     o[id] = [N[id].x, N[id].y];
@@ -594,6 +606,429 @@
                 if (id === "nmgrid") grid();
             });
     });
+    var STC = {
+        ok: ["#d5e8d4", "#82b366", [0.84, 0.91, 0.83], [0.51, 0.7, 0.4]],
+        bad: ["#f8cecc", "#b85450", [0.97, 0.81, 0.8], [0.72, 0.33, 0.31]],
+        dis: ["#f5f5f5", "#999999", [0.96, 0.96, 0.96], [0.6, 0.6, 0.6]],
+        unk: ["#f5f5f5", "#999999", [0.96, 0.96, 0.96], [0.6, 0.6, 0.6]],
+    };
+    function stc(n) {
+        return STC[n.st] || STC.ok;
+    }
+    function escX(s) {
+        return String(s)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+    function escH(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    function showPorts() {
+        var c = document.getElementById("nmports");
+        return !!c && c.checked;
+    }
+    function islData(I) {
+        var ids = I.ids.filter(function (id) {
+                return N[id]._v;
+            }),
+            has = {},
+            x0 = 1e9,
+            y0 = 1e9,
+            x1 = -1e9,
+            y1 = -1e9;
+        ids.forEach(function (id) {
+            has[id] = 1;
+            x0 = Math.min(x0, N[id].x);
+            y0 = Math.min(y0, N[id].y);
+            x1 = Math.max(x1, N[id].x + W);
+            y1 = Math.max(y1, N[id].y + 46);
+        });
+        var ls = D.links.filter(function (l) {
+            return has[l.a] && has[l.b];
+        });
+        return { name: I.label, ids: ids, links: ls, x0: x0, y0: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    function toDrawio(I) {
+        var q = islData(I),
+            o = [];
+        o.push('<?xml version="1.0" encoding="UTF-8"?>');
+        o.push('<mxfile host="vmmon" type="device">');
+        o.push('  <diagram name="' + escX(q.name) + '" id="vmmon-net">');
+        o.push(
+            '    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" math="0" shadow="0">'
+        );
+        o.push("      <root>");
+        o.push('        <mxCell id="0"/>');
+        o.push('        <mxCell id="1" parent="0"/>');
+        o.push(
+            '        <mxCell id="title" value="' +
+                escX(escH(q.name)) +
+                '" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=16;" vertex="1" parent="1">'
+        );
+        o.push('          <mxGeometry x="0" y="-40" width="500" height="30" as="geometry"/>');
+        o.push("        </mxCell>");
+        var ix = {};
+        q.ids.forEach(function (id, i) {
+            var n = N[id],
+                c = stc(n),
+                v = escX(escH(n.n) + (n.ip ? "<br>" + escH(n.ip) : ""));
+            ix[id] = "n" + i;
+            o.push(
+                '        <mxCell id="n' +
+                    i +
+                    '" value="' +
+                    v +
+                    '" style="rounded=1;whiteSpace=wrap;html=1;fontSize=11;fillColor=' +
+                    c[0] +
+                    ";strokeColor=" +
+                    c[1] +
+                    ';" vertex="1" parent="1">'
+            );
+            o.push(
+                '          <mxGeometry x="' +
+                    Math.round(n.x - q.x0) +
+                    '" y="' +
+                    Math.round(n.y - q.y0) +
+                    '" width="' +
+                    W +
+                    '" height="46" as="geometry"/>'
+            );
+            o.push("        </mxCell>");
+        });
+        q.links.forEach(function (l, i) {
+            var lb = "";
+            if (showPorts() && (l.ap || l.bp)) lb = (l.ap || "") + " – " + (l.bp || "");
+            else if (l.m && l.l) lb = l.l;
+            o.push(
+                '        <mxCell id="e' +
+                    i +
+                    '" value="' +
+                    escX(escH(lb)) +
+                    '" style="endArrow=none;html=1;strokeWidth=2;fontSize=9;' +
+                    (l.p === "VM" ? "dashed=1;" : "") +
+                    '" edge="1" parent="1" source="' +
+                    ix[l.a] +
+                    '" target="' +
+                    ix[l.b] +
+                    '">'
+            );
+            o.push('          <mxGeometry relative="1" as="geometry"/>');
+            o.push("        </mxCell>");
+        });
+        o.push("      </root>");
+        o.push("    </mxGraphModel>");
+        o.push("  </diagram>");
+        o.push("</mxfile>");
+        return new Blob([o.join("\n") + "\n"], { type: "application/vnd.jgraph.mxfile+xml" });
+    }
+    function pdfT(s) {
+        var m = { "–": "-", "—": "-", "⇄": "-", "…": "..." };
+        return String(s)
+            .replace(/[–—⇄…]/g, function (c) {
+                return m[c];
+            })
+            .replace(/[^\x00-\xff]/g, "?")
+            .replace(/[\\()]/g, "\\$&");
+    }
+    function pdfN(v) {
+        return (Math.round(v * 100) / 100).toString();
+    }
+    function toPdf(I) {
+        var q = islData(I),
+            M = 36,
+            T = 30,
+            k = 0.75,
+            pw = q.w * k + 2 * M,
+            ph = q.h * k + 2 * M + T;
+        if (Math.max(pw, ph) > 14000) {
+            k = (k * 14000) / Math.max(pw, ph);
+            pw = q.w * k + 2 * M;
+            ph = q.h * k + 2 * M + T;
+        }
+        var c = [],
+            px = function (x) {
+                return M + (x - q.x0) * k;
+            },
+            py = function (y) {
+                return ph - M - T - (y - q.y0) * k;
+            },
+            cut = function (s, n) {
+                return s.length > n ? s.slice(0, n - 1) + "…" : s;
+            },
+            txt = function (f, sz, x, y, s, mid) {
+                var w = mid ? s.length * sz * 0.5 : 0;
+                c.push("BT /" + f + " " + sz + " Tf 0 g " + pdfN(x - w / 2) + " " + pdfN(y) + " Td (" + pdfT(s) + ") Tj ET");
+            };
+        txt("F2", 16, M, ph - M, q.name, false);
+        c.push("0.6 G 1.5 w");
+        q.links.forEach(function (l) {
+            var a = N[l.a],
+                b = N[l.b],
+                ax = px(a.x + W / 2),
+                ay = py(a.y + 23),
+                bx = px(b.x + W / 2),
+                by = py(b.y + 23);
+            c.push((l.p === "VM" ? "[3 3] 0 d " : "[] 0 d ") + pdfN(ax) + " " + pdfN(ay) + " m " + pdfN(bx) + " " + pdfN(by) + " l S");
+            if (showPorts()) {
+                if (l.ap) txt("F1", 6, ax + (bx - ax) * 0.2, ay + (by - ay) * 0.3 + 2, cut(l.ap, 18), true);
+                if (l.bp) txt("F1", 6, ax + (bx - ax) * 0.7, ay + (by - ay) * 0.7 + 2, cut(l.bp, 18), true);
+            }
+        });
+        c.push("[] 0 d 1 w");
+        q.ids.forEach(function (id) {
+            var n = N[id],
+                s = stc(n),
+                x = px(n.x),
+                w = W * k,
+                h = 46 * k,
+                y = py(n.y) - h;
+            c.push(s[2].join(" ") + " rg " + s[3].join(" ") + " RG " + pdfN(x) + " " + pdfN(y) + " " + pdfN(w) + " " + pdfN(h) + " re B");
+            txt("F2", 8 * (k / 0.75), x + w / 2, y + h * 0.58, cut(n.n, 22), true);
+            if (n.ip) txt("F1", 7 * (k / 0.75), x + w / 2, y + h * 0.22, n.ip, true);
+        });
+        var cs = c.join("\n"),
+            ob = [
+                "<< /Type /Catalog /Pages 2 0 R >>",
+                "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " +
+                    pdfN(pw) +
+                    " " +
+                    pdfN(ph) +
+                    "] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+                "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+                "<< /Length " + cs.length + " >>\nstream\n" + cs + "\nendstream",
+            ],
+            out = "%PDF-1.4\n",
+            offs = [];
+        ob.forEach(function (b, i) {
+            offs.push(out.length);
+            out += i + 1 + " 0 obj\n" + b + "\nendobj\n";
+        });
+        var xr = out.length;
+        out += "xref\n0 " + (ob.length + 1) + "\n0000000000 65535 f \n";
+        offs.forEach(function (o) {
+            out += ("0000000000" + o).slice(-10) + " 00000 n \n";
+        });
+        out += "trailer\n<< /Size " + (ob.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF\n";
+        var u = new Uint8Array(out.length);
+        for (var i = 0; i < out.length; i++) u[i] = out.charCodeAt(i) & 255;
+        return new Blob([u], { type: "application/pdf" });
+    }
+    var CRCT = null;
+    function crc32(u) {
+        if (!CRCT) {
+            CRCT = [];
+            for (var n = 0; n < 256; n++) {
+                var c = n;
+                for (var j = 0; j < 8; j++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+                CRCT[n] = c >>> 0;
+            }
+        }
+        var r = 0xffffffff;
+        for (var i = 0; i < u.length; i++) r = CRCT[(r ^ u[i]) & 255] ^ (r >>> 8);
+        return (r ^ 0xffffffff) >>> 0;
+    }
+    function zip(files) {
+        var enc = new TextEncoder(),
+            parts = [],
+            cd = [],
+            off = 0;
+        files.forEach(function (f) {
+            var nm = enc.encode(f.name),
+                crc = crc32(f.data),
+                h = new DataView(new ArrayBuffer(30));
+            h.setUint32(0, 0x04034b50, true);
+            h.setUint16(4, 20, true);
+            h.setUint16(6, 0x0800, true);
+            h.setUint16(8, 0, true);
+            h.setUint16(10, 0, true);
+            h.setUint16(12, 0x21, true);
+            h.setUint32(14, crc, true);
+            h.setUint32(18, f.data.length, true);
+            h.setUint32(22, f.data.length, true);
+            h.setUint16(26, nm.length, true);
+            h.setUint16(28, 0, true);
+            parts.push(h.buffer, nm, f.data);
+            var e = new DataView(new ArrayBuffer(46));
+            e.setUint32(0, 0x02014b50, true);
+            e.setUint16(4, 20, true);
+            e.setUint16(6, 20, true);
+            e.setUint16(8, 0x0800, true);
+            e.setUint16(12, 0, true);
+            e.setUint16(14, 0x21, true);
+            e.setUint32(16, crc, true);
+            e.setUint32(20, f.data.length, true);
+            e.setUint32(24, f.data.length, true);
+            e.setUint16(28, nm.length, true);
+            e.setUint32(42, off, true);
+            cd.push(e.buffer, nm);
+            off += 30 + nm.length + f.data.length;
+        });
+        var cl = 0;
+        cd.forEach(function (b) {
+            cl += b.byteLength !== undefined ? b.byteLength : b.length;
+        });
+        var z = new DataView(new ArrayBuffer(22));
+        z.setUint32(0, 0x06054b50, true);
+        z.setUint16(8, files.length, true);
+        z.setUint16(10, files.length, true);
+        z.setUint32(12, cl, true);
+        z.setUint32(16, off, true);
+        return new Blob(parts.concat(cd, [z.buffer]), { type: "application/zip" });
+    }
+    function fname(s) {
+        return (
+            String(s)
+                .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "_")
+                .replace(/\s+/g, " ")
+                .trim()
+                .slice(0, 80) || "network"
+        );
+    }
+    function save(blob, name) {
+        var a = document.createElement("a"),
+            u = URL.createObjectURL(blob);
+        a.href = u;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () {
+            URL.revokeObjectURL(u);
+        }, 4000);
+    }
+    function expOne(I, f) {
+        save(f === "pdf" ? toPdf(I) : toDrawio(I), fname(I.label) + (f === "pdf" ? ".pdf" : ".drawio"));
+    }
+    function expAll(f) {
+        var used = {},
+            fl = [],
+            jobs = ISL.filter(function (I) {
+                return I.ids.some(function (id) {
+                    return N[id]._v;
+                });
+            });
+        jobs.forEach(function (I) {
+            var b = f === "pdf" ? toPdf(I) : toDrawio(I),
+                base = fname(I.label),
+                nm = base,
+                i = 2;
+            while (used[nm.toLowerCase()]) nm = base + " (" + i++ + ")";
+            used[nm.toLowerCase()] = 1;
+            fl.push({ name: nm + (f === "pdf" ? ".pdf" : ".drawio"), blob: b });
+        });
+        Promise.all(
+            fl.map(function (x) {
+                return x.blob.arrayBuffer().then(function (ab) {
+                    return { name: x.name, data: new Uint8Array(ab) };
+                });
+            })
+        ).then(function (r) {
+            if (r.length) save(zip(r), "vmmon-networks-" + f + ".zip");
+        });
+    }
+    var pop = null;
+    function closePop() {
+        if (pop && pop.parentNode) pop.parentNode.removeChild(pop);
+        pop = null;
+    }
+    function setName(I, v) {
+        var b = new URLSearchParams();
+        b.set("a", "isname");
+        b.set("key", I.key);
+        b.set("name", v);
+        b.set("t", window.NMT);
+        fetch("netmap.php", { method: "POST", body: b, credentials: "same-origin" });
+        if (v) NMN[I.key] = v;
+        else delete NMN[I.key];
+        I.label = v || I.auto;
+        I._t.textContent = I.label;
+        pos();
+    }
+    function islPanel(I, e) {
+        closePop();
+        var wrap = svg.parentNode,
+            r = wrap.getBoundingClientRect(),
+            X = window.NMX || {};
+        pop = document.createElement("div");
+        pop.className = "nmpop";
+        pop.style.left = Math.max(4, Math.min(e.clientX - r.left, r.width - 280)) + "px";
+        pop.style.top = Math.max(4, e.clientY - r.top + 10) + "px";
+        pop.addEventListener("pointerdown", function (ev) {
+            ev.stopPropagation();
+        });
+        var inp = null;
+        if (ADM) {
+            var row = document.createElement("div");
+            row.className = "nmpr";
+            inp = document.createElement("input");
+            inp.type = "text";
+            inp.maxLength = 60;
+            inp.value = I.label;
+            inp.placeholder = X.nn || "Name";
+            var ok = document.createElement("button");
+            ok.type = "button";
+            ok.className = "btn sm";
+            ok.textContent = X.sv || "Save";
+            var rs = document.createElement("button");
+            rs.type = "button";
+            rs.className = "btn sm";
+            rs.textContent = X.rs || "Default";
+            var go = function () {
+                setName(I, inp.value.trim() === I.auto ? "" : inp.value.trim());
+                closePop();
+            };
+            ok.addEventListener("click", go);
+            rs.addEventListener("click", function () {
+                setName(I, "");
+                closePop();
+            });
+            inp.addEventListener("keydown", function (ev) {
+                if (ev.key === "Enter") go();
+                if (ev.key === "Escape") closePop();
+            });
+            row.appendChild(inp);
+            row.appendChild(ok);
+            row.appendChild(rs);
+            pop.appendChild(row);
+        }
+        var r2 = document.createElement("div");
+        r2.className = "nmpr";
+        [
+            ["drawio", "draw.io"],
+            ["pdf", "PDF"],
+        ].forEach(function (f) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "btn sm";
+            b.textContent = (X.ex || "Export") + " " + f[1];
+            b.addEventListener("click", function () {
+                expOne(I, f[0]);
+            });
+            r2.appendChild(b);
+        });
+        var cl = document.createElement("button");
+        cl.type = "button";
+        cl.className = "btn sm";
+        cl.textContent = "×";
+        cl.addEventListener("click", closePop);
+        r2.appendChild(cl);
+        pop.appendChild(r2);
+        wrap.appendChild(pop);
+        if (inp) {
+            inp.focus();
+            inp.select();
+        }
+    }
+    var xa = document.getElementById("nmxall");
+    if (xa)
+        xa.addEventListener("click", function () {
+            expAll(document.getElementById("nmxf").value);
+        });
+    svg.addEventListener("pointerdown", closePop);
     var ci = document.getElementById("nmico");
     if (ci) {
         ICO = ci.checked;

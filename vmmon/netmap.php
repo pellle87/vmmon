@@ -58,6 +58,19 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         header('Content-Type: application/json');
         exit('{"ok":1}');
     }
+    if($a==='isname'){
+        $key=(string)($_POST['key']??'');
+        $nm=mb_substr(trim((string)($_POST['name']??'')),0,60);
+        $names=nm_jget('netmap_names');
+        if(preg_match('/^[0-9a-z:\-_.]{1,80}$/i',$key)){
+            if($nm==='') unset($names[$key]);
+            else $names[$key]=$nm;
+            if(count($names)>300) $names=array_slice($names,-300,null,true);
+            set_setting('netmap_names',json_encode($names,JSON_UNESCAPED_UNICODE));
+        }
+        header('Content-Type: application/json');
+        exit('{"ok":1}');
+    }
     if($a==='resetpos'){
         set_setting('netmap_pos','');
         header('Location: netmap.php');
@@ -341,6 +354,8 @@ foreach($nbrs as $l) $ndev++;
 <label class="chk"><input type="checkbox" id="nmiso" checked> <?= t('Visa enheter utan koppling','Show unlinked devices') ?></label>
 <input type="search" id="nmq" placeholder="<?= h(t('Sök enhet…','Find device…')) ?>">
 <button type="button" class="btn sm" id="nmfit"><?= t('Anpassa vy','Fit view') ?></button>
+<select id="nmxf" title="<?= h(t('Filformat','File format')) ?>"><option value="drawio">draw.io</option><option value="pdf">PDF</option></select>
+<button type="button" class="btn sm" id="nmxall"><?= t('Exportera alla nät (ZIP)','Export all networks (ZIP)') ?></button>
 <?php if($adm): ?><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Återställ alla placeringar?','Reset all positions?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="resetpos"><button class="btn sm"><?= t('Ordna om automatiskt','Re-arrange automatically') ?></button></form><?php endif; ?>
 </div>
 <div class="nmwrap"><svg id="nm" xmlns="http://www.w3.org/2000/svg"></svg><div id="nmtip" class="nmtip" hidden></div></div>
@@ -373,11 +388,12 @@ window.NMADM = <?= $adm?1:0 ?>;
 window.NMT = <?= json_encode(csrf()) ?>;
 window.NMV = <?= json_encode(json_decode(user_pref('nmview'),true)?:null) ?>;
 window.NMO = <?= json_encode((object)(json_decode(user_pref('nmopt'),true)?:[])) ?>;
-window.NMX = { is: <?= json_encode(t('Nät','Network')) ?>, iu: <?= json_encode(t('Utan koppling','Unlinked')) ?>, ln: <?= json_encode(t('Port','Port')) ?>, m: <?= json_encode(t('Egen koppling','Manual link')) ?> };
+window.NMN = <?= json_encode((object)nm_jget('netmap_names'),JSON_UNESCAPED_UNICODE|JSON_HEX_TAG|JSON_HEX_AMP) ?>;
+window.NMX = { nn: <?= json_encode(t('Namn på nätet','Network name')) ?>, sv: <?= json_encode(t('Spara','Save')) ?>, rs: <?= json_encode(t('Standardnamn','Default name')) ?>, ex: <?= json_encode(t('Exportera','Export')) ?>, is: <?= json_encode(t('Nät','Network')) ?>, iu: <?= json_encode(t('Utan koppling','Unlinked')) ?>, ln: <?= json_encode(t('Port','Port')) ?>, m: <?= json_encode(t('Egen koppling','Manual link')) ?> };
 </script>
 <?php
 if($adm){
     echo dic_script();
-?><p class="mut" id="nmhint"><?= t('Högerklicka på en enhet för att byta ikon.','Right-click a device to change its icon.') ?></p><?php } ?>
+?><p class="mut" id="nmhint"><?= t('Högerklicka på en enhet för att byta ikon. Klicka på ett näts namn för att döpa om eller exportera det.','Right-click a device to change its icon. Click a network name to rename or export it.') ?></p><?php } ?>
 <script src="assets/netmap.js"></script>
 <?php bottom();

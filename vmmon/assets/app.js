@@ -436,7 +436,7 @@ const usg = (s) => {
         const dk = (s.disks || []).filter((d) => d.t > 0);
         if (dk.length) {
             const m = Math.max(...dk.map(used));
-            o.push(sp(lv[lvl("disk", m)], `DISK ${Math.round(m)}%`));
+            o.push(sp(lv[lvl("disk", m)], `HDD ${Math.round(m)}%`));
         }
     }
     return o.length ? `<span class="cu">${o.join("")}</span>` : "";

@@ -96,7 +96,7 @@ function checks_post($id){
             if ($r['ok']) {
                 $_SESSION['flash'] = '✔ ' . $label . ': ' . trim($r['info']['version'] . ' ' . $r['info']['hostname']) . ' (' . count($r['health']) . ' ' . t('statusrader', 'status rows') . ')';
                 try {
-                    poll_network($sv);
+                    poll_network($sv,true);
                 } catch (Throwable $e) {
                 }
             } else {
@@ -160,7 +160,7 @@ function checks_post($id){
                 $bad2=count(array_filter($r['health'],fn($x)=>$x['st']!=='ok'));
                 $_SESSION['flash']='✔ TrueNAS API: '.count($r['pools']).' '.t('pooler','pools').', '.count($r['smart']).' '.t('diskar','disks').' ('.t('SMART-värden för','SMART values for').' '.(int)$r['attr'].'), '.($bad2?', '.$bad2.' '.t('avvikande','not OK'):', OK');
                 try{
-                    poll_network($sv);
+                    poll_network($sv,true);
                 }catch(Throwable $e){}
             } else $_SESSION['flash']='✖ TrueNAS API: '.$r['error'];
         }

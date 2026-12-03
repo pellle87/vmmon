@@ -29,7 +29,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     nw_post($id);
     checks_post($id);
     if($a==='poll'){
-        $r=poll_network($srv);
+        $r=poll_network($srv,true);
         $_SESSION['flash']=$r['ok']?'✔ '.t('Uppdaterad.','Updated.'):'✖ '.$r['error'];
     }
     header("Location: netdev.php?id=$id");

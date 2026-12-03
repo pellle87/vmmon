@@ -5064,7 +5064,7 @@ function nw_collect($s,$cn){
     $prev=json_decode((string)($s['nw_data']??''),true);
     if(!is_array($prev)) $prev=[];
     $slowIv=max(60,(int)setting('int_slow',900));
-    $slowDue=empty($prev['slow_ts'])||!isset($prev['model'])||preg_match('/^Meraki\s+(Switch|AP|Access Point|Security Appliance)$|Cloud Managed/i',(string)$prev['model'])||time()-(int)$prev['slow_ts']>=$slowIv-5;
+    $slowDue=!empty($GLOBALS['nw_full'])||empty($prev['slow_ts'])||!isset($prev['model'])||preg_match('/^Meraki\s+(Switch|AP|Access Point|Security Appliance)$|Cloud Managed/i',(string)$prev['model'])||time()-(int)$prev['slow_ts']>=$slowIv-5;
     $slowTs=$slowDue?time():(int)$prev['slow_ts'];
     // rarely changing data (model, serial number, location, disks on firewall/Cloud Key) is only read every int_slow seconds
     if($v==='cisco'){
@@ -5411,7 +5411,9 @@ function nw_collect_api($s,$cn){
     $temp=$tm?max(array_column($tm,'v')):null;
     return ['ok'=>true,'ifs'=>[],'data'=>['vendor'=>'truenas','role'=>$s['nw_role']?:'nas','model'=>substr((string)$tj['version'],0,80),'descr'=>'','hostname'=>(string)$tj['hostname'],'serial'=>'','uptime'=>$tj['uptime'],'location'=>'','contact'=>'','cpu'=>null,'mem'=>null,'temp'=>$temp,'temps'=>[],'fans'=>[],'psu'=>[],'disks'=>$pr['pools'],'smart'=>$pr['smart'],'health'=>$pr['health']]];
 }
-function poll_network($s){
+// $full = a manual "Test now": also reads the rarely changing data (model, serial number, neighbours, MAC table, disks) regardless of the slow interval.
+function poll_network($s,$full=false){
+    $GLOBALS['nw_full']=$full;
     $pdo=db();
     $cn=json_decode((string)$s['nw_conn'],true)?:[];
     if(($cn['snmp']??'')==='none'&&fw_def($s['nw_type'])&&fw_on($cn)){

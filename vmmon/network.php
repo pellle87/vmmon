@@ -49,7 +49,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $q=$pdo->prepare('SELECT * FROM servers WHERE id=? AND nw_type IS NOT NULL');
         $q->execute([$hid]);
         if($s=$q->fetch()){
-            $r=poll_network($s);
+            $r=poll_network($s,true);
             $_SESSION['flash']=$r['ok']?('✔ '.$s['name'].': CPU '.($r['data']['cpu']!==null?$r['data']['cpu'].'%':'–').', '.t('minne','memory').' '.($r['data']['mem']!==null?$r['data']['mem'].'%':'–').', '.count($r['ifs']).' interface'):('✖ '.$s['name'].': '.$r['error']);
         }
     }

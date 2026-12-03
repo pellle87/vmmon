@@ -4333,7 +4333,15 @@ function nw_reidentify($page,$hid){
     $nt=(string)($g['type']??'');
     if(!isset($tl[$nt])) return;
     if($nt==='generic'&&$cur['nw_type']!=='generic') return;
-    if($nt===$cur['nw_type']) return;
+    if($nt===$cur['nw_type']){
+        // Same type but another kind (e.g. a UniFi access point stored as switch): correct the role.
+        $cr=(string)($cur['nw_role']??'');
+        if($page==='nw'&&$nt!=='generic'&&$cr!=='cloudkey'&&$kind!==$cr&&isset(nw_roles()[$kind])){
+            $_POST['role']=$kind;
+            applog('info','config',trim((string)($_POST['name']??$host)).': role changed from '.$cr.' to '.$kind.' (identified over SNMP)');
+        }
+        return;
+    }
     $_POST['type']=$nt;
     if($page!=='bmc'&&!(($cur['nw_role']??'')==='cloudkey')) $_POST['role']=$kind;
     applog('info','config',trim((string)($_POST['name']??$host)).': device type changed from '.$cur['nw_type'].' to '.$nt.' (identified over SNMP)');

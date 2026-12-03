@@ -73,6 +73,8 @@ function disc_guess($descr,$oid,$name=''){
     if(preg_match('/idrac/',$d)) return ['kind'=>'bmc','type'=>'idrac'];
     if(preg_match('/integrated lights-out|\bilo\b/',$d)) return ['kind'=>'bmc','type'=>'ilo'];
     if(preg_match('/ipmi|\bbmc\b|xcc/',$d)) return ['kind'=>'bmc','type'=>'ipmi'];
+    // UniFi access points report their model as description (U6-Pro, U7-Pro, UAP-AC-Pro, UWB-XG, E7) and often a generic Linux object id.
+    if(preg_match('/^(u[0-9]+[a-z]*[- ]|uap\b|uwb|e[0-9]\b)/',trim($d))) return ['kind'=>'ap','type'=>'unifi'];
     $nm=strtolower((string)$name);
     if(preg_match('/(^|[-_.\s])(fw|fw\d+|firewall|fortigate|sonicwall)([-_.\s\d]|$)/',$nm.' '.$d)||preg_match('/fortigate|fortios|palo alto|sonicwall|watchguard|sophos (xg|firewall)/',$d)) return ['kind'=>'firewall','type'=>'generic'];
     if(preg_match('/(^|[-_.\s])(sw|sw\d+|switch)([-_.\s\d]|$)/',$nm)&&!preg_match('/^(linux|windows)/',$d)&&strpos($o,'1.3.6.1.4.1.8072')!==0) $swh=true;

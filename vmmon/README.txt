@@ -424,3 +424,4 @@ v4.22: Fonts. 15 fonts ship with VM Monitor (nothing is loaded from the internet
 v4.22.1: The compact dashboard cards say HDD instead of DISK. No new migration.
 v4.22.2: Network map: click a network name to rename it (admins) and to export that network as a draw.io file or a PDF; "Export all networks" gives a ZIP with one file per network. No new migration.
 v4.22.3: A device added on the wrong page (Servers, Network, Storage, BMC) is identified over SNMP and added on the right page instead; editing a network/storage/BMC device that is identified as another kind (or as Windows) moves it. No new migration.
+v4.22.4: UniFi access points (U6/U7/UAP models) are recognised as access points; saving a device whose type is right but kind is wrong (AP stored as switch) corrects its role. No new migration.

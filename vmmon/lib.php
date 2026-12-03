@@ -5487,6 +5487,21 @@ function poll_network($s,$full=false){
             }catch(Throwable $e){}
         }
     }
+    // Wrong kind (for example an access point stored as switch): corrected from the description and name we just read. A plain "generic switch" answer never changes anything.
+    if($r['ok']&&in_array((string)$s['nw_role'],['switch','router','firewall','ap'],true)){
+        $dsc=trim((string)($r['data']['descr']??''));
+        if($dsc!==''){
+            try{
+                require_once __DIR__.'/discover_lib.php';
+                $g=disc_guess(preg_replace('/\s+/',' ',$dsc),'',(string)($r['data']['hostname']??$s['name']));
+                $nk=(string)($g['kind']??'');
+                if(in_array($nk,['switch','router','firewall','ap'],true)&&$nk!==$s['nw_role']&&!(($g['type']??'')==='generic'&&$nk==='switch')){
+                    $pdo->prepare('UPDATE servers SET nw_role=? WHERE id=?')->execute([$nk,$s['id']]);
+                    applog('info','config',$s['name'].': role changed from '.$s['nw_role'].' to '.$nk.' (identified from the SNMP description)');
+                }
+            }catch(Throwable $e){}
+        }
+    }
     if($old!==$new&&!($old===null&&$new==='up')){
         applog($new==='down'?'warning':'info','snmp',$s['name'].' (SNMP): '.($new==='down'?'not responding – '.($r['error']??''):'responding again'));
         try{

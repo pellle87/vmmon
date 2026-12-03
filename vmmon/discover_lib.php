@@ -63,7 +63,110 @@ function disc_save_from_post(){
     return $bad;
 }
 // Guess the device type from sysObjectID / sysDescr. The user can change the suggestion before the device is added.
+// Model / product patterns for the major network vendors. Returns firewall | ap | switch | router, or '' when nothing matches.
+// $weak = also use general words (access point, wireless ...); not used for devices that otherwise look like a server.
+function disc_role($d,$o,$nm,$weak=true){
+    $t=strtolower(trim($d.' '.$nm));
+    $en=function($n) use($o){
+        return (bool)preg_match('/^1\.3\.6\.1\.4\.1\.'.$n.'(\.|$)/',$o);
+    };
+    $fw=[
+        '\bfortigate|\bfortios|\bfgt?-?\d{2,4}[a-z]?\b|\bfwf-?\d',
+        'palo alto|pan-os|\bpa-\d{3,4}\b',
+        'sonicwall|sonicos|\bnsa\s?\d{3,4}|\bnssp|\btz\s?\d{3}',
+        'watchguard|firebox|fireware',
+        'check\s?point|\bgaia\b|\bquantum\b.*gateway|\bgw-?\d',
+        '\bsophos\b.*(xg|sfos|firewall|utm)|\bsfos\b|cyberoam|\bxgs?\s?\d{3,4}\b',
+        'barracuda.*(cloudgen|firewall|cgf)|\bcgf\d',
+        '\bsrx\s?\d{2,4}|netscreen|screenos|\bssg\d',
+        'stormshield|\bsns-|\bsn[sl]?\d{3,4}\b',
+        'forcepoint|\bngfw\b',
+        'zywall|\busg\s?(flex|\d)|\batp\s?\d{2,4}|zyxel.*\bvpn\d{2,4}',
+        'cisco.*\b(asa|ftd|firepower|firepower threat)|\basa\s?5\d{3}|\bfpr-?\d{4}|\bfirepower\b|\bftd\b|adaptive security',
+        '\bmx\d{2,3}\b.*meraki|meraki.*\bmx\d{2,3}\b|meraki.*\bz[134]\b',
+        '\budm\b|\budm-|\bugw\b|\busg\b|\buxg\b|unifi (dream|security gateway)|\bdream (machine|router)',
+        '\bdfl-\d|\bdsr-\d',
+        '\bhisecengine|\busg\d{4}|firehunter',
+        'secpath|\bh3c\b.*\bf\d{4}\b',
+        'opnsense|pfsense|\bipfire\b|\bvyos\b.*firewall',
+        '\bclavister|\bkerio\b|\bgajshield|\bfortinet\b.*gate',
+        'dell.*sonicwall',
+    ];
+    foreach($fw as $r) if(preg_match('~'.$r.'~',$t)) return 'firewall';
+    if($en(2620)||$en(25461)||$en(8741)||$en(3097)||$en(21067)||$en(12356)&&!preg_match('/fortiap|fortiswitch|\bfap|\bfsw/',$t)) return 'firewall';
+    $sw=[
+        '\bicx\s?-?\d{4}',
+        'fortiswitch|\bfs-?\d{2,3}[a-z]?-|\bfsw',
+        '\bms\d{2,3}[a-z]?\b.*meraki|meraki.*\bms\d{2,3}',
+        '\busw\b|\busw-|unifi switch|\bus-\d{1,2}\b|\bflexhd|\busw[a-z]*\d',
+        'catalyst|\bws-c\d|\bc9[2-6]\d{2}|\bc3[5-8]\d{2}|\bcbs\d{3}|\bnexus\b|\bn[3579]k\b|\bsg[1-5]\d{2}|\bsf[1-5]\d{2}|\bsx[1-5]\d{2}|\bce\d{3}\b|cisco.*\bsb\d',
+        '\bex\d{4}|\bqfx\d|\bj-?ex\b|juniper.*switch',
+        '\bcloudengine|\bs\d{4}\b.*huawei|huawei.*\bs\d{4}|\bs[1-9]\d{3}-',
+        '\bh3c\b.*\bs\d{4}|\bs\d{4}[a-z]?-(ei|si|hi|ei-|pwr)',
+        '\bpowerconnect|\bdell.*\b(n[1-4]\d{3}|s\d{4}|z9\d{3})\b|\bos10\b|force10',
+        '\bgs\d{3,4}[a-z]?\b|\bxgs\d|\bes\d{4}|\bmgs\d|\bgs1\d{3}|zyxel.*switch',
+        '\bdgs-|\bdes-\d|\bdxs-|\bdgs\d|\bdis-',
+        '\bsg\d{3,4}\b.*(tp-?link|jetstream|smart)|tp-?link.*(switch|\bt\d{4}|\bsg\d)|\btl-sg|\bjetstream',
+        'netgear.*(gs|xs|ms|m[1-4]\d{3})|\bgs\d{3}[a-z]*\b.*netgear|prosafe|\bm4[0-9]{3}',
+        'omniswitch|\bos\d{4}\b|\bols\b',
+        'extreme.*(x[4-9]\d{2}|summit|vsp|slx|exos|netiron)|\bsummit\b|\bvsp\s?\d{4}|\bslx\b|\bexos\b|\bnetiron\b|\bfastiron\b|\bbrocade\b.*(vdx|icx|sw)',
+        '\bcrs\d{3}|\bcss\d{3}',
+        'aos-?cx|arubaos-cx|\baruba\s?(6[0-9]{3}|8[0-9]{3}|9[0-9]{3}|3[0-9]{3}|2[0-9]{3}|5[0-9]{3})\b.*switch|\bprocurve|\bj\d{4}[a-z]\b',
+        '\bcbs\d|\bsmart switch|managed switch|\bethernet switch|\bgigabit switch|\bpoe switch|layer ?[23] switch',
+        '\bcisco.*(ios|nx-os).*(switch|c[2-9]\d{3}|\bws-)',
+    ];
+    foreach($sw as $r) if(preg_match('~'.$r.'~',$t)) { $swh=1; break; }
+    $ap=[
+        '\bfortiap|\bfap-?\d{2,3}',
+        'meraki.*\bmr\d{2}\b|\bmr\d{2}[a-z]?\b.*meraki|\bmr\d{2}\b.*cloud managed',
+        '^\s*u[0-9]+[a-z]*[- ]|\buap\b|\buap-|\buwb|\bunifi (ap|access)|\bu6-|\bu7-|\bnanohd|\bflexhd|\be7\b|\bunifi 6|\bunifi 7',
+        '\bair-(ap|cap|lap|ap1)|\baironet|\bcap\d{4}|cisco ap\b|\bc91(05|15|17|20|30)|\bcw9\d{3}|\bc9[1-9]\d{2}ax|\bap\d{4}[a-z]?\b.*cisco|cisco.*\bap\d{4}',
+        'aruba.*\b(ap|iap)-?\d{2,3}[a-z]?\b|\b(iap|ap)-?[1-5]\d{2}\b|aruba instant|instant (ap|on)|instanton|\bap-?\d{3}\b.*aruba',
+        'ruckus.*(\b[rthem]\d{3}\b|zoneflex|unleashed|\bzf\d{4})|\bzf\d{4}|\bzoneflex\b|\bunleashed\b|\b[rthem][1-9]\d{2}\b.*ruckus',
+        '\bairengine|\bap\d{4}[a-z]?\b.*huawei|huawei.*\bap\d{4}',
+        '\bwa\d{4}\b|\bwax\d{3}|\bwac\d{3}|\bwn[ad]r?\d{3,4}|\bnwa\d|\bwlan ap|\bh3c\b.*\bwa\d',
+        '\beap\d{2,3}|\bomada\b.*(ap|eap)|\bwr\d{3}|\barcher\b.*\bap',
+        '\bdap-\d|\bdwl-\d|\bdwl\b',
+        '\bews\d|\bens\d|\beap\d|engenius',
+        '\bap\d{3,4}\b.*extreme|extreme.*\bap\d{3,4}|\bap3\d{2}|\bap4\d{2}|\bap5\d{2}|\bwing\b|\bidentiq|\bextremecloud iq.*ap',
+        '\boaw-ap|\boaw-\d|alcatel.*\bap\d',
+        '\bap\d{2}\b.*mist|mist.*\bap\d{2}',
+        'routeros.*\b(cap|wap|map|hap)\b|\bcap ac\b|\bwap ac|\bwap\s?(ax|ac)|\bcap\s?(ax|xl)|\bmap\s?(lite|2)',
+        '\bwap\d{2,3}[a-z]?\b|\bwap\b.*(cisco|linksys|small business)|\bwap-\d',
+        'ubiquiti.*(nanostation|nanobeam|litebeam|powerbeam|airmax|loco|rocket)|\bnanostation|\bnanobeam|\blitebeam|\bpowerbeam|\bairmax\b',
+    ];
+    $isap=false;
+    foreach($ap as $r) if(preg_match('~'.$r.'~',$t)) { $isap=true; break; }
+    if(!empty($swh)&&!$isap) return 'switch';
+    if($isap) return 'ap';
+    $rt=[
+        'cisco.*\b(isr\d{3,4}|asr\d{3,4}|csr\d{3,4}|c8\d{3}|catalyst 8\d{3}|c11\d{2}|c19\d{2}|c29\d{2}|c38\d{2}|c39\d{2}|c4[4-9]\d{2}x?)\b|\bisr\d{4}|\basr\d{4}|\bcsr1000v?',
+        '\bmx\d{2,3}\b.*juniper|juniper.*\b(mx|ptx|acx)\d{2,4}|\bptx\d{3,4}|\bacx\d{3,4}',
+        '\bmikrotik|routeros|\brb\d{3,4}|\bccr\d{3,4}|\bhex\b|\bhap\b',
+        '\bar\d{3,4}\b.*huawei|huawei.*\bar\d{3,4}\b|\bnetengine\b',
+        '\bmsr\d|\bh3c\b.*\bmsr',
+        '\ber\d{3,4}\b.*(tp-?link|omada)|tp-?link.*\ber\d{3}|\ber605|\ber7\d{2}|\ber-x|edgerouter|edgemax|\bubnt.*er-',
+        '\bvyos\b|\bvyatta|\bdd-wrt|\btomato\b|\bcisco.*router|\bwan router|\bvpn router|\brouter\b',
+        '\bsd-wan|\bvelocloud|\bmeraki.*(sd-wan|vmx)|\bsilver peak|\bviptela|\bvedge',
+        '\bdrayTek|\bvigor\d{3,4}|\bdraytek',
+    ];
+    foreach($rt as $r) if(preg_match('~'.strtolower($r).'~',$t)) return 'router';
+    if($weak&&preg_match('~access point|\bwireless (ap|access|lan controller)|\bwlan\b|\bwi-?fi\b|\bapn?\b[- ]?\d{2,4}\b|\bwap\b|\bwlc\b|\bap\d{2,4}\b~',$t)) return 'ap';
+    return '';
+}
 function disc_guess($descr,$oid,$name=''){
+    $g=disc_guess_base($descr,$oid,$name);
+    $o=ltrim(str_replace('iso.','1.',preg_replace('/^(iso|\.1)\./','1.',(string)$oid)),'.');
+    $k=(string)($g['kind']??'');
+    if(in_array($k,['nas','san','bmc'],true)) return $g;
+    $r=disc_role(strtolower((string)$descr),$o,strtolower((string)$name),$k!=='srv');
+    if($r==='') return $g;
+    if($k==='srv'&&$r==='router'&&!preg_match('/routeros|mikrotik|vyos|cisco/i',(string)$descr)) return $g;
+    $g['kind']=$r;
+    if(($g['type']??'')==='') $g['type']='generic';
+    return $g;
+}
+function disc_guess_base($descr,$oid,$name=''){
     $d=strtolower((string)$descr);
     $o=preg_replace('/^(iso|\.1)\./','1.',(string)$oid);
     $o=ltrim(str_replace('iso.','1.',$o),'.');

@@ -4336,7 +4336,7 @@ function nw_reidentify($page,$hid){
     if($nt===$cur['nw_type']){
         // Same type but another kind (e.g. a UniFi access point stored as switch): correct the role.
         $cr=(string)($cur['nw_role']??'');
-        if($page==='nw'&&$nt!=='generic'&&$cr!=='cloudkey'&&$kind!==$cr&&isset(nw_roles()[$kind])){
+        if($page==='nw'&&($nt!=='generic'||$kind!=='switch')&&$cr!=='cloudkey'&&$kind!==$cr&&isset(nw_roles()[$kind])){
             $_POST['role']=$kind;
             applog('info','config',trim((string)($_POST['name']??$host)).': role changed from '.$cr.' to '.$kind.' (identified over SNMP)');
         }

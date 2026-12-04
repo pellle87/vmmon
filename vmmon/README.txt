@@ -429,3 +429,4 @@ v4.22.5: Much broader device recognition: access point / switch / firewall / rou
 v4.22.6: "Test now" on a network, storage or BMC device always does the full SNMP reading, including the rarely changing data (model, serial, neighbours, MAC table, disks). No new migration.
 v4.22.7: A network device stored with the wrong kind (e.g. an access point as switch) is corrected automatically at the next SNMP reading, no need to edit it. No new migration.
 v4.22.8: Update page: upload a backup (.zip, made on this or another server) into the backup folder; it then appears in the Backups list and can be restored with the Restore button. No new migration.
+v4.22.9: SNMPv3 hardening: unusable v3 settings (empty user, bad protocol/password) no longer cause an error 500 when identifying or polling a device; they count as no answer and the reason is shown. No new migration.

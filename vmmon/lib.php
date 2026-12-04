@@ -432,21 +432,39 @@ function snmp3_args($g){
 function snmp_gt($h,$g,$o){
     if($g['v']===3){
         [$u,$l,$ap,$apw,$pp,$ppw]=snmp3_args($g);
-        return snmp3_get(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        // PHP 8 throws ValueError/TypeError for unusable SNMPv3 settings (empty user, bad protocol or password); treat that as "no answer".
+        try{
+            return snmp3_get(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        }catch(Throwable $e){
+            lasterr('SNMPv3: '.$e->getMessage());
+            return false;
+        }
     }
     return snmp2_get(snmp_hp($h,$g),$g['c'],$o,snmp_to(),snmp_rt());
 }
 function snmp_wk($h,$g,$o){
     if($g['v']===3){
         [$u,$l,$ap,$apw,$pp,$ppw]=snmp3_args($g);
-        return snmp3_walk(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        // PHP 8 throws ValueError/TypeError for unusable SNMPv3 settings (empty user, bad protocol or password); treat that as "no answer".
+        try{
+            return snmp3_walk(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        }catch(Throwable $e){
+            lasterr('SNMPv3: '.$e->getMessage());
+            return false;
+        }
     }
     return snmp2_walk(snmp_hp($h,$g),$g['c'],$o,snmp_to(),snmp_rt());
 }
 function snmp_rw($h,$g,$o){
     if($g['v']===3){
         [$u,$l,$ap,$apw,$pp,$ppw]=snmp3_args($g);
-        return snmp3_real_walk(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        // PHP 8 throws ValueError/TypeError for unusable SNMPv3 settings (empty user, bad protocol or password); treat that as "no answer".
+        try{
+            return snmp3_real_walk(snmp_hp($h,$g),$u,$l,$ap,$apw,$pp,$ppw,$o,snmp_to(),snmp_rt());
+        }catch(Throwable $e){
+            lasterr('SNMPv3: '.$e->getMessage());
+            return false;
+        }
     }
     return snmp2_real_walk(snmp_hp($h,$g),$g['c'],$o,snmp_to(),snmp_rt());
 }
@@ -4200,7 +4218,11 @@ function nw_types($all=false){
 function nw_autodetect($host,$param){
     require_once __DIR__.'/discover_lib.php';
     if(!function_exists('snmp2_get')||trim((string)$param)==='none') return null;
-    $g=snmp_cfg($param);
+    try{
+        $g=snmp_cfg($param);
+    }catch(Throwable $e){
+        return null;
+    }
     snmp_set_valueretrieval(SNMP_VALUE_PLAIN);
     snmp_set_quick_print(true);
     $cl=fn($v)=>trim(preg_replace('/^(STRING|OID|Hex-STRING):\s*/i','',(string)$v),"\" \t\r\n");

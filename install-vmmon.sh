@@ -409,8 +409,8 @@ request_terminate_timeout = 120s
 catch_workers_output = yes
 php_admin_value[memory_limit] = 256M
 php_admin_value[max_execution_time] = 60
-php_admin_value[upload_max_filesize] = 8M
-php_admin_value[post_max_size] = 10M
+php_admin_value[upload_max_filesize] = 256M
+php_admin_value[post_max_size] = 260M
 php_admin_flag[display_errors] = off
 php_admin_flag[log_errors] = on
 php_admin_value[error_log] = /var/log/php${PHPV}-fpm-vmmon.log
@@ -516,7 +516,7 @@ write_nginx(){
   local snippet='
   root '"$VMMON_DIR"';
   index index.php;
-  client_max_body_size 10m;
+  client_max_body_size 260m;
   server_tokens off;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "SAMEORIGIN" always;

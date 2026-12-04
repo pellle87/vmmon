@@ -615,6 +615,43 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         header('Location: update.php');
         exit;
     }
+    if($a==='upload_backup'&&$bdir){
+        // A backup made earlier (or on another server) is uploaded into the backup folder; it then appears in the list and can be restored there.
+        $fl=$_FILES['bkfile']??null;
+        $err='';
+        $ver='';
+        if(!is_array($fl)||($fl['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK){
+            $ec=(int)($fl['error']??UPLOAD_ERR_NO_FILE);
+            $err=in_array($ec,[UPLOAD_ERR_INI_SIZE,UPLOAD_ERR_FORM_SIZE],true)
+                ?sprintf(t('Filen är större än tillåtet (upload_max_filesize = %s, post_max_size = %s). Höj gränserna i php.ini, eller kopiera filen direkt till backupmappen.','The file is larger than allowed (upload_max_filesize = %s, post_max_size = %s). Raise the limits in php.ini, or copy the file straight into the backup folder.'),ini_get('upload_max_filesize'),ini_get('post_max_size'))
+                :t('Ingen fil uppladdad.','No file was uploaded.');
+        } elseif(!is_uploaded_file($fl['tmp_name'])||!class_exists('ZipArchive')){
+            $err=t('Uppladdningen kunde inte hanteras.','The upload could not be handled.');
+        } else {
+            $zq=new ZipArchive;
+            if($zq->open($fl['tmp_name'])!==true){
+                $err=t('Filen är inte en giltig zip-fil.','The file is not a valid zip file.');
+            } else {
+                $cf=$zq->getFromName('vmmon/config.php');
+                $hasLib=$zq->locateName('vmmon/lib.php')!==false;
+                $zq->close();
+                if($cf===false||!$hasLib) $err=t('Filen ser inte ut som en VM Monitor-backup (vmmon/config.php saknas).','The file does not look like a VM Monitor backup (vmmon/config.php is missing).');
+                elseif(preg_match("/VMMON_VERSION',\\s*'([0-9][0-9.]*)'/",$cf,$vm)) $ver=$vm[1];
+                else $err=t('Kunde inte läsa versionen i backupen.','Could not read the version in the backup.');
+            }
+        }
+        if($err===''){
+            $nf=$bdir.'/vmmon-'.$ver.'-'.date('Ymd-His').'-'.bin2hex(random_bytes(6)).'.zip';
+            if(@move_uploaded_file($fl['tmp_name'],$nf)){
+                @chmod($nf,0640);
+                $_SESSION['upd_msg']=sprintf(t('Backupen (version %s) är uppladdad. Klicka på Återställ i listan nedan för att använda den.','The backup (version %s) was uploaded. Click Restore in the list below to use it.'),$ver);
+                applog('warning','config','Backup uploaded: '.basename($nf).' (original name: '.basename((string)$fl['name']).')');
+            } else $err=t('Kunde inte spara filen i backupmappen.','Could not save the file in the backup folder.');
+        }
+        if($err!=='') $_SESSION['upd_err']=$err;
+        header('Location: update.php');
+        exit;
+    }
     if($a==='restore'&&$bdir){
         set_time_limit(300);
         session_write_close();
@@ -812,7 +849,11 @@ $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
 })();
 </script></form></div></div>
 <?php endif; ?>
-<?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3><?php if(strpos(str_replace('\\','/',(string)realpath($bdir)).'/',str_replace('\\','/',(string)realpath(__DIR__)).'/')===0): ?><p class="badt"><?= t('Backupmappen ligger i webbroten. Apache skyddas av .htaccess, men nginx ignorerar den – blockera mappen i nginx (location ~ ^/backups/ { deny all; }) eller gör en skrivbar mapp vmmon-backups bredvid vmmon.','The backup folder is inside the web root. Apache is protected by .htaccess, but nginx ignores it – block the folder in nginx (location ~ ^/backups/ { deny all; }) or create a writable folder vmmon-backups next to vmmon.') ?></p><?php endif; ?><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Ta backup på filer och databas nu?','Back up files and database now?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="backup"><button class="btn go"><?= t('Ta backup nu','Back up now') ?></button></form>
+<?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3>
+<form method="post" enctype="multipart/form-data" class="inline" style="margin-bottom:10px"><?= csrf_field() ?><input type="hidden" name="a" value="upload_backup">
+<label class="f"><?= t('Ladda upp en backup (.zip) att återställa från','Upload a backup (.zip) to restore from') ?> <input type="file" name="bkfile" accept=".zip,application/zip" required></label>
+<button class="btn sm" type="submit"><?= t('Ladda upp','Upload') ?></button>
+<span class="mut"><?= h(sprintf(t('Max %s per fil. Större backuper kan kopieras direkt till backupmappen.','Max %s per file. Larger backups can be copied straight into the backup folder.'),ini_get('upload_max_filesize'))) ?></span></form><?php if(strpos(str_replace('\\','/',(string)realpath($bdir)).'/',str_replace('\\','/',(string)realpath(__DIR__)).'/')===0): ?><p class="badt"><?= t('Backupmappen ligger i webbroten. Apache skyddas av .htaccess, men nginx ignorerar den – blockera mappen i nginx (location ~ ^/backups/ { deny all; }) eller gör en skrivbar mapp vmmon-backups bredvid vmmon.','The backup folder is inside the web root. Apache is protected by .htaccess, but nginx ignores it – block the folder in nginx (location ~ ^/backups/ { deny all; }) or create a writable folder vmmon-backups next to vmmon.') ?></p><?php endif; ?><form method="post" class="inline" onsubmit="return confirm('<?= h(t('Ta backup på filer och databas nu?','Back up files and database now?')) ?>')"><?= csrf_field() ?><input type="hidden" name="a" value="backup"><button class="btn go"><?= t('Ta backup nu','Back up now') ?></button></form>
 <?php
 if(!$B) echo '<p class="mut">'.t('Inga backuper ännu.','No backups yet.').'</p>';
 else {

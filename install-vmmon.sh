@@ -352,10 +352,12 @@ EOF
   fi
   # Permissions: the code is owned by root and only readable by the web user
   chown -R root:"$WEBUSER" "$VMMON_DIR"
-  find "$VMMON_DIR" -type d -exec chmod 750 {} +
-  find "$VMMON_DIR" -type f -exec chmod 640 {} +
+  # The built-in updater (Settings -> Update) runs as the web server user and replaces files in place,
+  # so every folder must be writable by the group. Others get no access at all.
+  find "$VMMON_DIR" -type d -exec chmod 2770 {} +
+  find "$VMMON_DIR" -type f -exec chmod 660 {} +
   chmod 600 "$f" "$sf"; chown "$WEBUSER":"$WEBUSER" "$f" "$sf"
-  find "$VMMON_DIR/extras" -name '*.sh' -exec chmod 750 {} + 2>/dev/null || true
+  find "$VMMON_DIR/extras" -name '*.sh' -exec chmod 770 {} + 2>/dev/null || true
   # Folders the app writes to itself: the icon library (Settings → Icons, download) and backups
   # Backups preferably outside the web root (the app picks <directory>/../vmmon-backups if it is writable)
   install -d -o "$WEBUSER" -g "$WEBUSER" -m 750 "$(dirname "$VMMON_DIR")/vmmon-backups" 2>/dev/null || true
@@ -363,7 +365,7 @@ EOF
   chown -R "$WEBUSER":"$WEBUSER" "$VMMON_DIR/assets/chkicons" "$VMMON_DIR/backups"
   find "$VMMON_DIR/assets/chkicons" "$VMMON_DIR/backups" -type d -exec chmod 750 {} +
   find "$VMMON_DIR/assets/chkicons" "$VMMON_DIR/backups" -type f -exec chmod 640 {} +
-  ok "File permissions set (config.local.php/secret.php: $WEBUSER only)"
+  ok "File permissions set (folders group-writable for the updater; config.local.php/secret.php: $WEBUSER only)"
 }
 
 # ---------- PHP ----------

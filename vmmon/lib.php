@@ -1549,6 +1549,7 @@ function store_result($c,$r){
     $pdo->prepare('UPDATE server_checks SET last_status=?,last_detail=?,last_value=?,last_data=?,last_check=NOW() WHERE id=?')->execute([$r[0]?'up':'down',substr((string)$r[1],0,250),$v,$d===null?null:json_encode($d,JSON_INVALID_UTF8_SUBSTITUTE|JSON_PARTIAL_OUTPUT_ON_ERROR),$c['id']]);
     if($inf!==null) $pdo->prepare('UPDATE servers SET os_info=?,os_full=?,info=? WHERE id=?')->execute([$inf['os']??null,$inf['descr']??null,json_encode($inf),$c['server_id']]);
     if($ifs!==null&&$r[0]) record_net($c['server_id'],$ifs);
+    if(!$r[0]&&($c['source']??'')==='snmp') net_zero_rates($c['server_id']);
     $cp=null;
     $mp=null;
     if(in_array($c['source'],['snmp','pbs'],true)&&is_array($d)){
@@ -5433,6 +5434,12 @@ function nw_collect_api($s,$cn){
     $temp=$tm?max(array_column($tm,'v')):null;
     return ['ok'=>true,'ifs'=>[],'data'=>['vendor'=>'truenas','role'=>$s['nw_role']?:'nas','model'=>substr((string)$tj['version'],0,80),'descr'=>'','hostname'=>(string)$tj['hostname'],'serial'=>'','uptime'=>$tj['uptime'],'location'=>'','contact'=>'','cpu'=>null,'mem'=>null,'temp'=>$temp,'temps'=>[],'fans'=>[],'psu'=>[],'disks'=>$pr['pools'],'smart'=>$pr['smart'],'health'=>$pr['health']]];
 }
+// A device that does not answer has no traffic as far as we know: the last measured rates are set to 0 instead of staying on screen.
+function net_zero_rates($sid){
+    try{
+        db()->prepare('UPDATE net_if SET rate_in=0,rate_out=0 WHERE server_id=?')->execute([(int)$sid]);
+    }catch(Throwable $e){}
+}
 // $full = a manual "Test now": also reads the rarely changing data (model, serial number, neighbours, MAC table, disks) regardless of the slow interval.
 function poll_network($s,$full=false){
     $GLOBALS['nw_full']=$full;
@@ -5451,6 +5458,7 @@ function poll_network($s,$full=false){
         }
         $new=$r['ok']?'up':'down';
         $old=$s['nw_status'];
+        if(!$r['ok']) net_zero_rates($s['id']);
         $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
         tn_event($s,$new,$r['error']??'');
         if($own) unset($GLOBALS['force_lang']);
@@ -5478,6 +5486,7 @@ function poll_network($s,$full=false){
     }
     $new=$r['ok']?'up':'down';
     $old=$s['nw_status'];
+    if(!$r['ok']) net_zero_rates($s['id']);
     $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
     applog('debug','snmp',$s['name'].' (SNMP): '.($r['ok']?'OK – '.count($r['ifs']).' interface':($r['error']??'')));
     if($r['ok']&&fw_on($cn)&&fw_def($s['nw_type'])){

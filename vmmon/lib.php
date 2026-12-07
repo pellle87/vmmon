@@ -367,7 +367,43 @@ function notify_cfg(){
     return $c;
 }
 function notify_cfg_raw(){
-    return ['email'=>trim((string)setting('smtp_host',''))!=='','tg'=>trim((string)secret('tg_token'))!==''&&trim((string)setting('tg_chat',''))!=='','wh'=>trim((string)setting('wh_url',''))!=='','sms'=>trim((string)setting('sms_url',''))!==''&&trim((string)setting('sms_to',''))!=='','signal'=>trim((string)setting('signal_url',''))!==''&&trim((string)setting('signal_from',''))!==''&&trim((string)setting('signal_to',''))!=='','ntfy'=>(function_exists('ntfy_targets')&&count(ntfy_targets())>0),'push'=>push_has_subs()];
+    return ['email'=>trim((string)setting('smtp_host',''))!=='','tg'=>trim((string)secret('tg_token'))!==''&&trim((string)setting('tg_chat',''))!=='','wh'=>trim((string)setting('wh_url',''))!=='','sms'=>trim((string)setting('sms_url',''))!==''&&trim((string)setting('sms_to',''))!=='','signal'=>trim((string)setting('signal_url',''))!==''&&trim((string)setting('signal_from',''))!==''&&trim((string)setting('signal_to',''))!=='','ntfy'=>(function_exists('ntfy_targets')&&count(ntfy_targets())>0),'push'=>push_has_subs(),'hd'=>trim((string)setting('hd_url',''))!==''&&trim((string)secret('hd_token'))!==''];
+}
+// Helpdesk: an alert becomes a ticket (one per alert, further events are added as comments, "ok" resolves it). Returns null on success or an error text.
+function hd_url(){
+    $u=trim((string)setting('hd_url',''));
+    if($u==='') return '';
+    return preg_match('~\.php(\?.*)?$~i',$u)?$u:rtrim($u,'/').'/integration.php';
+}
+function hd_call($payload=null){
+    $url=hd_url();
+    $tok=trim((string)secret('hd_token'));
+    if($url===''||$tok==='') return [0,null,t('Helpdesk är inte konfigurerat (Inställningar)','Helpdesk is not configured (Settings)')];
+    $c=curl_init($url);
+    $o=[CURLOPT_RETURNTRANSFER=>1,CURLOPT_TIMEOUT=>15,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$tok,'Content-Type: application/json','Accept: application/json']];
+    if($payload!==null){
+        $o[CURLOPT_POST]=1;
+        $o[CURLOPT_POSTFIELDS]=json_encode($payload,JSON_UNESCAPED_UNICODE);
+    }
+    if(setting('hd_verify','1')==='0'){
+        $o[CURLOPT_SSL_VERIFYPEER]=false;
+        $o[CURLOPT_SSL_VERIFYHOST]=0;
+    }
+    curl_setopt_array($c,$o);
+    $r=curl_exec($c);
+    $code=(int)curl_getinfo($c,CURLINFO_HTTP_CODE);
+    $e=curl_error($c);
+    curl_close($c);
+    $j=json_decode((string)$r,true);
+    if($code>=200&&$code<300&&is_array($j)&&!empty($j['ok'])) return [$code,$j,null];
+    return [$code,is_array($j)?$j:null,$e?:('HTTP '.$code.' '.(is_array($j)?($j['error']??''):substr(trim(strip_tags((string)$r)),0,100)))];
+}
+function hd_send($ref,$ev,$subject,$body){
+    $p=['ref'=>$ref,'state'=>$ev==='ok'?'ok':'problem','event'=>$ev==='ok'?'ok':($ev==='repeat'?'repeat':'alarm'),'subject'=>$subject,'body'=>$body,'source'=>'vmmon'];
+    $pr=trim((string)setting('hd_priority',''));
+    if(in_array($pr,['low','normal','high','urgent'],true)) $p['priority']=$pr;
+    [$code,$j,$err]=hd_call($p);
+    return $err;
 }
 function wh_send($payload,$text){
     $url=trim(setting('wh_url',''));
@@ -2848,6 +2884,15 @@ function alert_fire($r,$s,$ev,$info,$cx=[]){
     if(!empty($r['notify_push'])&&notify_on('push')){
         $e=push_send($subj,$ev==='ok'?($since?t('Startade ','Started ').$since:''):trim(str_replace("\n",' · ',$tm.$info)),$ev,dev_page_url($s));
         $res[]='Push: '.($e?:'OK');
+    }
+    if(!empty($r['notify_hd'])&&notify_on('hd')){
+        $hdRef='vmmon-r'.(int)($r['id']??0).'-s'.(int)($s['id']??0);
+        $hdBody=trim($body);
+        if($ev!=='ok'&&trim((string)setting('public_url',''))!==''){
+            $hdBody.="\n\n".t('Öppna i VM Monitor: ','Open in VM Monitor: ').base_url().dev_page_url($s);
+        }
+        $e=hd_send($hdRef,$ev,$subj,$hdBody);
+        $res[]='Helpdesk: '.($e?:'OK');
     }
     if(!empty($r['notify_sms'])&&notify_on('sms')){
         $e=sms_send($smsT!==null?$smsT:(($ev==='ok'?'OK ':'').$subj.($ev==='ok'?'':' – '.str_replace("\n",' ',$tm.$info))));

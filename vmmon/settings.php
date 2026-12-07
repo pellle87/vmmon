@@ -178,9 +178,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $_SESSION['flash']=$_SESSION['flash']??t('Inställningarna sparades.','Settings saved.');
     }
     if($a==='save_notif'){
-        $sect=in_array($_POST['sect']??'',['email','tg','wh','signal','sms','ntfy','push'],true)?$_POST['sect']:'email';
+        $sect=in_array($_POST['sect']??'',['email','tg','wh','signal','sms','ntfy','push','hd'],true)?$_POST['sect']:'email';
         $back='notifications&n='.$sect;
-        $KEYS=['email'=>['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts'],'tg'=>['tg_chat','tg_thread'],'wh'=>['wh_url','wh_header'],'sms'=>['sms_url','sms_from','sms_to','sms_user','sms_header','sms_body'],'signal'=>['signal_url','signal_from','signal_to','signal_header'],'ntfy'=>['ntfy_pub_topic','ntfy_own_url','ntfy_own_topic'],'push'=>[]];
+        $KEYS=['email'=>['smtp_host','smtp_user','smtp_from','smtp_from_name','alarm_contacts'],'tg'=>['tg_chat','tg_thread'],'wh'=>['wh_url','wh_header'],'sms'=>['sms_url','sms_from','sms_to','sms_user','sms_header','sms_body'],'signal'=>['signal_url','signal_from','signal_to','signal_header'],'ntfy'=>['ntfy_pub_topic','ntfy_own_url','ntfy_own_topic'],'push'=>[],'hd'=>['hd_url','hd_priority']];
         if(isset($_POST['nt_form'])) set_setting('nt_off_'.$sect,!empty($_POST['nt_on'])?'0':'1');
         foreach($KEYS[$sect] as $k) set_setting($k,trim($_POST[$k]??''));
         if($sect==='email'){
@@ -194,6 +194,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             save_secret('wh_secret');
         }
         if($sect==='signal') save_secret('signal_secret');
+        if($sect==='hd'){
+            save_secret('hd_token');
+            set_setting('hd_verify',!empty($_POST['hd_verify'])?'1':'0');
+        }
         if($sect==='sms'){
             save_secret('sms_pass');
             save_secret('sms_secret');
@@ -224,6 +228,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         $back='notifications&n=wh';
         $e=wh_send(['event'=>'test','subject'=>'VM Monitor test','message'=>'Test','time'=>date('c')],'✅ VM Monitor – '.t('testmeddelande','test message'));
         $_SESSION['flash']=$e?'✖ '.$e:'✔ '.t('Webhook-anropet lyckades.','Webhook call succeeded.');
+    }
+    if($a==='test_hd'){
+        $back='notifications&n=hd';
+        [$code,$j,$e]=hd_call();
+        $_SESSION['flash']=$e?'✖ '.$e:'✔ '.sprintf(t('Anslutningen fungerar (Helpdesk %s, token "%s").','Connection works (Helpdesk %s, token "%s").'),$j['version']??'?',$j['token']??'?');
     }
     if($a==='test_signal'){
         $back='notifications&n=signal';
@@ -1425,7 +1434,7 @@ curl -H "Authorization: Bearer TOKEN" "<?= h($bu) ?>?r=series&amp;metric=cpu&amp
 <p class="mut"><?= t('Endpoints: r=devices, device&id=N, checks, interfaces, alerts, rules, events, alert_log, series, metrics. Se r= utan värde för en lista.','Endpoints: r=devices, device&id=N, checks, interfaces, alerts, rules, events, alert_log, series, metrics. Call without r= for a list.') ?></p>
 <?php else: ?>
 <?php
-$NS=['email'=>t('E-post','Email'),'tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS','ntfy'=>'ntfy','push'=>'Web Push'];
+$NS=['email'=>t('E-post','Email'),'tg'=>'Telegram','wh'=>'Webhook','signal'=>'Signal','sms'=>'SMS','ntfy'=>'ntfy','push'=>'Web Push','hd'=>'Helpdesk'];
 $n=isset($NS[$_GET['n']??''])?$_GET['n']:'email';
 $NCf=notify_cfg();
 ?>
@@ -1464,6 +1473,17 @@ $NCf=notify_cfg();
 <div class="inline" style="margin-top:12px"><?= f(t('Header-namn (valfritt)','Header name (optional)'),'wh_header','','text','placeholder="Authorization"') ?></div>
 <div class="inline" style="margin-top:12px"><?= sf(t('Header-värde / hemlighet','Header value / secret'),'wh_secret','size="30"') ?></div>
 <div class="inline" style="margin-top:10px"><button form="f_tw" class="btn sm"><?= t('Skicka testanrop','Send test call') ?></button></div>
+<div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
+<?php endif; ?>
+<?php if($n==='hd'): ?>
+<form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="save_notif"><input type="hidden" name="sect" value="hd">
+<div class="card ntp">
+<?= nt_toggle('hd') ?>
+<div class="inline"><?= f(t('Helpdesk-adress','Helpdesk address'),'hd_url','','text','placeholder="https://helpdesk.exempel.se" size="50"') ?></div>
+<div class="inline" style="margin-top:12px"><?= sf(t('API-token (skapas i Helpdesk under Administration → API)','API token (created in Helpdesk under Administration → API)'),'hd_token','size="40"') ?></div>
+<div class="inline" style="margin-top:12px"><label class="f"><?= t('Prioritet på ärenden','Ticket priority') ?><?= opts('hd_priority',[''=>t('Tokens standard','Token default'),'low'=>t('Låg','Low'),'normal'=>'Normal','high'=>t('Hög','High'),'urgent'=>t('Akut','Urgent')],setting('hd_priority','')) ?></label>
+<label class="chk" style="margin-left:14px"><input type="checkbox" name="hd_verify" value="1"<?= setting('hd_verify','1')!=='0'?' checked':'' ?>> <?= t('Kontrollera HTTPS-certifikatet','Verify the HTTPS certificate') ?></label></div>
+<div class="inline" style="margin-top:10px"><button form="f_thd" class="btn sm"><?= t('Testa anslutningen','Test the connection') ?></button></div>
 <div style="margin-top:14px"><button class="btn"><?= t('Spara','Save') ?></button></div></div></form>
 <?php endif; ?>
 <?php if($n==='signal'): ?>
@@ -1574,6 +1594,7 @@ try{
 <form id="f_tm" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test"></form>
 <form id="f_tt" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_tg"></form>
 <form id="f_tw" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_wh"></form>
+<form id="f_thd" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_hd"></form>
 <form id="f_tsg" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_signal"></form>
 <form id="f_ts" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_sms"></form>
 <form id="f_tn" method="post"><?= csrf_field() ?><input type="hidden" name="a" value="test_ntfy"></form>

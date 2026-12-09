@@ -499,6 +499,20 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             header('Location: update.php');
             exit;
         }
+        // The release must be signed by the project (Ed25519 + ML-DSA-65)
+        $sigInfo=[];
+        $sigJson=null;
+        if($gl['sig']!==''){
+            [$sc,$sigJson,$se]=gh_http($gl['sig']);
+        }
+        if($gl['sig']===''||$sc!==200||!release_verify($dst,$gl['name'],$sigJson,$er,$sigInfo)){
+            @unlink($dst);
+            $_SESSION['upd_err']=$gl['sig']===''
+                ? t('Releasen saknar signatur (.sig) och installeras inte. Kontakta utvecklaren eller ladda upp zip-filen manuellt om du litar på den.','The release has no signature (.sig) and will not be installed. Contact the developer or upload the zip file manually if you trust it.')
+                : ($er?:t('Signaturen kunde inte hämtas från GitHub.','The signature could not be fetched from GitHub.'));
+            header('Location: update.php');
+            exit;
+        }
         $v=upd_ver($dst,$pf,$er);
         if($v===null){
             @unlink($dst);
@@ -506,7 +520,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             header('Location: update.php');
             exit;
         }
-        $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf];
+        $_SESSION['upd']=['file'=>$dst,'ver'=>$v,'prefix'=>$pf,'sig'=>implode(' · ',$sigInfo)];
         header('Location: update.php');
         exit;
     }
@@ -806,6 +820,9 @@ $nt=upd_notes($U['file'],$U['prefix'],VMMON_VERSION);
 <div class="card"><h3 style="margin-top:0"><?= t('Uppladdad version','Uploaded version') ?>: <?= h($U['ver']) ?></h3>
 <?php if(!$newer): ?><p class="badt"><?= $U['ver']===VMMON_VERSION?t('Samma version som den installerade – inget att uppdatera.','Same version as the installed one – nothing to update.'):t('Den uppladdade versionen är äldre än den installerade och kan inte installeras. (Använd en backup nedan för att gå tillbaka.)','The uploaded version is older than the installed one and cannot be installed. (Use a backup below to go back.)') ?></p>
 <?php else: ?><p><?= h(VMMON_VERSION) ?> → <b><?= h($U['ver']) ?></b>. <?= $sq?sprintf(t('SQL som körs (innehåller alla tidigare ändringar): %s','SQL to run (contains all earlier changes): %s'),h(implode(', ',array_map(fn($v)=>$v.'.sql',array_keys($sq))))):t('Inga SQL-migreringar behövs.','No SQL migrations needed.') ?></p>
+<?php if($newer): ?><p class="<?= !empty($U['sig'])?'okt':'mut' ?>"><?= !empty($U['sig'])
+    ? '🔏 '.t('Signerad av VM Monitor','Signed by VM Monitor').': '.h($U['sig'])
+    : t('Manuellt uppladdad fil – signaturen kontrolleras bara vid uppdatering från GitHub.','Manually uploaded file – the signature is only checked when updating from GitHub.') ?></p><?php endif; ?>
 <?php if($nt): ?><div class="mut" style="max-height:220px;overflow:auto;margin-bottom:8px"><?php foreach($nt as $v=>$tx) echo '<div><b>v'.h($v).'</b> '.h($tx).'</div>'; ?></div><?php endif; ?>
 <?php endif; ?>
 <div class="inline"><?php if($newer&&$zipOk&&$bdir&&$wr): ?><form method="post" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='<?= h(t('Uppdaterar…','Updating…')) ?>'"><?= csrf_field() ?><input type="hidden" name="a" value="install"><button class="btn go"><?= t('Installera uppdateringen','Install the update') ?></button></form><?php endif; ?>
@@ -849,6 +866,21 @@ $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
 })();
 </script></form></div></div>
 <?php endif; ?>
+<?php
+// Cryptography: signed updates and quantum-safe TLS for outgoing connections
+$cv=function_exists('curl_version')?curl_version():[];
+$tlsLib=(string)($cv['ssl_version']??'');
+$pqTls=preg_match('~OpenSSL/([0-9.]+)~',$tlsLib,$tm)&&version_compare($tm[1],'3.5.0','>=');
+$cliV=openssl_cli_version();
+?>
+<h3><?= t('Kryptering','Cryptography') ?></h3>
+<div class="card">
+<div><?= t('Signerade uppdateringar','Signed updates') ?>: Ed25519 <?= function_exists('sodium_crypto_sign_verify_detached')||$cliV!==''?'<span class="okt">✔</span>':'<span class="badt">✖</span>' ?>
+ · ML-DSA-65 (<?= t('post-kvant','post-quantum') ?>) <?= openssl_cli_has_mldsa()?'<span class="okt">✔</span>':'<span class="mut">'.t('kräver OpenSSL 3.5','needs OpenSSL 3.5').'</span>' ?></div>
+<div><?= t('Utgående HTTPS (GitHub, webhooks, Helpdesk m.m.)','Outgoing HTTPS (GitHub, webhooks, Helpdesk etc.)') ?>: <?= h($tlsLib?:'-') ?> –
+<?= $pqTls?'<span class="okt">'.t('kvantsäker nyckelutväxling (X25519MLKEM768) när mottagaren stöder det','quantum-safe key exchange (X25519MLKEM768) when the other side supports it').'</span>':'<span class="mut">'.t('klassisk nyckelutväxling (kräver OpenSSL 3.5 för post-kvant)','classic key exchange (needs OpenSSL 3.5 for post-quantum)').'</span>' ?></div>
+<div class="mut" style="margin-top:4px"><?= t('Webbgränssnittets HTTPS hanteras av din proxy (t.ex. Nginx Proxy Manager) och kräver OpenSSL 3.5 där för post-kvant.','The web interface HTTPS is handled by your proxy (e.g. Nginx Proxy Manager) and needs OpenSSL 3.5 there for post-quantum.') ?></div>
+</div>
 <?php if($bdir): $B=upd_backups($bdir); ?><h3><?= t('Backuper','Backups') ?> </h3>
 <form method="post" enctype="multipart/form-data" class="inline" style="margin-bottom:10px"><?= csrf_field() ?><input type="hidden" name="a" value="upload_backup">
 <label class="f"><?= t('Ladda upp en backup (.zip) att återställa från','Upload a backup (.zip) to restore from') ?> <input type="file" name="bkfile" accept=".zip,application/zip" required></label>

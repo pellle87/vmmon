@@ -1,5 +1,6 @@
 # VM Monitor container image. One image, four roles chosen by the command: web (nginx + php-fpm), worker, recv (traps/syslog), zabbix.
-FROM php:8.3-fpm-bookworm
+# Debian trixie ships OpenSSL 3.5: post-quantum TLS (X25519MLKEM768) for outgoing connections and ML-DSA for signed updates
+FROM php:8.3-fpm-trixie
 RUN apt-get update && apt-get install -y --no-install-recommends \
       nginx tini libsnmp-dev libzip-dev snmp iputils-ping fping curl unzip openssl mariadb-client ca-certificates util-linux \
  && docker-php-ext-install -j"$(nproc)" pdo_mysql snmp zip sockets pcntl opcache \

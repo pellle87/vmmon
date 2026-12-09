@@ -27,6 +27,22 @@ jobs:
         run: |
           ./make-release.sh
           cp "Vmmon_${VER}.zip" vmmon.zip
+      # Ed25519 + ML-DSA-65 (post-quantum) signatures, checked by the in-app updater.
+      # Node.js 24 bundles OpenSSL 3.5, which has ML-DSA.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Sign the release
+        env:
+          VMMON_SIGN_ED25519: ${{ secrets.VMMON_SIGN_ED25519 }}
+          VMMON_SIGN_MLDSA: ${{ secrets.VMMON_SIGN_MLDSA }}
+        run: |
+          if [ -z "$VMMON_SIGN_ED25519" ] || [ -z "$VMMON_SIGN_MLDSA" ]; then
+            echo "::warning::Signing secrets VMMON_SIGN_ED25519 / VMMON_SIGN_MLDSA are missing - the release is NOT signed and the in-app updater (4.24.0+) will refuse it."
+            exit 0
+          fi
+          node tools/sign-release.mjs "Vmmon_${VER}.zip"
+          node tools/sign-release.mjs vmmon.zip
       - name: Release notes from vmmon/README.txt
         run: |
           grep -E "^v${VER//./\\.}:" vmmon/README.txt | sed -E 's/^v[0-9.]+: *//' > notes.txt || true
@@ -35,10 +51,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          FILES=("Vmmon_${VER}.zip" vmmon.zip)
+          [ -f "Vmmon_${VER}.zip.sig" ] && FILES+=("Vmmon_${VER}.zip.sig" vmmon.zip.sig)
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "Vmmon_${VER}.zip" vmmon.zip --clobber
+            gh release upload "$TAG" "${FILES[@]}" --clobber
           else
-            gh release create "$TAG" "Vmmon_${VER}.zip" vmmon.zip --target "$GITHUB_SHA" --title "VM Monitor ${VER}" --notes-file notes.txt
+            gh release create "$TAG" "${FILES[@]}" --target "$GITHUB_SHA" --title "VM Monitor ${VER}" --notes-file notes.txt
           fi
   # Container image on GitHub Container Registry: ghcr.io/pellle87/vmmon:<version> and :latest
   docker:

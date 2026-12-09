@@ -5631,14 +5631,146 @@ function gh_latest(&$err){
         return null;
     }
     $url='';
+    $name='';
     foreach((array)($j['assets']??[]) as $as){
         if(preg_match('~^[Vv]mmon[_-].*\.zip$~',(string)($as['name']??''))&&!empty($as['browser_download_url'])){
             $url=$as['browser_download_url'];
+            $name=(string)$as['name'];
+            break;
+        }
+    }
+    // Signature of the zip (Vmmon_<version>.zip.sig), see release_verify()
+    $sig='';
+    foreach((array)($j['assets']??[]) as $as){
+        if($name!==''&&(string)($as['name']??'')===$name.'.sig'&&!empty($as['browser_download_url'])){
+            $sig=$as['browser_download_url'];
             break;
         }
     }
     if($url==='') $url=(string)($j['zipball_url']??'');
-    return ['tag'=>$tag,'url'=>strpos($url,'https://')===0?$url:''];
+    return ['tag'=>$tag,'url'=>strpos($url,'https://')===0?$url:'','name'=>$name,'sig'=>strpos($sig,'https://')===0?$sig:''];
+}
+
+// ---------------------------------------------------------------------------
+// Signed releases
+//
+// Every release zip is signed with two keys: Ed25519 (classic) and ML-DSA-65
+// (post-quantum, FIPS 204). The signed text is
+// "vmmon-release:v1:<file name>:<sha256 of the zip>". Public keys live in keys/.
+// tools/sign-release.mjs creates the signature in the release workflow.
+//
+// Ed25519 must always be valid. ML-DSA-65 is checked when OpenSSL 3.5 or newer is
+// available (always in the container); on a standalone server without it the check
+// is reported as "not checked" instead of blocking the update.
+// ---------------------------------------------------------------------------
+
+// Version of the openssl command, e.g. "3.5.1", or '' if it is missing
+function openssl_cli_version(){
+    static $v=null;
+    if($v!==null) return $v;
+    $v='';
+    if(!function_exists('proc_open')) return $v;
+    $p=@proc_open(['openssl','version'],[1=>['pipe','w'],2=>['pipe','w']],$pp);
+    if(!is_resource($p)) return $v;
+    $out=(string)stream_get_contents($pp[1]);
+    fclose($pp[1]);
+    fclose($pp[2]);
+    proc_close($p);
+    if(preg_match('/OpenSSL\s+([0-9]+\.[0-9]+\.[0-9]+)/',$out,$m)) $v=$m[1];
+    return $v;
+}
+function openssl_cli_has_mldsa(){
+    $v=openssl_cli_version();
+    return $v!==''&&version_compare($v,'3.5.0','>=');
+}
+
+// Checks a signature with the openssl command (pkeyutl -rawin). Returns true/false.
+function openssl_cli_verify($pubPem,$message,$signature){
+    $dir=sys_get_temp_dir();
+    $pub=tempnam($dir,'vmk');
+    $msg=tempnam($dir,'vmm');
+    $sig=tempnam($dir,'vms');
+    file_put_contents($pub,$pubPem);
+    file_put_contents($msg,$message);
+    file_put_contents($sig,$signature);
+    $ok=false;
+    $p=@proc_open(['openssl','pkeyutl','-verify','-pubin','-inkey',$pub,'-rawin','-in',$msg,'-sigfile',$sig],[1=>['pipe','w'],2=>['pipe','w']],$pp);
+    if(is_resource($p)){
+        $out=(string)stream_get_contents($pp[1]);
+        fclose($pp[1]);
+        fclose($pp[2]);
+        $ok=proc_close($p)===0&&stripos($out,'Signature Verified Successfully')!==false;
+    }
+    @unlink($pub);
+    @unlink($msg);
+    @unlink($sig);
+    return $ok;
+}
+
+// Ed25519 with libsodium (present in most PHP installs), otherwise the openssl command
+function ed25519_verify($pubPem,$message,$signature){
+    if(function_exists('sodium_crypto_sign_verify_detached')){
+        $der=base64_decode(preg_replace('/-----[^-]+-----|\s+/','',$pubPem),true);
+        // Ed25519 SubjectPublicKeyInfo: 12 byte header + 32 byte key
+        if($der!==false&&strlen($der)===44&&strlen($signature)===SODIUM_CRYPTO_SIGN_BYTES){
+            return sodium_crypto_sign_verify_detached($signature,$message,substr($der,12));
+        }
+        return false;
+    }
+    return openssl_cli_version()!==''&&openssl_cli_verify($pubPem,$message,$signature);
+}
+
+/**
+ * Checks that the zip is signed by the VM Monitor project.
+ * $sigJson is the content of <zip>.sig. Returns true if it may be installed;
+ * $info describes what was checked, $err why it may not.
+ */
+function release_verify($zipPath,$zipName,$sigJson,&$err,&$info){
+    $err='';
+    $info=[];
+    $s=json_decode((string)$sigJson,true);
+    if(!is_array($s)||($s['format']??'')!=='vmmon-release-sig/1'){
+        $err=t('Signaturfilen är ogiltig.','The signature file is invalid.');
+        return false;
+    }
+    if(($s['file']??'')!==$zipName){
+        $err=t('Signaturen gäller en annan fil.','The signature is for a different file.');
+        return false;
+    }
+    $sha=hash_file('sha256',$zipPath);
+    if(!hash_equals((string)($s['sha256']??''),$sha)){
+        $err=t('Zip-filen stämmer inte med signaturen (SHA-256 skiljer sig).','The zip file does not match the signature (SHA-256 differs).');
+        return false;
+    }
+    $message='vmmon-release:v1:'.$zipName.':'.$sha;
+    $keys=__DIR__.'/keys/';
+    $ed=@file_get_contents($keys.'release-ed25519.pub.pem');
+    $ml=@file_get_contents($keys.'release-mldsa65.pub.pem');
+    if(!$ed||!$ml){
+        $err=t('De publika signeringsnycklarna saknas i keys/.','The public signing keys are missing in keys/.');
+        return false;
+    }
+    if(!function_exists('sodium_crypto_sign_verify_detached')&&openssl_cli_version()===''){
+        $err=t('Signaturen kan inte kontrolleras: PHP saknar sodium och openssl-kommandot finns inte. Ladda ner zip-filen och ladda upp den manuellt.','The signature cannot be checked: PHP lacks sodium and the openssl command is missing. Download the zip file and upload it manually.');
+        return false;
+    }
+    if(!ed25519_verify($ed,$message,(string)base64_decode((string)($s['ed25519']??''),true))){
+        $err=t('Ed25519-signaturen är ogiltig. Uppdateringen stoppades.','The Ed25519 signature is invalid. The update was stopped.');
+        return false;
+    }
+    $info[]='Ed25519 ✔';
+    if(openssl_cli_has_mldsa()){
+        if(!openssl_cli_verify($ml,$message,(string)base64_decode((string)($s['mldsa65']??''),true))){
+            $err=t('ML-DSA-65-signaturen (post-kvant) är ogiltig. Uppdateringen stoppades.','The ML-DSA-65 (post-quantum) signature is invalid. The update was stopped.');
+            return false;
+        }
+        $info[]='ML-DSA-65 ✔';
+    }
+    else{
+        $info[]='ML-DSA-65 '.t('inte kontrollerad (kräver OpenSSL 3.5)','not checked (needs OpenSSL 3.5)');
+    }
+    $info[]='SHA-256 '.substr($sha,0,16).'…';
+    return true;
 }
 // Checks GitHub at most every 12 hours (twice a day); on failure a new attempt after 1 hour. Alerts once per new version.
 function upd_auto_check($force=false){

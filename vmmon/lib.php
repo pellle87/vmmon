@@ -838,9 +838,49 @@ function smart_row($x){
     if($st==='unk'&&$hl===null&&($re!==null||$pe!==null)) $st='ok';
     return ['n'=>$n,'model'=>trim((string)($x['model']??'')),'serial'=>trim((string)($x['serial']??'')),'st'=>$st,'temp'=>$tp,'poh'=>isset($x['poh'])&&is_numeric($x['poh'])?((int)$x['poh']>0xFFFFFFFF?((int)$x['poh']&0xFFFFFFFF):(int)$x['poh']):null,'realloc'=>$re,'pend'=>$pe,'src'=>(string)($x['src']??'')];
 }
+// Applies smart_settle() to a polled device's data ('smart' rows and 'health' rows) before it is stored.
+function smart_settle_data($serverId,$data){
+    if(!is_array($data)||empty($data['smart'])||!is_array($data['smart'])) return $data;
+    $settled=[];
+    $data['smart']=smart_settle($serverId,$data['smart'],$settled);
+    if(!empty($data['health'])&&is_array($data['health'])) $data['health']=smart_settle_health($data['health'],$settled);
+    return $data;
+}
+// Days a disk's reallocated/pending counts must stay unchanged before they stop raising warnings (0 = never stop).
+function smart_stable_days(){
+    return max(0,min(3650,(int)setting('smart_stable_days',7)));
+}
+// Lowers disks that only warn because of old, unchanged bad sectors to OK (marked "stable") so cards, tables and alerts agree.
+// Also hides the NAS's own alert about those sectors (e.g. TrueNAS) for the same disks. Used on a list of SMART rows.
+function smart_settle($serverId,$rows,&$settled=null){
+    $settled=[];
+    if(smart_stable_days()<=0) return $rows;
+    foreach($rows as $i=>$x){
+        if(($x['st']??'')!=='warn') continue;
+        $hot=isset($x['temp'])&&$x['temp']!==null&&(float)$x['temp']>=60;
+        if($hot||(((int)($x['realloc']??0))<=0&&((int)($x['pend']??0))<=0)) continue;
+        if(smart_sectors_stable($serverId,$x)){
+            $rows[$i]['st']='ok';
+            $rows[$i]['stable']=true;
+            $settled[]=(string)$x['n'];
+        }
+    }
+    return $rows;
+}
+// Removes health rows (alerts from the device) about sectors on disks that smart_settle() considers stable.
+function smart_settle_health($health,$settled){
+    if(!$settled) return $health;
+    return array_values(array_filter($health,function($h) use ($settled){
+        if(($h['k']??'')!=='alert'||!preg_match('/sector/i',(string)($h['txt']??''))) return true;
+        foreach($settled as $n) if(stripos((string)($h['txt']??''),$n)!==false) return false;
+        return true;
+    }));
+}
 // True when a disk's reallocated and pending sector counts have been unchanged for at least $days days.
 // The last seen counts and the time they were first seen are kept in the settings table.
-function smart_sectors_stable($serverId,$disk,$days=7){
+function smart_sectors_stable($serverId,$disk,$days=null){
+    $days=$days??smart_stable_days();
+    if($days<=0) return false;
     $key='smart_sec_'.md5($serverId.'|'.$disk['n']);
     $now=time();
     $cur=(int)($disk['realloc']??0).'/'.(int)($disk['pend']??0);
@@ -943,7 +983,7 @@ function smart_api($list,$get,$t0=null){
     }
     return $o;
 }
-function srv_smart($info,$rows){
+function srv_smart($info,$rows,$sid=null){
     $l=is_array($info)?($info['smart']??[]):[];
     foreach($rows as $c){
         if($c['source']==='zabbix'&&$c['kind']==='smart'&&$c['last_data']){
@@ -954,7 +994,7 @@ function srv_smart($info,$rows){
             foreach($d['pbs']['smart']??[] as $x) $l[]=$x;
         }
     }
-    return array_values($l);
+    return array_values($sid?smart_settle($sid,$l):$l);
 }
 function ha_snmp($h,$c){
     snmp_set_valueretrieval(SNMP_VALUE_PLAIN);
@@ -2334,7 +2374,7 @@ function rule_state($r,$cs,$ifs,$tg=null,$sid=0,$srv=null){
         return [(bool)$o,implode(', ',$o)];
     }
     if($m==='smart_temp'){
-        $sm=srv_smart(json_decode((string)($srv['info']??''),true)?:[],$cs);
+        $sm=srv_smart(json_decode((string)($srv['info']??''),true)?:[],$cs,(int)$srv['id']);
         foreach((json_decode((string)($srv['hv_data']??''),true)['smart']??[]) as $x) $sm[]=$x;
         foreach((json_decode((string)($srv['nw_data']??''),true)['smart']??[]) as $x) if(!in_array('s:'.$x['n'],nw_hid($srv),true)) $sm[]=$x;
         $o=[];
@@ -2342,14 +2382,14 @@ function rule_state($r,$cs,$ifs,$tg=null,$sid=0,$srv=null){
         return [(bool)$o,t('Disktemperatur: ','Disk temperature: ').implode('; ',$o)];
     }
     if($m==='smart'){
-        $sm=srv_smart(json_decode((string)($srv['info']??''),true)?:[],$cs);
+        $sm=srv_smart(json_decode((string)($srv['info']??''),true)?:[],$cs,(int)$srv['id']);
         foreach((json_decode((string)($srv['hv_data']??''),true)['smart']??[]) as $x) $sm[]=$x;
         foreach((json_decode((string)($srv['nw_data']??''),true)['smart']??[]) as $x) if(!in_array('s:'.$x['n'],nw_hid($srv),true)) $sm[]=$x;
         $o=[];
         foreach($sm as $x) if($x['st']==='fail') $o[]=$x['n'].' '.($x['model']?'('.$x['model'].') ':'').t('SMART-fel','SMART failing');
         elseif($x['st']==='warn'){
             $hot=$x['temp']!==null&&$x['temp']>=60;
-            // Reallocated / pending sectors that have not changed for 7 days no longer raise the alarm.
+            // Reallocated / pending sectors that have not changed for the configured number of days no longer raise the alarm.
             if(!$hot&&smart_sectors_stable($srv['id'],$x)) continue;
             $o[]=$x['n'].' '.t('varnar','warning').($x['realloc']?' ('.$x['realloc'].' realloc)':'').($x['pend']?' ('.$x['pend'].' pending)':'').($hot?' '.$x['temp'].'°C':'');
         }
@@ -4171,7 +4211,7 @@ function poll_host($s){
     }
     $new=$r['ok']?'up':'down';
     $old=$s['hv_status'];
-    $pdo->prepare('UPDATE servers SET hv_poll=NOW(),hv_status=?,hv_error=?'.($r['ok']?',hv_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
+    $pdo->prepare('UPDATE servers SET hv_poll=NOW(),hv_status=?,hv_error=?'.($r['ok']?',hv_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode(smart_settle_data($s['id'],$r['data']))]:[],[$s['id']]));
     if($r['ok']){
         record_load($s['id'],$r['data']['cpu']??null,$r['data']['mem']??null);
         try{
@@ -5504,7 +5544,7 @@ function poll_network($s,$full=false){
         $new=$r['ok']?'up':'down';
         $old=$s['nw_status'];
         if(!$r['ok']) net_zero_rates($s['id']);
-        $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
+        $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode(smart_settle_data($s['id'],$r['data']))]:[],[$s['id']]));
         tn_event($s,$new,$r['error']??'');
         if($own) unset($GLOBALS['force_lang']);
         return $r;
@@ -5532,7 +5572,7 @@ function poll_network($s,$full=false){
     $new=$r['ok']?'up':'down';
     $old=$s['nw_status'];
     if(!$r['ok']) net_zero_rates($s['id']);
-    $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode($r['data'])]:[],[$s['id']]));
+    $pdo->prepare('UPDATE servers SET nw_poll=NOW(),nw_status=?,nw_error=?'.($r['ok']?',nw_data=?':'').' WHERE id=?')->execute(array_merge([$new,$r['ok']?null:substr((string)$r['error'],0,250)],$r['ok']?[json_encode(smart_settle_data($s['id'],$r['data']))]:[],[$s['id']]));
     applog('debug','snmp',$s['name'].' (SNMP): '.($r['ok']?'OK – '.count($r['ifs']).' interface':($r['error']??'')));
     if($r['ok']&&fw_on($cn)&&fw_def($s['nw_type'])){
         $ae='';

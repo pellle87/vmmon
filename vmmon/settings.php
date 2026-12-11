@@ -98,6 +98,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             set_setting('thr_cert_c',$c);
             set_setting('thr_cert_w',$w);
         }
+        set_setting('smart_stable_days',max(0,min(3650,(int)($_POST['smart_stable_days']??7))));
         {
             $n=min(4998,max(1,(int)($_POST['thr_ms_n']??200)));
             $w=min(4999,max($n+1,(int)($_POST['thr_ms_w']??500)));
@@ -533,6 +534,9 @@ $cw=min(364,max($cc+1,(int)setting('thr_cert_w',30)));
 <div class="thr cert" data-max="365"><div class="thr-h"><b><?= t('Certifikat','Certificate') ?></b> <span class="thr-t mut"></span></div><div class="thr-bar"><i class="r"></i><i class="y"></i><i class="g"></i></div>
 <label class="f"><?= t('Kritisk under','Critical below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="1" max="363" name="thr_cert_c" value="<?= $cc ?>"></label>
 <label class="f"><?= t('Varning under','Warning below') ?> (<?= t('dagar kvar','days left') ?>)<input type="range" min="2" max="364" name="thr_cert_w" value="<?= $cw ?>"></label></div>
+<div class="thr cert-x"><div class="thr-h"><b><?= t('Diskhälsa (SMART)','Disk health (SMART)') ?></b></div>
+<label class="f"><?= t('Sluta varna för omdirigerade/väntande sektorer som inte ändrats på','Stop warning about reallocated/pending sectors unchanged for') ?> (<?= t('dagar','days') ?>)<input type="number" min="0" max="3650" name="smart_stable_days" value="<?= smart_stable_days() ?>" style="width:90px"></label>
+<span class="mut"><?= t('0 = varna alltid. Ökar antalet sektorer varnar den igen direkt. Hög temperatur och SMART-fel varnar alltid.','0 = always warn. If the count increases it warns again at once. High temperature and SMART failure always warn.') ?></span></div>
 </div></div>
 <script nonce="<?= CSPN ?>">
 (function () {

@@ -69,7 +69,7 @@ else echo '<dl class="card info"><dt>'.t('Adress','Address').'</dt><dd>'.h($srv[
 <?php hw_panel($srv); ?>
 <?php
 $smrows=db()->query('SELECT * FROM server_checks WHERE server_id='.(int)$id)->fetchAll();
-$smt=srv_smart($inf,$smrows);
+$smt=srv_smart($inf,$smrows,(int)$id);
 if(!$smt) foreach($smrows as $c) if($c['source']==='pbs'&&$c['last_data']){
     $pj=json_decode($c['last_data'],true);
     if(!empty($pj['pbs']['smart_err'])) echo '<p class="card mut">SMART: '.h($pj['pbs']['smart_err']).' – '.t('PBS kräver Sys.Audit på /system/disks för användaren och token.','PBS needs Sys.Audit on /system/disks for the user and token.').'</p>';

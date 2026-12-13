@@ -886,6 +886,12 @@ $("#grid")
         }
         dragging = true;
         drag = this;
+        POSE0 = {};
+        Object.keys(POSE || {}).forEach((k) => {
+            POSE0[k] = POSE[k].slice();
+        });
+        PREVKEY = null;
+        DROPPED = false;
         {
             const pc = cellAt(ev.originalEvent.clientX, ev.originalEvent.clientY);
             GRAB = [pc[0] - (+this.dataset.c || 1), pc[1] - (+this.dataset.r || 1)];
@@ -895,16 +901,20 @@ $("#grid")
         $(this).addClass("drag");
     })
     .on("dragend", ".srv", function () {
-        $(this).removeClass("drag");
-        $("#grid .hot").removeClass("hot");
+        // Cancelled (Esc or dropped outside the grid): put the cards back
+        if (!DROPPED && POSE0) {
+            POSE = POSE0;
+            layoutPass();
+        }
+        $("#grid .srv.drag").removeClass("drag");
         dragging = false;
         drag = null;
-        HOT = null;
+        POSE0 = null;
+        PREVKEY = null;
     });
 // ===== Grid layout: cards can be placed freely with gaps =====
 let POSE = null,
-    POSS = null,
-    HOT = null;
+    POSS = null;
 const gridEl = () => document.getElementById("grid"),
     gcols = () => {
         const v = getComputedStyle(gridEl()).gridTemplateColumns;
@@ -1136,42 +1146,19 @@ function cellAt(x, y) {
     }
     return [Math.max(1, c), Math.max(1, r)];
 }
-function dropTarget(t, y, x) {
-    const d = drag;
-    if (!d) return null;
-    const cols = gcols(),
-        sc = +d.dataset.sc,
-        sr = +d.dataset.sr;
-    if (t.classList.contains("cell") || t === d) {
-        const [pc, pr] = cellAt(x, y),
-            c = Math.max(1, Math.min(pc - GRAB[0], cols - sc + 1)),
-            r = Math.max(1, pr - GRAB[1]),
-            occ = new Set();
-        gridEl()
-            .querySelectorAll(":scope>.srv")
-            .forEach((el) => {
-                if (el !== d) markOcc(occ, +el.dataset.c, +el.dataset.r, +el.dataset.sc, +el.dataset.sr);
-            });
-        if (!fits(c, r, sc, sr, occ, cols) || (c === +d.dataset.c && r === +d.dataset.r)) return null;
-        const hl = [...gridEl().querySelectorAll(".cell")].filter(
-            (q) => +q.dataset.c >= c && +q.dataset.c < c + sc && +q.dataset.r >= r && +q.dataset.r < r + sr,
-        );
-        return { k: "move", c, r, hl };
-    }
-    if (t.dataset.sc === d.dataset.sc && t.dataset.sr === d.dataset.sr) return { k: "swap", t, hl: [t] };
-    const r0 = t.getBoundingClientRect(),
-        tr = +t.dataset.r,
-        c = Math.min(+t.dataset.c, cols - sc + 1),
-        r = y !== undefined && y > r0.top + r0.height / 2 ? tr + +t.dataset.sr : tr;
-    return { k: "push", c, r, hl: [t] };
-}
-function pushPlace(d, c, r) {
+// Drag and drop in edit mode: the cards move while you drag (live preview). The card lands where the pointer is
+// and cards in the way are pushed down. The result is always calculated from the layout at the start of the drag,
+// so the preview cannot oscillate. Releasing the button keeps the preview, cancelling (Esc) restores the old layout.
+let POSE0 = null,
+    PREVKEY = null,
+    DROPPED = false;
+function pushCalc(base, d, c, r) {
     const P = {},
         S = {};
     gridEl()
         .querySelectorAll(":scope>.srv")
         .forEach((el) => {
-            P[el.dataset.id] = POSE[el.dataset.id].slice();
+            P[el.dataset.id] = (base[el.dataset.id] || [1, 1]).slice();
             S[el.dataset.id] = [+el.dataset.sc, +el.dataset.sr];
         });
     P[d.dataset.id] = [c, r];
@@ -1188,33 +1175,34 @@ function pushPlace(d, c, r) {
             }
         });
     }
-    Object.keys(P).forEach((k) => {
-        POSE[k] = P[k];
-    });
+    return P;
+}
+function dragPreview(x, y) {
+    const d = drag;
+    if (!d || !POSE0) return;
+    const cols = gcols(),
+        sc = +d.dataset.sc,
+        [pc, pr] = cellAt(x, y),
+        c = Math.max(1, Math.min(pc - GRAB[0], cols - sc + 1)),
+        r = Math.max(1, pr - GRAB[1]),
+        key = c + "," + r;
+    if (key === PREVKEY) return;
+    PREVKEY = key;
+    POSE = pushCalc(POSE0, d, c, r);
+    layoutPass();
 }
 $("#grid")
     .on("dragover", function (ev) {
         if (!EDIT || !drag) return;
-        const t = $(ev.target).closest(".cell,.srv")[0];
-        if (!t) return;
         ev.preventDefault();
-        $("#grid .hot").removeClass("hot");
-        HOT = dropTarget(t, ev.originalEvent.clientY, ev.originalEvent.clientX);
-        if (HOT) HOT.hl.forEach((x) => x.classList.add("hot"));
+        ev.originalEvent.dataTransfer.dropEffect = "move";
+        dragPreview(ev.originalEvent.clientX, ev.originalEvent.clientY);
     })
     .on("drop", function (ev) {
-        if (!EDIT || !drag || !HOT) return;
+        if (!EDIT || !drag) return;
         ev.preventDefault();
-        const d = drag,
-            h = HOT;
-        if (h.k === "move") POSE[d.dataset.id] = [h.c, h.r];
-        else if (h.k === "push") pushPlace(d, h.c, h.r);
-        else {
-            const a = POSE[d.dataset.id];
-            POSE[d.dataset.id] = POSE[h.t.dataset.id];
-            POSE[h.t.dataset.id] = a;
-        }
-        HOT = null;
+        DROPPED = true;
+        dragPreview(ev.originalEvent.clientX, ev.originalEvent.clientY);
         layoutPass();
     });
 $("#sum")

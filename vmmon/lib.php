@@ -4678,6 +4678,31 @@ function tn_probe($h,$cn){
         if(!empty($p['size'])) $o['pools'][]=['n'=>(string)($p['name']??'pool'),'full'=>(string)($p['name']??'pool'),'t'=>(float)$p['size'],'f'=>(float)($p['free']??max(0,(float)$p['size']-(float)($p['allocated']??0)))];
     }
     elseif($e) $o['health'][]=st_row('Pools','warn',$e,'pool');
+    // Usable space per pool from the root datasets (what the TrueNAS UI shows). /pool gives raw size (parity included) or nothing on some versions.
+    if(is_array($pl)){
+        $poolNames=array_map(fn($p)=>(string)($p['name']??''),$pl);
+        [$ds,$e]=tn_req($h,$c,'/pool/dataset');
+        $num=function($v){
+            if(is_array($v)) $v=$v['parsed']??($v['rawvalue']??null);
+            return is_numeric($v)?(float)$v:null;
+        };
+        if(is_array($ds)) foreach($ds as $d){
+            $nm=(string)($d['name']??'');
+            if($nm===''||!in_array($nm,$poolNames,true)) continue;
+            $us=$num($d['used']??null);
+            $av=$num($d['available']??null);
+            if($us===null||$av===null||$us+$av<=0) continue;
+            $row=['n'=>$nm,'full'=>$nm,'t'=>$us+$av,'f'=>$av];
+            $done=false;
+            foreach($o['pools'] as $i=>$x){
+                if($x['n']===$nm){
+                    $o['pools'][$i]=$row;
+                    $done=true;
+                }
+            }
+            if(!$done) $o['pools'][]=$row;
+        }
+    }
     [$dk,$e]=tn_req($h,$c,'/disk');
     $names=[];
     $dd=[];

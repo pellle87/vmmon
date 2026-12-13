@@ -46,7 +46,7 @@ Full documentation (install, dashboard, checks, alert rules, SNMP/MIBs, traps an
 
 ## Docker
 
-An image is published to GitHub Container Registry on every release: `ghcr.io/pellle87/vmmon:<version>` and `:latest` (amd64 and arm64).
+An image is published to GitHub Container Registry on every release: `ghcr.io/pellle87/vmmon:<version>` and `:latest` (amd64 and arm64). If the repository has the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, the same image is also pushed to Docker Hub as `<user>/vmmon:<version>` and `:latest`.
 
 ```
 curl -O https://raw.githubusercontent.com/pellle87/vmmon/main/docker-compose.yml

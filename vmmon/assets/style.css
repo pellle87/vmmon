@@ -3522,6 +3522,14 @@ form.card.inline {
     border-left-width: 0;
 }
 
+/* Screens up to 1920 px: the compact cards drop the extras (clients, active ports, healthy stack, healthy HDD) so the usage line never wraps onto a second, clipped row. Problems stay visible. */
+@media (max-width: 1920px) {
+    .srv.cmp .cu .cr:not(.badt),
+    .srv.cmp .cu .hd.okt {
+        display: none;
+    }
+}
+
 .srv.cmp.warn .ign.mini:not(.on) {
     background: var(--warn);
     border-color: var(--warn);

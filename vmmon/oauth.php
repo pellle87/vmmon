@@ -59,6 +59,17 @@ if((empty($cl['email'])||empty($cl['preferred_username'])||($rc!==''&&$rcv($cl,$
     $ui=json_decode($ub,true);
     if($uc===200&&is_array($ui)&&($ui['sub']??'')===$cl['sub']) $cl=array_merge($ui,$cl);
 }
+// Role mapping: the values of the configured claim decide administrator / view-only (see Settings > Security > SSO)
+$ra=trim((string)setting('oidc_role_admin',''));
+$rv=trim((string)setting('oidc_role_user',''));
+$cv=$rc!==''?$rcv($cl,$rc):null;
+$vals=is_array($cv)?array_map('strval',$cv):(is_string($cv)?preg_split('/[\s,]+/',$cv,-1,PREG_SPLIT_NO_EMPTY):[]);
+$isA=$ra!==''&&in_array($ra,$vals,true);
+$isV=$rv!==''&&in_array($rv,$vals,true);
+if($rc!==''&&setting('oidc_role_require','0')==='1'&&($ra!==''||$rv!=='')&&!$isA&&!$isV){
+    if($cv===null&&isset($cl['_claim_names'])) applog('warning','auth','SSO role claim missing (provider sent a group overage reference – too many groups; use App roles or limit groups)');
+    so_fail(t('Din SSO-identitet tillhör ingen grupp som får logga in i VM Monitor.','Your SSO identity is not in a group that may sign in to VM Monitor.'),'no allowed group');
+}
 $sub=substr((string)$cl['sub'],0,255);
 $em=trim((string)($cl['email']??''));
 $ev=$cl['email_verified']??null;
@@ -99,23 +110,22 @@ if(!$u&&setting('oidc_create','0')==='1'){
 if(!$u) so_fail(t('Inget konto i VM Monitor är kopplat till din SSO-identitet. Be en administratör skapa ett konto med samma e-postadress (e-posten måste vara verifierad hos SSO-leverantören).','No VM Monitor account is linked to your SSO identity. Ask an administrator to create an account with the same email address (the email must be verified at the SSO provider).'),'no matching account for sub '.substr($sub,0,40).' email '.$em);
 $u=login_user_by_id((int)$u['id']);
 if(!$u||!empty($u['disabled'])) so_fail(t('Kontot är inaktiverat.','The account is disabled.'),'disabled account');
-$ra=trim((string)setting('oidc_role_admin',''));
-if($rc!==''&&$ra!==''){
-    $cv=$rcv($cl,$rc);
-    $vals=is_array($cv)?array_map('strval',$cv):(is_string($cv)?preg_split('/[\s,]+/',$cv,-1,PREG_SPLIT_NO_EMPTY):[]);
-    $isA=in_array($ra,$vals,true);
+if($rc!==''&&($ra!==''||$rv!=='')){
     if($cv===null&&isset($cl['_claim_names'])) applog('warning','auth','SSO role claim missing for '.$u['username'].' (provider sent a group overage reference – too many groups; use App roles or limit groups)');
+    // the last active administrator is never demoted
+    $lastAdmin=function() use($pdo,$u){
+        $q=$pdo->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND IFNULL(disabled,0)=0 AND id<>?");
+        $q->execute([$u['id']]);
+        return (int)$q->fetchColumn()===0;
+    };
     if($isA&&$u['role']!=='admin'){
         $pdo->prepare("UPDATE users SET role='admin' WHERE id=?")->execute([$u['id']]);
         applog('info','auth','SSO role mapping: '.$u['username'].' -> admin');
     }
-    elseif(!$isA&&$u['role']==='admin'&&setting('oidc_role_demote','0')==='1'&&$cv!==null){
-        $q=$pdo->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND IFNULL(disabled,0)=0 AND id<>?");
-        $q->execute([$u['id']]);
-        if((int)$q->fetchColumn()>0){
-            $pdo->prepare("UPDATE users SET role='user' WHERE id=?")->execute([$u['id']]);
-            applog('info','auth','SSO role mapping: '.$u['username'].' -> user');
-        }
+    elseif(!$isA&&$u['role']==='admin'&&$cv!==null&&($isV||($ra!==''&&setting('oidc_role_demote','0')==='1'))&&!$lastAdmin()){
+        // view-only value present: explicit downgrade; otherwise only when "remove administrator role" is on
+        $pdo->prepare("UPDATE users SET role='user' WHERE id=?")->execute([$u['id']]);
+        applog('info','auth','SSO role mapping: '.$u['username'].' -> user (view only)');
     }
 }
 login_done($u,' (SSO)',false);

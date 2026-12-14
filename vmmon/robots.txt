@@ -1,0 +1,3 @@
+# Private monitoring tool - nothing here should be indexed.
+User-agent: *
+Disallow: /

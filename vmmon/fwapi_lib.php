@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Firewall and router APIs: OPNsense, pfSense (REST API v2 package), OpenWrt (ubus over HTTP) and FortiGate (REST API).
 //
 // The connection is stored in servers.nw_conn under the key "fw":

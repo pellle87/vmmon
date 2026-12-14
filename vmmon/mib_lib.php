@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // MIB files: loads vendor MIBs (SMIv1/SMIv2) so that OIDs get names and integer values get text (e.g. 2 = down).
 // Uploaded files are parsed into definitions (table mib_files, JSON). After every change all names are resolved to numeric OIDs and saved in mib_names.
 function mib_roots(){

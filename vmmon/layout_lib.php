@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Copy a dashboard layout (one view: normal or compact, layout 1-3) from one user to another layout of the logged-in user.
 // Storage: layout 1 is in users.card_order(_compact)/card_pos, layouts 2-3 in user_prefs ('ord:L:view', 'pos:L:view'); hidden cards in 'hide:[L:]view';
 // heading cards in dash_heads and graph cards in dash_graphs (both have the column lay). Card ids g<id>/h<id> are replaced by new ids for the recipient.

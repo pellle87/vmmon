@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Icon library for service checks: std (bundled), mdi + si (downloaded from Settings), up (own SVGs in the database).
 function icon_root(){
     return __DIR__.'/assets/chkicons';

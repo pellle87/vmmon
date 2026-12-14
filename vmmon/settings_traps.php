@@ -1,4 +1,4 @@
-<?php /* Included by settings.php (Settings > SNMP > Traps) */ ?>
+<?php if(!defined('VMMON_VERSION')){http_response_code(404);exit;} ?><?php /* Included by settings.php (Settings > SNMP > Traps) */ ?>
 <form method="post" class="card" id="trf"><?= csrf_field() ?><input type="hidden" name="a" value="save_traps"><input type="hidden" name="sect" value="trap">
 <div style="display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-end">
 <label class="chk"><input type="checkbox" name="trap_on" value="1"<?= setting('trap_on','1')==='0'?'':' checked' ?>> <?= t('Ta emot SNMP traps','Receive SNMP traps') ?></label>

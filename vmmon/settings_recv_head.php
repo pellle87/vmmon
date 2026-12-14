@@ -1,4 +1,4 @@
-<?php require_once __DIR__.'/recv_lib.php';
+<?php if(!defined('VMMON_VERSION')){http_response_code(404);exit;} require_once __DIR__.'/recv_lib.php';
 $ron=time()-(int)setting('recv_beat',0)<40;
 $ri=json_decode((string)setting('recv_info',''),true)?:[];
 $tp=(int)setting('trap_port',162);

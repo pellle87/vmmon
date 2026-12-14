@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Home Assistant REST API (Bearer token). Fetches config, states, services, events and the error log.
 function ha_opts(){
     return ['sum'=>t('Statistik (automationer, lampor, brytare)','Statistics (automations, lights, switches)'),'upd'=>t('Uppdateringar som finns tillgängliga','Available updates'),'un'=>t('Otillgängliga entiteter','Unavailable entities'),'att'=>t('Lågt batteri och problemsensorer','Low battery and problem sensors'),'per'=>t('Personer och plats','People and location'),'svc'=>t('Tjänster och händelser','Services and events'),'log'=>t('Felloggen','Error log'),'ent'=>t('Alla entiteter (sökbar tabell)','All entities (searchable table)')];

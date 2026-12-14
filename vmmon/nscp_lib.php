@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // NSClient++ (Windows and Linux) through its REST API (WEBServer module, /api/v2).
 //
 // The connection is saved per server in the settings table under the key nscp_<server id>.

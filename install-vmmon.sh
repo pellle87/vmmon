@@ -431,7 +431,7 @@ EOF
 }
 
 # ---------- web server ----------
-DENY_RE='^/(config|config\.local|secret|lib|checks_lib|lang|worker|recv|recv_lib|zbx-active|zbx_active_lib)\.php$'
+DENY_RE='^/(config|config\.local|secret|lib|[a-z0-9_]+_lib|settings_recv_head|settings_traps|lang|worker|recv|zbx-active|dbbackup)\.php$'
 write_apache(){
   hdr "Apache"
   a2dismod -q mpm_prefork "php${PHPV}" 2>/dev/null || true
@@ -458,12 +458,16 @@ EOF
     SetHandler "proxy:unix:/run/php/vmmon.sock|fcgi://localhost"
   </FilesMatch>
   # Files that must never be reachable from outside
-  <LocationMatch "^/(config|config\.local|secret|lib|checks_lib|lang|worker|recv|recv_lib|zbx-active|zbx_active_lib)\.php\$">
+  <LocationMatch "^/(config|config\.local|secret|lib|[a-z0-9_]+_lib|settings_recv_head|settings_traps|lang|worker|recv|zbx-active|dbbackup)\.php\$">
     Require all denied
   </LocationMatch>
   <FilesMatch "\.(sql|txt|sh|service|example|md|log|bak)\$">
     Require all denied
   </FilesMatch>
+  # robots.txt tells search engines to stay away: it must be readable
+  <Files "robots.txt">
+    Require all granted
+  </Files>
   <LocationMatch "^/(extras|backups|update_tmp)/">
     Require all denied
   </LocationMatch>
@@ -521,6 +525,8 @@ write_nginx(){
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "SAMEORIGIN" always;
   add_header Referrer-Policy "same-origin" always;
+  add_header X-Robots-Tag "noindex, nofollow, noarchive, nosnippet, noimageindex" always;
+  location = /robots.txt { try_files $uri =404; }
   location ~* '"$DENY_RE"' { deny all; return 404; }
   location ~* \.(sql|txt|sh|service|example|md|log|bak)$ { deny all; return 404; }
   location ^~ /extras/ { deny all; return 404; }

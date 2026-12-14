@@ -11,7 +11,7 @@ if($p2&&time()-(int)$p2['t']>300){
 if($_SERVER['REQUEST_METHOD']==='POST'){
     csrf_check();
     if($first){
-        if(strlen($_POST['p'])>=8&&filter_var($_POST['e'],FILTER_VALIDATE_EMAIL)){
+        if(strlen((string)($_POST['p']??''))>=8&&filter_var((string)($_POST['e']??''),FILTER_VALIDATE_EMAIL)&&trim((string)($_POST['u']??''))!==''){
             db()->prepare("INSERT INTO users(username,email,password_hash,role,lang) VALUES(?,?,?,'admin',?)")->execute([$_POST['u'],$_POST['e'],password_hash($_POST['p'],PASSWORD_DEFAULT),'en']);
             header('Location: login.php');
             exit;
@@ -68,7 +68,11 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $s->execute([$_POST['u']]);
         }
         $u=$s->fetch();
-        if($u&&!empty($u['locked'])){
+        if(login_ip_blocked()){
+            applog('warning','auth','Login blocked (too many failures from this address): '.client_ip());
+            $err=t('För många misslyckade inloggningar från den här adressen. Vänta några minuter och försök igen.','Too many failed logins from this address. Wait a few minutes and try again.');
+        }
+        elseif($u&&!empty($u['locked'])){
             applog('warning','auth','Login blocked (account locked): '.$u['username'].' ('.client_ip().')');
             $err=login_locked_msg((int)$u['lmin']);
         }
@@ -82,6 +86,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             }
             if(!$p2){
                 applog('warning','auth','Failed login for '.substr((string)($_POST['u']??''),0,50).' ('.client_ip().')');
+                if(!$u) login_fail_unknown();
                 $lkm=$u?login_failed($u):0;
                 $err=$lkm?login_locked_msg($lkm):(($u&&!empty($u['disabled'])&&password_verify($_POST['p'],$u['password_hash']))?t('Kontot är inaktiverat.','The account is disabled.'):t('Fel användarnamn eller lösenord.','Wrong username or password.'));
             }

@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Shared "Services and checks" panel for the server, host and network pages
 function parse_check($cat){
     $src=$_POST['source']??'';

@@ -1212,6 +1212,7 @@ function ping_many($cks,$fast=false){
     $rtt=[];
     $bin=fping_bin();
     if($bin&&$hosts){
+        $hosts=array_values(array_filter($hosts,fn($x)=>$x!==''&&$x[0]!=='-'));
         foreach(array_chunk($hosts,250) as $ch){
             $out=[];
             @exec(escapeshellarg($bin).' -C 1 -q -t '.($fast?1000:2000).' -i 2 '.implode(' ',array_map('escapeshellarg',$ch)).' 2>&1',$out);
@@ -1232,6 +1233,8 @@ function ping_many($cks,$fast=false){
     return $res;
 }
 function ping_host($h){
+    $h=trim((string)$h);
+    if($h===''||$h[0]==='-') return [false,t('Ogiltig adress','Invalid address')];
     if(!function_exists('exec')) return [false,t('PHP exec() är avstängd (disable_functions) – ping kan inte köras','PHP exec() is disabled (disable_functions) – ping cannot run')];
     $w=stripos(PHP_OS,'WIN')===0;
     $t0=microtime(true);
@@ -2729,6 +2732,24 @@ function td_clear($uid){
     try{
         db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$uid]);
     }catch(Throwable $e){}
+}
+// Too many failed logins from the same address in a short time (also counts unknown user names, which login_failed() cannot lock).
+function login_ip_blocked(){
+    try{
+        $win=max(1,(int)setting('lock_window',5));
+        $max=max(10,4*max(1,(int)setting('lock_attempts',5)));
+        $q=db()->prepare('SELECT COUNT(*) FROM login_fail WHERE ip=? AND ts>NOW()-INTERVAL '.$win.' MINUTE');
+        $q->execute([substr((string)client_ip(),0,45)]);
+        return (int)$q->fetchColumn()>=$max;
+    }catch(Throwable $e){
+        return false;
+    }
+}
+function login_fail_unknown(){
+    try{
+        db()->prepare('INSERT INTO login_fail(user_id,ip) VALUES(0,?)')->execute([substr((string)client_ip(),0,45)]);
+    }catch(Throwable $e){
+    }
 }
 function login_failed($u){
     try{

@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Automatic blocking of IP addresses on a firewall (OPNsense, pfSense, FortiGate, UniFi) through the firewall API.
 //
 // Flow: an alert rule of type "Trap/syslog event" that groups by source IP (brute force, port scan) finds an offending

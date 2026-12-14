@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Audit trail: every state-changing request (POST) of a logged-in user is written to the application log (History > Server Logs)
 // with the user name. Specific log lines written by the handlers themselves (source config/settings) are kept as they are;
 // this adds a line for everything that did not log anything by itself, with the name of the object as it was BEFORE the request

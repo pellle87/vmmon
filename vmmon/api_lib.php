@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // ===== Read API (v1): token authentication and helper functions =====
 function api_tokens_ok(){
     try{

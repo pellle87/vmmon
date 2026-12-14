@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Notification channels ntfy and Web Push (browser/phone push without an app).
 //
 // ntfy: https://ntfy.sh (public) and/or your own ntfy server. Messages are published as JSON to the server root.

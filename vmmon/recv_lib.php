@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // Decoding of SNMP traps (v1, v2c, v3) and syslog (RFC 3164/5424, Meraki). Used by recv.php (the vmmon-recv service).
 // Function collection for the receiver; the partition functions at the bottom use the database.
 

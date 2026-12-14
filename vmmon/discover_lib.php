@@ -1,4 +1,9 @@
 <?php
+// Include-only file: not meant to be requested directly.
+if(!defined('VMMON_VERSION')){
+    http_response_code(404);
+    exit;
+}
 // ===== Autodiscover: scans networks for devices that answer SNMP (v2c). Only runs manually, never in the background. =====
 function disc_norm_net($s){
     $s=trim((string)$s);

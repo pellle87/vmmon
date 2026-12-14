@@ -4110,6 +4110,12 @@ main:has(#sum) {
     gap: 10px;
 }
 
+.login a.btn {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+}
+
 /* Profile page: the button row under a labelled field (e.g. the passkey name) gets space above it */
 label.f + .inline {
     margin-top: 10px;

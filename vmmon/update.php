@@ -46,6 +46,58 @@ function upd_guard_dir($p){
 function upd_skip($rel){
     return $rel==='maintenance.flag'||strpos($rel,'assets/icons/')===0||strpos($rel,'assets/chkicons/lib/')===0||$rel==='config.local.php'||$rel==='secret.php'||strpos($rel,'backups/')===0||strpos($rel,'update_tmp/')===0||substr($rel,-4)==='.log';
 }
+// Folders that only hold release code: files in them that are not in the release are removed on update/restore.
+// (Top-level *.php files count too. Everything upd_skip() covers is never touched.)
+function upd_code_rel($rel){
+    if(strpos($rel,'/')===false) return substr($rel,-4)==='.php';
+    return in_array(strstr($rel,'/',true),['api','assets','extras','mibs','sql','themes'],true);
+}
+// Removes installed code files that the zip does not contain. Returns the removed paths.
+function upd_clean_files($zf,$prefix,$app){
+    $z=new ZipArchive;
+    if($z->open($zf)!==true) throw new Exception(t('Kan inte öppna zip-filen','Cannot open the zip file'));
+    $have=[];
+    for($i=0;$i<$z->numFiles;$i++){
+        $nm=$z->getNameIndex($i);
+        if($prefix!==''&&strpos($nm,$prefix)!==0) continue;
+        $have[substr($nm,strlen($prefix))]=1;
+    }
+    $z->close();
+    // safety: a list that does not look like a release (wrong prefix, empty zip) must never lead to deletions
+    if(count($have)<20||!isset($have['config.php'])||!isset($have['update.php'])) return [];
+    $gone=[];
+    $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($app,FilesystemIterator::SKIP_DOTS));
+    foreach($it as $p){
+        if($p->isLink()||!$p->isFile()) continue;
+        $rel=ltrim(str_replace('\\','/',substr($p->getPathname(),strlen($app))),'/');
+        if(upd_skip($rel)||!upd_code_rel($rel)||strpos($rel,'.upd')!==false||isset($have[$rel])) continue;
+        $gone[]=$rel;
+    }
+    foreach($gone as $rel){
+        if(!@unlink($app.'/'.$rel)) throw new Exception(t('Kan inte ta bort ','Cannot remove ').$rel);
+        // empty folders left behind are removed as well (rmdir only succeeds on empty folders)
+        for($d=dirname($rel);$d!=='.'&&$d!=='';$d=dirname($d)){
+            if(upd_skip($d.'/')||!@rmdir($app.'/'.$d)) break;
+        }
+    }
+    return $gone;
+}
+// New folders and files inherit the permissions of the folder they are created in (including setgid), instead of fixed modes.
+function upd_mkdir($dir){
+    if(is_dir($dir)) return true;
+    $parent=dirname($dir);
+    if(!upd_mkdir($parent)) return false;
+    $pm=@fileperms($parent);
+    $pg=@filegroup($parent);
+    if(!@mkdir($dir,0777)&&!is_dir($dir)) return false;
+    if($pm!==false) @chmod($dir,$pm&07777);
+    if($pg!==false&&$pg!==@filegroup($dir)) @chgrp($dir,$pg);
+    return true;
+}
+function upd_new_file_mode($dst){
+    $pm=@fileperms(dirname($dst));
+    return $pm===false?0664:($pm&0666);
+}
 function upd_ver($zf,&$prefix,&$err){
     $err='';
     $prefix='';
@@ -125,11 +177,11 @@ function upd_extract($zf,$prefix,$app){
         if(strpos($rel,'..')!==false||$rel[0]==='/'||strpos($rel,"\0")!==false||upd_skip($rel)) continue;
         $dst=$app.'/'.$rel;
         $dir=dirname($dst);
-        if(!is_dir($dir)&&!@mkdir($dir,0755,true)) throw new Exception(t('Kan inte skapa mappen ','Cannot create folder ').dirname($rel));
+        if(!is_dir($dir)&&!upd_mkdir($dir)) throw new Exception(t('Kan inte skapa mappen ','Cannot create folder ').dirname($rel));
         $d=$z->getFromIndex($i);
         if($d===false) throw new Exception('zip: '.$rel);
         $tf=$dst.'.upd'.getmypid();
-        $mode=is_file($dst)?(@fileperms($dst)&0777):0664;
+        $mode=is_file($dst)?(@fileperms($dst)&0777):upd_new_file_mode($dst);
         if(@file_put_contents($tf,$d)===false){
             @unlink($tf);
             if(@file_put_contents($dst,$d)===false) throw new Exception(t('Kan inte skriva ','Cannot write ').$rel);
@@ -150,15 +202,31 @@ require_once __DIR__.'/dump_lib.php';
 function upd_dump_db($file){
     return vm_dump_db($file,'upd_prog');
 }
-function upd_restore_db($zipf,&$log){
+function upd_restore_db($zipf,&$log,$dropExtra=false){
     $z=new ZipArchive;
     if($z->open($zipf)!==true) throw new Exception(t('Kan inte öppna backupen','Cannot open the backup'));
+    $pdo=db();
+    if($dropExtra){
+        // tables the dump does not know (created by a failed migration) are removed so that the schema is exactly the backup's
+        $st0=$z->getStream('database.sql');
+        $known=[];
+        if($st0){
+            while(($l=fgets($st0))!==false) if(preg_match('/^DROP TABLE IF EXISTS `((?:[^`]|``)+)`;/',$l,$m)) $known[str_replace('``','`',$m[1])]=1;
+            fclose($st0);
+        }
+        if($known){
+            $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+            foreach($pdo->query("SHOW FULL TABLES WHERE Table_type='BASE TABLE'")->fetchAll(PDO::FETCH_NUM) as $r) if(!isset($known[$r[0]])){
+                $pdo->exec('DROP TABLE `'.str_replace('`','``',$r[0]).'`');
+                $log[]='  ↷ '.t('tabell borttagen (fanns inte i backupen): ','table removed (not in the backup): ').$r[0];
+            }
+        }
+    }
     $st=$z->getStream('database.sql');
     if(!$st){
         $z->close();
         throw new Exception(t('Backupen innehåller ingen databas.','The backup contains no database.'));
     }
-    $pdo=db();
     $n=0;
     while(($l=fgets($st))!==false){
         $l=rtrim($l,"\r\n");
@@ -363,6 +431,54 @@ function upd_stream_end(){
     bottom();
     exit;
 }
+// Replaces the files and runs the SQL migrations. On any error the backup $bk is the restore point: files (and the database, once
+// migrations have started) are put back, and the exception shows the original error plus what was restored.
+function upd_apply($U,$bk,$sq,$APP,$old,$new,&$log,&$sent){
+    $stage='files';
+    try{
+        upd_maint(true);
+        $n=upd_extract($U['file'],$U['prefix'],$APP);
+        $log[]='✔ '.sprintf(t('%d filer ersatta (ikoner och config.local.php rörs inte)','%d files replaced (icons and config.local.php are untouched)'),$n);
+        $gone=upd_clean_files($U['file'],$U['prefix'],$APP);
+        if($gone) $log[]='✔ '.sprintf(t('%d filer som inte finns i releasen togs bort: ','%d files that are not in the release were removed: '),count($gone)).implode(', ',array_slice($gone,0,8)).(count($gone)>8?' …':'');
+        upd_say($log,$sent);
+        upd_done();
+        $stage='sql';
+        foreach($sq as $v=>$nm){
+            $log[]='▶ sql/'.$v.'.sql';
+            upd_say($log,$sent);
+            try{
+                upd_exec_sql((string)upd_entry($U['file'],$nm),$log);
+            }catch(Throwable $e){
+                throw new Exception('sql/'.$v.'.sql: '.$e->getMessage(),0,$e);
+            }
+            $log[]='✔ sql/'.$v.'.sql';
+            upd_say($log,$sent);
+        }
+    }catch(Throwable $e){
+        // roll back: the backup taken above is the restore point
+        $msg=$e->getMessage();
+        try{
+            upd_now('… '.t('Återställer från backupen','Rolling back from the backup'));
+            upd_extract($bk,'vmmon/',$APP);
+            upd_clean_files($bk,'vmmon/',$APP);
+            upd_done();
+            $withdb=$stage==='sql';
+            if($withdb) upd_restore_db($bk,$log,true);
+            $done=$withdb?t('filer och databas är återställda från backupen ','files and database are restored from the backup '):t('filerna är återställda från backupen ','the files are restored from the backup ');
+            $log[]='↩ '.$done.basename($bk);
+            applog('error','config',"Update $old -> $new failed ($msg); $done".basename($bk));
+            $msg.=' – '.$done.basename($bk);
+        }catch(Throwable $e2){
+            $log[]='✖ '.t('Återställningen misslyckades: ','Rollback failed: ').$e2->getMessage();
+            applog('error','config',"Update $old -> $new failed ($msg); rollback from ".basename($bk).' failed: '.$e2->getMessage());
+            $msg.=' – '.t('återställningen från backupen misslyckades också: ','the rollback from the backup failed too: ').$e2->getMessage();
+        }
+        throw new Exception($msg);
+    }finally{
+        upd_maint(false);
+    }
+}
 // Maintenance flag: while files are being replaced and the database migrated, other pages answer 503 "maintenance" (see config.php)
 function upd_maint($on){
     $f=__DIR__.'/maintenance.flag';
@@ -557,37 +673,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $log[]='✔ '.t('Backup skapad: ','Backup created: ').basename($bk).($bgdb&&is_file($bk.'.job')?' ('.t('databasen färdigställs i bakgrunden','the database is completed in the background').')':' ('.t('filer + databas','files + database').')');
             upd_say($log,$sent);
             upd_now('… '.t('Ersätter filer','Replacing files'));
-            upd_maint(true);
-            try{
-                $n=upd_extract($U['file'],$U['prefix'],$APP);
-                $log[]='✔ '.sprintf(t('%d filer ersatta (ikoner och config.local.php rörs inte)','%d files replaced (icons and config.local.php are untouched)'),$n);
-                upd_say($log,$sent);
-            }
-            catch(Throwable $e){
-                $log[]='✖ '.$e->getMessage();
-                try{
-                    upd_extract($bk,'vmmon/',$APP);
-                    $log[]='↩ '.t('Filerna återställdes från backupen.','Files restored from the backup.');
-                }catch(Throwable $e2){
-                    $log[]='✖ '.t('Återställningen misslyckades: ','Restore failed: ').$e2->getMessage();
-                }
-                upd_say($log,$sent);
-                throw new Exception(t('Uppdateringen avbröts.','The update was aborted.'));
-            }
-            upd_done();
-            foreach($sq as $v=>$nm){
-                $log[]='▶ sql/'.$v.'.sql';
-                upd_say($log,$sent);
-                try{
-                    upd_exec_sql((string)upd_entry($U['file'],$nm),$log);
-                    $log[]='✔ sql/'.$v.'.sql';
-                    upd_say($log,$sent);
-                }catch(Throwable $e){
-                    $log[]='✖ sql/'.$v.'.sql: '.$e->getMessage();
-                    upd_say($log,$sent);
-                    throw new Exception(t('SQL-migreringen misslyckades. Filerna är redan ersatta – åtgärda felet och kör filen manuellt, eller återställ backupen nedan.','The SQL migration failed. The files are already replaced – fix the error and run the file manually, or restore the backup below.'));
-                }
-            }
+            upd_apply($U,$bk,$sq,$APP,$old,$new,$log,$sent);
             if(!$sq) $log[]='✔ '.t('Inga SQL-migreringar behövdes.','No SQL migrations were needed.');
             $ok=true;
             @unlink($U['file']);
@@ -692,6 +778,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             upd_maint(true);
             $c=extract_n($f,$APP);
             $log[]='✔ '.sprintf(t('%d filer återställda från ','%d files restored from ').'%s',$c,$n);
+            $gone=upd_clean_files($f,'vmmon/',$APP);
+            if($gone) $log[]='✔ '.sprintf(t('%d filer från en nyare version togs bort','%d files from a newer version were removed'),count($gone));
             upd_say($log,$sent);
             upd_done();
             $zq=new ZipArchive;

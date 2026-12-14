@@ -1,5 +1,5 @@
 <?php
-defined('VMMON_VERSION')||define('VMMON_VERSION','4.25.1');
+defined('VMMON_VERSION')||define('VMMON_VERSION','4.26.0');
 defined('VMMON_REPO')||define('VMMON_REPO','pellle87/vmmon');
 if(is_file(__DIR__.'/config.local.php')) require __DIR__.'/config.local.php';
 // DB credentials live in config.local.php so that config.php can always be replaced
@@ -25,7 +25,7 @@ function base_url(){
 }
 // Maintenance (set by update.php while files are replaced): everything except the update page answers 503 for a while
 if(PHP_SAPI!=='cli'&&is_file(__DIR__.'/maintenance.flag')&&basename((string)($_SERVER['SCRIPT_NAME']??''))!=='update.php'){
-    if(time()-(int)@filemtime(__DIR__.'/maintenance.flag')<1800){
+    if(time()-(int)@filemtime(__DIR__.'/maintenance.flag')<900){
         http_response_code(503);
         header('Retry-After: 60');
         header('Cache-Control: no-store');

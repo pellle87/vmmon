@@ -23,15 +23,19 @@ jobs:
             TAG="v$CFG"
           fi
           echo "TAG=$TAG" >> "$GITHUB_ENV"; echo "VER=${TAG#v}" >> "$GITHUB_ENV"
-      - name: Build zip
-        run: |
-          ./make-release.sh
-          cp "Vmmon_${VER}.zip" vmmon.zip
       # Ed25519 + ML-DSA-65 (post-quantum) signatures, checked by the in-app updater.
       # Node.js 24 bundles OpenSSL 3.5, which has ML-DSA.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      # The zip contains integrity.json (SHA-256 of every file) and integrity.sig; the app checks its files against them every day.
+      - name: Build zip
+        env:
+          VMMON_SIGN_ED25519: ${{ secrets.VMMON_SIGN_ED25519 }}
+          VMMON_SIGN_MLDSA: ${{ secrets.VMMON_SIGN_MLDSA }}
+        run: |
+          ./make-release.sh
+          cp "Vmmon_${VER}.zip" vmmon.zip
       - name: Sign the release
         env:
           VMMON_SIGN_ED25519: ${{ secrets.VMMON_SIGN_ED25519 }}

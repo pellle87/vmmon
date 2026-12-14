@@ -6,3 +6,5 @@ vmmon/backups/*
 vmmon/update_tmp/
 *.log
 *.zip
+vmmon/integrity.json
+vmmon/integrity.sig

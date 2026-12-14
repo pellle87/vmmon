@@ -108,6 +108,11 @@ do{
         }catch(Throwable $ux){
             wlog('WARNING: update check: '.$ux->getMessage());
         }
+        try{
+            integrity_auto();
+        }catch(Throwable $ix){
+            wlog('WARNING: integrity check: '.$ix->getMessage());
+        }
         if($once){
             guest_mem_map(true);
             $r=poll_all();

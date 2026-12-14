@@ -5858,6 +5858,159 @@ function release_verify($zipPath,$zipName,$sigJson,&$err,&$info){
     $info[]='SHA-256 '.substr($sha,0,16).'…';
     return true;
 }
+// ---------------------------------------------------------------------------
+// File integrity check
+//
+// Every release contains integrity.json (SHA-256 of every file) and integrity.sig (Ed25519 + ML-DSA-65 signature of
+// that list, made with the project's key). integrity_check() compares the installed files with the list and looks for
+// PHP files that do not belong to the release. The worker runs it once a day and sends a notification when something
+// differs; the Update page has a button to run it at once.
+// It detects changed, deleted and added code. It cannot stop an attacker who can also replace this code and the
+// public keys, so it complements (does not replace) file permissions and keeping the site private.
+// The list of files that are skipped must match tools/make-manifest.mjs.
+// ---------------------------------------------------------------------------
+function integ_skip($rel){
+    $b=basename($rel);
+    return in_array($rel,['integrity.json','integrity.sig','config.local.php','secret.php','maintenance.flag'],true)
+        ||preg_match('~^(backups|update_tmp|assets/icons|assets/chkicons)/~',$rel)===1
+        ||substr($rel,-4)==='.log'
+        ||strpos($b,'.git')===0
+        ||strpos($b,'.upd')!==false;
+}
+// Files with these extensions are code: an unknown one is reported as "added"
+function integ_is_code($rel){
+    $b=strtolower(basename($rel));
+    return preg_match('~\.(php\d?|phtml|pht|phar|inc|sh|so)$~',$b)===1||$b==='.htaccess'||$b==='.user.ini';
+}
+// Checks the signature of integrity.json. Returns '' if it is valid, otherwise the reason.
+function integ_sig_error($manifest,$sigJson){
+    $s=json_decode((string)$sigJson,true);
+    if(!is_array($s)||($s['format']??'')!=='vmmon-integrity-sig/1') return t('Signaturfilen saknas eller är ogiltig.','The signature file is missing or invalid.');
+    $sha=hash('sha256',$manifest);
+    if(!hash_equals((string)($s['sha256']??''),$sha)) return t('Fillistan stämmer inte med signaturen.','The file list does not match the signature.');
+    $m=json_decode($manifest,true);
+    $message='vmmon-integrity:v1:'.(string)($m['version']??'').':'.$sha;
+    $ed=@file_get_contents(__DIR__.'/keys/release-ed25519.pub.pem');
+    $ml=@file_get_contents(__DIR__.'/keys/release-mldsa65.pub.pem');
+    if(!$ed||!$ml) return t('De publika nycklarna saknas i keys/.','The public keys are missing in keys/.');
+    if(!function_exists('sodium_crypto_sign_verify_detached')&&openssl_cli_version()==='') return t('Signaturen kan inte kontrolleras (sodium och openssl saknas).','The signature cannot be checked (sodium and openssl are missing).');
+    if(!ed25519_verify($ed,$message,(string)base64_decode((string)($s['ed25519']??''),true))) return t('Ed25519-signaturen är ogiltig.','The Ed25519 signature is invalid.');
+    if(openssl_cli_has_mldsa()&&!openssl_cli_verify($ml,$message,(string)base64_decode((string)($s['mldsa65']??''),true))) return t('ML-DSA-65-signaturen är ogiltig.','The ML-DSA-65 signature is invalid.');
+    return '';
+}
+// Returns ['state'=>ok|changed|badsig|version|nomanifest, 'modified'=>[], 'missing'=>[], 'extra'=>[], 'n'=>files checked, 'why'=>text, 't'=>time]
+function integrity_check(){
+    $root=__DIR__;
+    $r=['t'=>time(),'state'=>'ok','modified'=>[],'missing'=>[],'extra'=>[],'n'=>0,'why'=>'','ver'=>VMMON_VERSION];
+    $manifest=@file_get_contents($root.'/integrity.json');
+    if($manifest===false){
+        $r['state']='nomanifest';
+        $r['why']=t('Den här versionen har ingen signerad fillista (t.ex. en utvecklingskopia eller en container).','This version has no signed file list (e.g. a development copy or a container).');
+        return $r;
+    }
+    $why=integ_sig_error($manifest,@file_get_contents($root.'/integrity.sig'));
+    if($why!==''){
+        $r['state']='badsig';
+        $r['why']=$why;
+        return $r;
+    }
+    $m=json_decode($manifest,true);
+    if(!is_array($m)||!is_array($m['files']??null)){
+        $r['state']='badsig';
+        $r['why']=t('Fillistan är ogiltig.','The file list is invalid.');
+        return $r;
+    }
+    if((string)($m['version']??'')!==VMMON_VERSION){
+        $r['state']='version';
+        $r['why']=sprintf(t('Fillistan gäller version %s men %s är installerad.','The file list is for version %s but %s is installed.'),(string)($m['version']??'?'),VMMON_VERSION);
+        return $r;
+    }
+    foreach($m['files'] as $rel=>$hash){
+        $rel=(string)$rel;
+        if(strpos($rel,'..')!==false||$rel[0]==='/') continue;
+        $f=$root.'/'.$rel;
+        $r['n']++;
+        if(!is_file($f)) $r['missing'][]=$rel;
+        elseif(!hash_equals((string)$hash,(string)hash_file('sha256',$f))) $r['modified'][]=$rel;
+    }
+    try{
+        $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS|FilesystemIterator::UNIX_PATHS));
+        foreach($it as $fi){
+            if(!$fi->isFile()&&!$fi->isLink()) continue;
+            $rel=ltrim(substr($fi->getPathname(),strlen($root)),'/');
+            if($rel===''||integ_skip($rel)||isset($m['files'][$rel])) continue;
+            if(integ_is_code($rel)) $r['extra'][]=$rel;
+        }
+    }catch(Throwable $e){
+        $r['why']=$e->getMessage();
+    }
+    foreach(['modified','missing','extra'] as $k){
+        sort($r[$k]);
+        $r[$k]=array_slice($r[$k],0,100);
+    }
+    if($r['modified']||$r['missing']||$r['extra']) $r['state']='changed';
+    return $r;
+}
+function integ_is_alarm($state){
+    return in_array($state,['changed','badsig','version'],true);
+}
+// Runs the check, stores the result and notifies once per new finding. $force ignores the 24 hour interval.
+function integrity_auto($force=false){
+    if(is_file(__DIR__.'/maintenance.flag')) return null;
+    if(!$force&&time()-(int)setting('integ_ts','0')<86400) return null;
+    $r=integrity_check();
+    set_setting('integ_ts',time());
+    set_setting('integ_res',json_encode($r,JSON_UNESCAPED_UNICODE));
+    if(integ_is_alarm($r['state'])){
+        $fp=md5(json_encode([$r['state'],$r['modified'],$r['missing'],$r['extra']]));
+        if(setting('integ_notified','')!==$fp){
+            integ_notify($r);
+            set_setting('integ_notified',$fp);
+        }
+        applog('error','integrity','File integrity: '.$r['state'].' – '.count($r['modified']).' changed, '.count($r['missing']).' missing, '.count($r['extra']).' added '.$r['why']);
+    }
+    else set_setting('integ_notified','');
+    return $r;
+}
+function integ_notify($r){
+    $list=[];
+    foreach(['modified'=>t('Ändrade','Changed'),'missing'=>t('Saknas','Missing'),'extra'=>t('Tillagda','Added')] as $k=>$lab){
+        if($r[$k]) $list[]=$lab.': '.implode(', ',array_slice($r[$k],0,10)).(count($r[$k])>10?' …':'');
+    }
+    $subj=t('[SÄKERHET] VM Monitor: filerna stämmer inte med releasen','[SECURITY] VM Monitor: files do not match the release');
+    $body=$subj."\n".($r['why']!==''?$r['why']."\n":'').implode("\n",$list)."\n".t('Kontrollera under Konfiguration → Uppdatera. Det kan bero på en manuell ändring, men också på att någon har skrivit till webbmappen.','Check under Configuration → Update. It may be a manual change, but it can also mean that someone has written to the web folder.');
+    $res=[];
+    if(notify_on('email')){
+        $e=send_mail(setting('alarm_contacts',''),$subj,$body);
+        $res[]='Email: '.($e?:'OK');
+    }
+    if(notify_on('tg')){
+        $e=tg_send('🚨 '.$body);
+        $res[]='Telegram: '.($e?:'OK');
+    }
+    if(notify_on('wh')){
+        $e=wh_send(['event'=>'integrity','subject'=>$subj,'state'=>$r['state'],'modified'=>$r['modified'],'missing'=>$r['missing'],'extra'=>$r['extra'],'time'=>date('c')],$body);
+        $res[]='Webhook: '.($e?:'OK');
+    }
+    if(notify_on('signal')){
+        $e=signal_send($body);
+        $res[]='Signal: '.($e?:'OK');
+    }
+    if(notify_on('sms')){
+        $e=sms_send($subj);
+        $res[]='SMS: '.($e?:'OK');
+    }
+    if(notify_on('ntfy')){
+        $e=ntfy_send($subj,$body,'alarm');
+        $res[]='ntfy: '.($e?:'OK');
+    }
+    if(notify_on('push')){
+        $e=push_send($subj,str_replace("\n",' · ',$body),'alarm','update.php');
+        $res[]='Push: '.($e?:'OK');
+    }
+    $bad=array_filter($res,fn($x)=>!preg_match('/: OK$/',$x));
+    applog($bad?'error':'info','notify','integrity: '.($res?implode(', ',$res):'no channel configured'));
+}
 // Checks GitHub at most every 12 hours (twice a day); on failure a new attempt after 1 hour. Alerts once per new version.
 function upd_auto_check($force=false){
     $now=time();

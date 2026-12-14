@@ -456,6 +456,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         header('Location: update.php');
         exit;
     }
+    if($a==='integ_check'){
+        integrity_auto(true);
+        $_SESSION['flash']=t('Filkontrollen är utförd.','The file check has been run.');
+        header('Location: update.php#integ');
+        exit;
+    }
     if($a==='upd_alert'){
         foreach(['alert','n_email','n_tg','n_wh','n_signal','n_sms','n_ntfy','n_push'] as $k) set_setting('upd_'.$k,!empty($_POST[$k])?'1':'0');
         $_SESSION['upd_msg']=t('Inställningarna sparades.','Settings saved.');
@@ -866,6 +872,30 @@ $__m=$__b>0?min($__a?:PHP_INT_MAX,$__b):$__a;
 })();
 </script></form></div></div>
 <?php endif; ?>
+<?php
+// File integrity (result of the daily check in the worker, or of the button)
+$IR=json_decode((string)setting('integ_res',''),true);
+if(!is_array($IR)) $IR=null;
+?>
+<h3 id="integ"><?= t('Filkontroll','File integrity') ?></h3>
+<div class="card">
+<?php if(!$IR): ?>
+<p class="mut" style="margin-top:0"><?= t('Ingen kontroll har körts än. Workern kör den varje dygn.','No check has run yet. The worker runs it every day.') ?></p>
+<?php else:
+    $ist=(string)$IR['state'];
+    $ic=$ist==='ok'?'okt':(integ_is_alarm($ist)?'badt':'mut');
+    $il=['ok'=>t('Alla filer stämmer med releasen','All files match the release'),'changed'=>t('Filer avviker från releasen','Files differ from the release'),'badsig'=>t('Fillistans signatur kunde inte godkännas','The file list signature could not be verified'),'version'=>t('Fillistan hör till en annan version','The file list belongs to another version'),'nomanifest'=>t('Ingen signerad fillista finns','No signed file list')];
+?>
+<p style="margin-top:0"><b class="<?= $ic ?>"><?= $ist==='ok'?'✔ ':(integ_is_alarm($ist)?'✖ ':'') ?><?= h($il[$ist]??$ist) ?></b>
+<span class="mut"> · <?= h(date('Y-m-d H:i',(int)$IR['t'])) ?><?= !empty($IR['n'])?' · '.(int)$IR['n'].' '.t('filer','files'):'' ?></span></p>
+<?php if(!empty($IR['why'])): ?><p class="mut"><?= h($IR['why']) ?></p><?php endif; ?>
+<?php foreach(['modified'=>t('Ändrade','Changed'),'missing'=>t('Saknas','Missing'),'extra'=>t('Tillagda (okända kodfiler)','Added (unknown code files)')] as $ik=>$ilab): if(!empty($IR[$ik])): ?>
+<details open><summary><b><?= $ilab ?> (<?= count($IR[$ik]) ?>)</b></summary><div class="mut" style="font-family:monospace;font-size:12px"><?= h(implode("\n",$IR[$ik])) ?></div></details>
+<?php endif; endforeach; ?>
+<?php endif; ?>
+<form method="post" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="a" value="integ_check"><button class="btn sm"><?= t('Kontrollera nu','Check now') ?></button></form>
+<div class="mut" style="margin-top:6px"><?= t('Varje release innehåller en signerad lista med SHA-256 för alla filer. Kontrollen upptäcker ändrade, borttagna och tillagda kodfiler och skickar en notis på alla inställda kanaler. Den kan inte stoppa någon som kan skriva i webbmappen, och den kan inte skilja en manuell ändring från ett intrång.','Every release contains a signed list of SHA-256 sums for all files. The check finds changed, removed and added code files and notifies on all configured channels. It cannot stop someone who can write to the web folder, and it cannot tell a manual change from an intrusion.') ?></div>
+</div>
 <?php
 // Cryptography: signed updates and quantum-safe TLS for outgoing connections
 $cv=function_exists('curl_version')?curl_version():[];

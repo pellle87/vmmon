@@ -124,7 +124,7 @@ function disc_role($d,$o,$nm,$weak=true){
     $ap=[
         '\bfortiap|\bfap-?\d{2,3}',
         'meraki.*\bmr\d{2}\b|\bmr\d{2}[a-z]?\b.*meraki|\bmr\d{2}\b.*cloud managed',
-        '^\s*u[0-9]+[a-z]*[- ]|\buap\b|\buap-|\buwb|\bunifi (ap|access)|\bu6-|\bu7-|\bnanohd|\bflexhd|\be7\b|\bunifi 6|\bunifi 7',
+        '^\s*u[0-9]+[a-z]*[- ]|\buap\b|\buap-|\buwb|\bunifi (ap|access)|\bu6-|\bu7-|\bnanohd|\bflexhd|\be7\b|\bunifi [67](?![.\d])',
         '\bair-(ap|cap|lap|ap1)|\baironet|\bcap\d{4}|cisco ap\b|\bc91(05|15|17|20|30)|\bcw9\d{3}|\bc9[1-9]\d{2}ax|\bap\d{4}[a-z]?\b.*cisco|cisco.*\bap\d{4}',
         'aruba.*\b(ap|iap)-?\d{2,3}[a-z]?\b|\b(iap|ap)-?[1-5]\d{2}\b|aruba instant|instant (ap|on)|instanton|\bap-?\d{3}\b.*aruba',
         'ruckus.*(\b[rthem]\d{3}\b|zoneflex|unleashed|\bzf\d{4})|\bzf\d{4}|\bzoneflex\b|\bunleashed\b|\b[rthem][1-9]\d{2}\b.*ruckus',

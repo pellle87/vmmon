@@ -680,6 +680,42 @@ if($TPL):
             if (c.checked && g.style.display === 'none') b.click();
         };
     });
+    // A device box ("all services / VMs / interfaces, including new ones") ticks and unticks all of its items.
+    // Unticking one item unticks the device box; when the form is sent, the items of a ticked device box are left out
+    // (the device box already covers them, including new ones).
+    function kids(h) {
+        var out = [],
+            w = h.closest('.ifh');
+        if (w) {
+            var g = w.nextElementSibling;
+            return g ? [].slice.call(g.querySelectorAll('label.pl.in input')) : out;
+        }
+        for (var n = h.nextElementSibling; n && n.classList.contains('in'); n = n.nextElementSibling) {
+            var i = n.querySelector('input');
+            if (i) out.push(i);
+        }
+        return out;
+    }
+    var heads = [].slice.call(document.querySelectorAll('label.pl.hd input[type=checkbox]'));
+    heads.forEach(function (hc) {
+        var h = hc.closest('label'),
+            ks = kids(h);
+        if (hc.checked) ks.forEach(function (k) { k.checked = true; });
+        hc.addEventListener('change', function () {
+            ks.forEach(function (k) { k.checked = hc.checked; });
+        });
+        ks.forEach(function (k) {
+            k.addEventListener('change', function () {
+                if (!k.checked) hc.checked = false;
+            });
+        });
+    });
+    var rf = heads.length ? heads[0].closest('form') : null;
+    if (rf) rf.addEventListener('submit', function () {
+        heads.forEach(function (hc) {
+            if (hc.checked && !hc.disabled) kids(hc.closest('label')).forEach(function (k) { k.disabled = true; });
+        });
+    });
     document.querySelectorAll('.pickbox').forEach(function (b) {
         var r = b.querySelectorAll('input[type=radio]'),
             l = b.querySelector('.pick'),

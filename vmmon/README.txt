@@ -447,3 +447,4 @@ v4.27.0: SSO role mapping for view-only access. New setting 'value that grants v
 v4.27.1: A session signed in with SSO counts as two-step verified: the profile page no longer shows the 'administrator requires two-step verification' warning for it. The SSO button on the login page is centered like the other buttons.
 v4.27.2: Alert rules: ticking a device (all services / VMs / interfaces, including new ones) now ticks all its items, and unticking one item unticks the device. Saved rules are unchanged: a ticked device still covers everything including new items.
 v4.27.3: Device detection: a Linux server whose host name is 'unifi' and whose kernel is 7.x (sysDescr 'Linux unifi 7.0.0-...') was detected as a UniFi 7 access point. The 'UniFi 6/7' pattern now needs the model name, not a kernel version.
+v4.27.4: The service check type 'Responds with exactly HTTP 200' is now called 'Responds HTTP 200' (Swedish: 'Svarar HTTP 200'). Behaviour is unchanged.

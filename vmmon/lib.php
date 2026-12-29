@@ -881,15 +881,46 @@ function smart_settle_health($health,$settled){
 function smart_sectors_stable($serverId,$disk,$days=null){
     $days=$days??smart_stable_days();
     if($days<=0) return false;
-    $key='smart_sec_'.md5($serverId.'|'.$disk['n']);
+    $serial=trim((string)($disk['serial']??''));
+    // The disk is identified by its serial number when there is one: device names change (e.g. da0 on TrueNAS CORE, sda on SCALE)
+    $key='smart_sec_'.md5($serverId.'|'.($serial!==''?'s|'.$serial:$disk['n']));
     $now=time();
     $cur=(int)($disk['realloc']??0).'/'.(int)($disk['pend']??0);
     $old=explode('|',(string)setting($key,''));
+    if(!isset($old[1])&&$serial!==''){
+        // first time this disk is tracked by serial: take over the time from an earlier name-based entry with the same counts
+        $since=smart_sectors_legacy($serverId,$disk,$cur);
+        if($since>0){
+            set_setting($key,$cur.'|'.$since);
+            $old=[$cur,(string)$since];
+        }
+    }
     if(($old[0]??'')!==$cur||!isset($old[1])){
         set_setting($key,$cur.'|'.$now);
         return false;
     }
     return $now-(int)$old[1]>=$days*86400;
+}
+// Oldest "first seen" time among earlier name-based entries of this server with exactly these counts (0 = none).
+function smart_sectors_legacy($serverId,$disk,$cur){
+    $names=[(string)$disk['n']];
+    for($i=0;$i<64;$i++){
+        $names[]='da'.$i;
+        $names[]='ada'.$i;
+        $names[]='nvd'.$i;
+        $names[]='nvme'.$i.'n1';
+    }
+    for($c=ord('a');$c<=ord('z');$c++){
+        $names[]='sd'.chr($c);
+    }
+    $best=0;
+    foreach(array_unique($names) as $n){
+        $v=explode('|',(string)setting('smart_sec_'.md5($serverId.'|'.$n),''));
+        if(($v[0]??'')!==$cur||!isset($v[1])) continue;
+        $t=(int)$v[1];
+        if($t>0&&($best===0||$t<$best)) $best=$t;
+    }
+    return $best;
 }
 function smart_snmp($h,$c){
     $o=[];

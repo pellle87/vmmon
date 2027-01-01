@@ -283,8 +283,18 @@ function wf_unifi_cfg()
 }
 
 // One request. $ch is reused so that the login cookie is kept. Returns [http code, decoded JSON|null, error].
-function wf_http($ch, $cfg, $path, $body = null, $headers = [])
+function wf_http($ch, &$cfg, $path, $body = null, $headers = [])
 {
+    if (!empty($cfg['_ck'])) {
+        $pairs = [];
+        foreach ($cfg['_ck'] as $k => $v) {
+            $pairs[] = $k . '=' . $v;
+        }
+        $headers[] = 'Cookie: ' . implode('; ', $pairs);
+    }
+    if (!empty($cfg['_csrf'])) {
+        $headers[] = 'X-CSRF-Token: ' . $cfg['_csrf'];
+    }
     curl_setopt_array($ch, [
         CURLOPT_URL => $cfg['base'] . $path,
         CURLOPT_RETURNTRANSFER => 1,
@@ -293,7 +303,14 @@ function wf_http($ch, $cfg, $path, $body = null, $headers = [])
         CURLOPT_FOLLOWLOCATION => 0,
         CURLOPT_SSL_VERIFYPEER => $cfg['verify'] ? 1 : 0,
         CURLOPT_SSL_VERIFYHOST => $cfg['verify'] ? 2 : 0,
-        CURLOPT_COOKIEFILE => '',
+        CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$cfg) {
+            if (preg_match('/^set-cookie:\s*([^=;\s]+)=([^;]*)/i', $line, $m)) {
+                $cfg['_ck'][$m[1]] = $m[2];
+            } elseif (preg_match('/^x-(?:updated-)?csrf-token:\s*(\S+)/i', $line, $m)) {
+                $cfg['_csrf'] = $m[1];
+            }
+            return strlen($line);
+        },
         CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $headers, $body !== null ? ['Content-Type: application/json'] : []),
         CURLOPT_POST => $body !== null,
         CURLOPT_POSTFIELDS => $body !== null ? json_encode($body) : null,
@@ -359,6 +376,22 @@ function wf_unifi_fetch($cfg)
         } else {
             return [[], 'no API key or user'];
         }
+        // The legacy API wants the internal site name (often "default"), not the name shown in the interface.
+        [$cs, $js] = wf_http($ch, $cfg, $prefix . '/api/self/sites', null, $hdr);
+        if ($cs === 200 && is_array($js['data'] ?? null) && $js['data']) {
+            $pick = null;
+            foreach ($js['data'] as $x) {
+                if (strcasecmp((string)($x['name'] ?? ''), $site) === 0 || strcasecmp((string)($x['desc'] ?? ''), $site) === 0) {
+                    $pick = $x;
+                }
+            }
+            if ($pick === null && count($js['data']) === 1) {
+                $pick = $js['data'][0];
+            }
+            if ($pick !== null) {
+                $site = preg_replace('/[^A-Za-z0-9_-]/', '', (string)$pick['name']) ?: $site;
+            }
+        }
         [$c, $j, $e] = wf_http($ch, $cfg, $prefix . '/api/s/' . $site . '/stat/sta', null, $hdr);
         if ($c === 200 && isset($j['data']) && is_array($j['data'])) {
             $apn = [];
@@ -372,7 +405,7 @@ function wf_unifi_fetch($cfg)
             return [[], $e];
         }
         if ($hdr === []) {
-            return [[], 'stat/sta HTTP ' . $c];
+            return [[], 'stat/sta HTTP ' . $c . (!empty($j['meta']['msg']) ? ' (' . wf_str($j['meta']['msg']) . ')' : '') . ' [site ' . $site . ', ' . ($prefix === '' ? 'classic' : 'UniFi OS') . ']'];
         }
         // API key without access to the legacy endpoint: the Integration API has the client list, but without SSID and signal.
         [$c, $j, $e] = wf_http($ch, $cfg, '/proxy/network/integration/v1/sites', null, $hdr);
@@ -381,7 +414,7 @@ function wf_unifi_fetch($cfg)
         }
         $sid = (string)$j['data'][0]['id'];
         foreach ($j['data'] as $s) {
-            if (($s['internalReference'] ?? '') === $site) {
+            if (strcasecmp((string)($s['internalReference'] ?? ''), $site) === 0 || strcasecmp((string)($s['name'] ?? ''), $cfg['site']) === 0) {
                 $sid = (string)$s['id'];
             }
         }

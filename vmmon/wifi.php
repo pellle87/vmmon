@@ -109,7 +109,6 @@ if ($filter !== '') {
 usort($shown, fn($a, $b) => strcmp((string)($a['s'] ?? ''), (string)($b['s'] ?? '')) ?: strcmp((string)($a['n'] ?? ''), (string)($b['n'] ?? '')));
 $limit = 500;
 
-tc_auto_start('wifi');
 top('Wi-Fi');
 flash();
 ?>
@@ -117,33 +116,36 @@ flash();
 <?php if (!$devs) : ?>
     <p class="card"><?= t('Ingen trådlös enhet rapporterar klienter ännu. Lägg till accesspunkter eller en trådlös kontroller under Nätverk med rollen Accesspunkt och SNMP påslaget. Stöd: UniFi, Meraki (antal), Aruba Instant, Ruckus ZoneDirector/Unleashed och Cisco AireOS.', 'No wireless device reports clients yet. Add access points or a wireless controller under Network with the role Access point and SNMP enabled. Supported: UniFi, Meraki (counts), Aruba Instant, Ruckus ZoneDirector/Unleashed and Cisco AireOS.') ?></p>
 <?php else : ?>
-    <h3>SSID</h3>
-    <div class="sc5"><table class="card">
-        <tr><th class="tx">SSID</th><th><?= t('Klienter nu', 'Clients now') ?></th><th><?= t('Högst senaste 24 h', 'Peak last 24 h') ?></th></tr>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
+    <div style="flex:1 1 420px;min-width:0">
+    <table class="card"<?= tc_attr('wifi_ssid') ?>>
+        <tr><th data-k="ssid" class="tx">SSID</th><th data-k="now"><?= t('Klienter nu', 'Clients now') ?></th><th data-k="peak"><?= t('Högst senaste 24 h', 'Peak last 24 h') ?></th></tr>
         <?php foreach ($ssids as $n => $c) : ?>
             <tr><td><?= h($n) ?></td><td><?= (int)$c ?></td><td><?= isset($peak[$n === '–' ? '' : $n]) ? (int)$peak[$n === '–' ? '' : $n] : '–' ?></td></tr>
         <?php endforeach; ?>
-    </table></div>
+    </table>
     <p class="mut"><?= t('Totalt', 'Total') ?>: <?= (int)$total ?> <?= t('klienter', 'clients') ?></p>
-
-    <h3><?= t('Enheter', 'Devices') ?></h3>
-    <div class="sc5"><table class="card">
-        <tr><th class="tx"><?= t('Namn', 'Name') ?></th><th><?= t('Klienter', 'Clients') ?></th><th><?= t('Källa', 'Source') ?></th></tr>
+    </div>
+    <div style="flex:1 1 420px;min-width:0">
+    <table class="card"<?= tc_attr('wifi_dev') ?>>
+        <tr><th data-k="name" class="tx"><?= t('Enhet', 'Device') ?></th><th data-k="cl"><?= t('Klienter', 'Clients') ?></th><th data-k="src"><?= t('Källa', 'Source') ?></th></tr>
         <?php foreach ($devs as $x) : ?>
             <tr class="<?= $x['up'] ? '' : 'dim' ?>" data-href="netdev.php?id=<?= $x['id'] ?>"><td><?= h($x['name']) ?></td><td><?= $x['c'] ?></td><td><?= h($x['drv'] ?: ($x['cl'] ? '' : t('bara antal', 'count only'))) ?></td></tr>
         <?php endforeach; ?>
         <?php if ($uniOn && $uni) : ?><tr><td>UniFi API</td><td><?= count($uni['cl'] ?? []) ?></td><td><?= h(($uni['err'] ?? '') === '' ? 'api' : $uni['err']) ?></td></tr><?php endif; ?>
-    </table></div>
+    </table>
+    </div>
+    </div>
 
     <h3><?= t('Klienter', 'Clients') ?> <small><?= count($shown) ?><?= $filter !== '' ? ' / ' . count($clients) : '' ?></small></h3>
     <form method="get" class="card inline"><input name="q" value="<?= h($filter) ?>" placeholder="<?= t('Sök MAC, IP, namn, SSID eller accesspunkt', 'Search MAC, IP, name, SSID or access point') ?>" maxlength="64"><button class="btn"><?= t('Sök', 'Search') ?></button></form>
     <?php if ($clients) : ?>
-        <div class="sc5"><table class="card">
-            <tr><th class="tx"><?= t('Namn', 'Name') ?></th><th>MAC</th><th>IP</th><th>SSID</th><th><?= t('Accesspunkt', 'Access point') ?></th><th><?= t('Signal', 'Signal') ?></th><th>↓</th><th>↑</th></tr>
+        <table class="card"<?= tc_attr('wifi_cl') ?>>
+            <tr><th data-k="name" class="tx"><?= t('Namn', 'Name') ?></th><th data-k="mac">MAC</th><th data-k="ip">IP</th><th data-k="ssid">SSID</th><th data-k="ap"><?= t('Accesspunkt', 'Access point') ?></th><th data-k="sig"><?= t('Signal', 'Signal') ?></th><th data-k="rx">↓</th><th data-k="tx">↑</th></tr>
             <?php foreach (array_slice($shown, 0, $limit) as $c) : ?>
                 <tr><td><?= h($c['n'] ?? '') ?: '–' ?></td><td><?= h($c['m'] ?? '') ?></td><td><?= h($c['ip'] ?? '') ?: '–' ?></td><td><?= h($c['s'] ?? '') ?: '–' ?></td><td><?= h(($c['ap'] ?? '') !== '' ? $c['ap'] : $c['dev']) ?></td><td><?= isset($c['sig']) ? (int)$c['sig'] . ' dBm' : (isset($c['snr']) ? 'SNR ' . (int)$c['snr'] : '–') ?></td><td><?= h(wf_bytes($c['rx'] ?? null)) ?></td><td><?= h(wf_bytes($c['tx'] ?? null)) ?></td></tr>
             <?php endforeach; ?>
-        </table></div>
+        </table>
         <?php if (count($shown) > $limit) : ?><p class="mut"><?= sprintf(t('Visar %d av %d – sök för att begränsa.', 'Showing %d of %d – search to narrow down.'), $limit, count($shown)) ?></p><?php endif; ?>
     <?php else : ?>
         <p class="mut"><?= t('Ingen klientlista: UniFi och Meraki ger bara antal via SNMP. Aktivera UniFi-kontrollerns API nedan för UniFi, eller använd Aruba Instant, Ruckus eller Cisco AireOS.', 'No client list: UniFi and Meraki only give counts over SNMP. Enable the UniFi controller API below for UniFi, or use Aruba Instant, Ruckus or Cisco AireOS.') ?></p>

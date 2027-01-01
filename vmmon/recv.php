@@ -6,6 +6,7 @@ chdir(__DIR__);
 require __DIR__.'/config.php';
 require __DIR__.'/lib.php';
 require __DIR__.'/recv_lib.php';
+require __DIR__.'/flow_lib.php';
 $_SESSION=[];
 app_tz_sync();
 function rlog($m){
@@ -27,7 +28,13 @@ $codeSig=function(){
 $sig0=$codeSig();
 rlog('starting (PHP '.PHP_VERSION.', pid '.getmypid().')');
 foreach(['pdo_mysql','openssl','sockets'] as $x) if(!extension_loaded($x)&&$x!=='sockets') rlog("WARNING: PHP extension $x is missing in the command-line PHP (php -m)");
-$S=['trap'=>['s'=>null,'port'=>0,'err'=>''],'syslog'=>['s'=>null,'port'=>0,'err'=>''],'tcp'=>['s'=>null,'port'=>0,'err'=>'']];
+$S=['trap'=>['s'=>null,'port'=>0,'err'=>''],'syslog'=>['s'=>null,'port'=>0,'err'=>''],'tcp'=>['s'=>null,'port'=>0,'err'=>''],'flow'=>['s'=>null,'port'=>0,'err'=>''],'sflow'=>['s'=>null,'port'=>0,'err'=>'']];
+$FA=[];
+$FT=[];
+$FOK=[];
+$lastFok=0;
+$lastFlow=0;
+$fcnt=['pkts'=>0,'recs'=>0,'bad'=>0,'denied'=>0];
 $TC=[];
 $cfg=[];
 $lastCfg=0;
@@ -35,7 +42,7 @@ $lastBeat=0;
 $lastMap=0;
 $lastPrune=0;
 $lastFlush=0;
-$nextBind=['trap'=>0,'syslog'=>0,'tcp'=>0];
+$nextBind=['trap'=>0,'syslog'=>0,'tcp'=>0,'flow'=>0,'sflow'=>0];
 $buf=[];
 $agg=[];
 $lastAgg=0;
@@ -254,7 +261,8 @@ while(!$stop){
             setting('',null,true);
             app_tz_sync();
             $cfg=recv_cfg();
-            foreach(['trap'=>[$cfg['trap_on'],$cfg['trap_port']],'syslog'=>[$cfg['sys_on'],$cfg['sys_port']],'tcp'=>[$cfg['tcp_on'],$cfg['tcp_port']]] as $k=>[$on,$np]){
+            $fc=fl_cfg();
+            foreach(['trap'=>[$cfg['trap_on'],$cfg['trap_port']],'syslog'=>[$cfg['sys_on'],$cfg['sys_port']],'tcp'=>[$cfg['tcp_on'],$cfg['tcp_port']],'flow'=>[$fc['flow_port']>0,$fc['flow_port']],'sflow'=>[$fc['sflow_port']>0,$fc['sflow_port']]] as $k=>[$on,$np]){
                 $x=&$S[$k];
                 $pr=$k==='tcp'?'TCP':'UDP';
                 if($x['s']&&(!$on||$np!==$x['port'])){
@@ -331,7 +339,7 @@ while(!$stop){
         if(time()-$lastBeat>=10){
             $lastBeat=time();
             set_setting('recv_beat',time());
-            set_setting('recv_info',json_encode(['trap'=>$S['trap']['s']?$S['trap']['port']:0,'syslog'=>$S['syslog']['s']?$S['syslog']['port']:0,'tcp'=>$S['tcp']['s']?$S['tcp']['port']:0,'tcpc'=>count($TC),'err'=>trim($S['trap']['err'].' '.$S['syslog']['err'].' '.$S['tcp']['err']),'cnt'=>$cnt,'pid'=>getmypid(),'since'=>$GLOBALS['t0']??($GLOBALS['t0']=time())]));
+            set_setting('recv_info',json_encode(['trap'=>$S['trap']['s']?$S['trap']['port']:0,'syslog'=>$S['syslog']['s']?$S['syslog']['port']:0,'tcp'=>$S['tcp']['s']?$S['tcp']['port']:0,'tcpc'=>count($TC),'flow'=>$S['flow']['s']?$S['flow']['port']:0,'sflow'=>$S['sflow']['s']?$S['sflow']['port']:0,'fcnt'=>$fcnt,'err'=>trim($S['trap']['err'].' '.$S['syslog']['err'].' '.$S['tcp']['err'].' '.$S['flow']['err'].' '.$S['sflow']['err']),'cnt'=>$cnt,'pid'=>getmypid(),'since'=>$GLOBALS['t0']??($GLOBALS['t0']=time())]));
         }
         if(time()-$lastPrune>=600||$lastPrune===0){
             $lastPrune=time();
@@ -340,6 +348,13 @@ while(!$stop){
                 for($i=0;$i<30;$i++){
                     $st=db()->prepare('DELETE FROM log_fw_daily WHERE day<? LIMIT 20000');
                     $st->execute([date('Y-m-d',time()-$cfg['sumkeep']*86400)]);
+                    if($st->rowCount()<20000) break;
+                }
+            }catch(Throwable $e){}
+            try{
+                for($i=0;$i<30;$i++){
+                    $st=db()->prepare('DELETE FROM flow_agg WHERE bk<? LIMIT 20000');
+                    $st->execute([date('Y-m-d H:i:s',time()-fl_cfg()['keep']*86400)]);
                     if($st->rowCount()<20000) break;
                 }
             }catch(Throwable $e){}
@@ -409,6 +424,35 @@ while(!$stop){
                 }
                 continue;
             }
+            if($S['flow']['s']===$s||$S['sflow']['s']===$s){
+                if(time()-$lastFok>=60){
+                    $lastFok=time();
+                    try{
+                        $FOK=fl_allowed_ips();
+                    }catch(Throwable $e){}
+                }
+                $k=0;
+                while($k++<2000){
+                    $d=@stream_socket_recvfrom($s,65535,0,$peer);
+                    if($d===false||$d==='') break;
+                    $fip=peer_ip($peer);
+                    if(!isset($FOK[$fip])){
+                        $fcnt['denied']++;
+                        $warn("Flow data from $fip ignored: the address is not a monitored device (add it under Flows → Allowed exporters)");
+                        continue;
+                    }
+                    [$fp,$frecs,$fagent]=fl_parse($d,$fip,$FT);
+                    if($fp===''){
+                        $fcnt['bad']++;
+                        continue;
+                    }
+                    $fcnt['pkts']++;
+                    $fcnt['recs']+=count($frecs);
+                    $fexp=($fp==='sflow'&&isset($FOK[$fagent]))?$fagent:$fip;
+                    fl_add($FA,intdiv(time(),300)*300,$fexp,$frecs);
+                }
+                continue;
+            }
             $kind=($S['trap']['s']===$s)?'trap':'syslog';
             $k=0;
             while($k++<500){
@@ -429,6 +473,15 @@ while(!$stop){
             $lastAgg=time();
             $aggFlush();
         }
+        if($FA&&time()-$lastFlow>=30){
+            $lastFlow=time();
+            try{
+                fl_flush($FA);
+            }catch(Throwable $e){
+                $warn('Could not save flow data: '.$e->getMessage().' (run the latest SQL file on the Update tab)');
+                $FA=[];
+            }
+        }
         if($codeSig()!==$sig0){
             rlog('code files changed – restarting to load the new version');
             break;
@@ -446,5 +499,8 @@ while(!$stop){
 }
 $flush();
 $aggFlush();
+try{
+    fl_flush($FA);
+}catch(Throwable $e){}
 foreach($S as $x) if($x['s']) @fclose($x['s']);
 rlog('stopping');

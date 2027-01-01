@@ -158,7 +158,7 @@ function audit_page_label($script)
     $m = [
         'settings.php' => 'Settings', 'update.php' => 'Update', 'logs.php' => 'Server Logs', 'history.php' => 'History',
         'history_blocks.php' => 'FW blocks', 'fwblocks.php' => 'FW blocks', 'profile.php' => 'Profile', 'index.php' => 'Dashboard',
-        'netmap.php' => 'Map', 'wifi.php' => 'Wi-Fi', 'syslog.php' => 'Syslog', 'passkey.php' => 'Passkey', 'oauth.php' => 'SSO', 'icon.php' => 'Icons',
+        'netmap.php' => 'Map', 'wifi.php' => 'Wi-Fi', 'flows.php' => 'Flows', 'syslog.php' => 'Syslog', 'passkey.php' => 'Passkey', 'oauth.php' => 'SSO', 'icon.php' => 'Icons',
         'alerts.php' => 'Alert rule', 'alert_templates.php' => 'Alert template', 'users.php' => 'User', 'groups.php' => 'Device group',
         'servers.php' => 'Server', 'server.php' => 'Server', 'network.php' => 'Network device', 'netdev.php' => 'Network device',
         'hosts.php' => 'Virtualization host', 'host.php' => 'Virtualization host', 'storage.php' => 'Storage device',

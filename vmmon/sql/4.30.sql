@@ -1,0 +1,2 @@
+-- 4.30: flow data (NetFlow v5/v9, IPFIX, sFlow), summarised per 5 minutes and exporter (no single flows are stored)
+CREATE TABLE IF NOT EXISTS flow_agg(bk DATETIME NOT NULL, exp VARCHAR(45) CHARACTER SET ascii NOT NULL, k CHAR(1) CHARACTER SET ascii NOT NULL, v VARCHAR(64) CHARACTER SET ascii NOT NULL, bytes BIGINT UNSIGNED NOT NULL DEFAULT 0, pkts BIGINT UNSIGNED NOT NULL DEFAULT 0, flows BIGINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY(exp,k,bk,v), KEY(bk)) ENGINE=InnoDB;

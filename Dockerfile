@@ -16,7 +16,7 @@ RUN chmod +x /docker-entrypoint.sh /healthcheck.sh && chown -R www-data:www-data
 ENV VMMON_CONTAINER=1 TZ=UTC
 WORKDIR /var/www/vmmon
 VOLUME /data
-EXPOSE 80 162/udp 514/udp 514/tcp 10051
+EXPOSE 80 162/udp 514/udp 514/tcp 2055/udp 6343/udp 10051
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD ["/healthcheck.sh"]
 ENTRYPOINT ["/usr/bin/tini","--","/docker-entrypoint.sh"]
 CMD ["web"]

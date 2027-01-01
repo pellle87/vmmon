@@ -6,6 +6,7 @@ require_once __DIR__ . '/nscp_lib.php';
 require_once __DIR__ . '/push_lib.php';
 require_once __DIR__ . '/audit_lib.php';
 require_once __DIR__ . '/wifi_lib.php';
+require_once __DIR__ . '/pollers_lib.php';
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }
@@ -1587,6 +1588,7 @@ function ping_fail_n(){
 }
 // Ping: a device turns red only after X missed pings in a row (setting). Until then the previous status stays and the ping is repeated every second (ping_retry_pass).
 function ping_hold($c,&$r){
+    if(!empty($GLOBALS['no_ping_hold'])) return false;
     if(($c['source']??'')!=='tcp'||($c['kind']??'')!=='ping') return false;
     $pdo=db();
     $q=$pdo->prepare('SELECT fail_n,last_status FROM server_checks WHERE id=?');
@@ -1613,7 +1615,7 @@ function ping_retry_pass(){
     $pdo=db();
     $X=ping_fail_n();
     $dn=false;
-    $rows=$pdo->query("SELECT c.*,s.host AS host FROM server_checks c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND s.enabled=1 AND c.source='tcp' AND c.kind='ping' AND c.fail_n>0 AND c.fail_n<$X AND (c.last_status IS NULL OR c.last_status<>'down') AND TIMESTAMPDIFF(SECOND,c.last_check,NOW())>=1")->fetchAll();
+    $rows=$pdo->query("SELECT c.*,s.host AS host FROM server_checks c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND s.enabled=1 AND s.poller_id IS NULL AND c.source='tcp' AND c.kind='ping' AND c.fail_n>0 AND c.fail_n<$X AND (c.last_status IS NULL OR c.last_status<>'down') AND TIMESTAMPDIFF(SECOND,c.last_check,NOW())>=1")->fetchAll();
     if(!$rows) return 0;
     $GLOBALS['ping_fast']=1;
     try{
@@ -3473,7 +3475,8 @@ function poll_due(){
     $d=max(10,(int)setting('int_zabbix',60));
     $base="COALESCE(c.interval_sec,CASE c.source WHEN 'tcp' THEN $a WHEN 'url' THEN $b WHEN 'snmp' THEN $c ELSE $d END)";
     $due="c.last_check IS NULL OR TIMESTAMPDIFF(SECOND,c.last_check,NOW())>=IF(c.last_status='down' AND c.source<>'tcp',GREATEST($base,LEAST($base*3,300)),$base)";
-    $sel="SELECT c.*,IF(s.is_services=1,c.target,s.host) AS host FROM server_checks c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND s.enabled=1 AND ($due)";
+    // devices that belong to a remote poller: their ping/TCP/URL checks are run by the poller
+    $sel="SELECT c.*,IF(s.is_services=1,c.target,s.host) AS host FROM server_checks c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND s.enabled=1 AND (s.poller_id IS NULL OR c.source NOT IN ('tcp','url')) AND ($due)";
     $cks=$pdo->query($sel)->fetchAll();
     shuffle($cks);
     $pings=[];

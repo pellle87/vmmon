@@ -109,6 +109,11 @@ do{
             wlog('WARNING: update check: '.$ux->getMessage());
         }
         try{
+            pollers_watch();
+        }catch(Throwable $px){
+            wlog('WARNING: pollers: '.$px->getMessage());
+        }
+        try{
             wf_unifi_auto();
         }catch(Throwable $wx){
             wlog('WARNING: UniFi clients: '.$wx->getMessage());

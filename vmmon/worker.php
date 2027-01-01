@@ -109,6 +109,11 @@ do{
             wlog('WARNING: update check: '.$ux->getMessage());
         }
         try{
+            wf_unifi_auto();
+        }catch(Throwable $wx){
+            wlog('WARNING: UniFi clients: '.$wx->getMessage());
+        }
+        try{
             integrity_auto();
         }catch(Throwable $ix){
             wlog('WARNING: integrity check: '.$ix->getMessage());

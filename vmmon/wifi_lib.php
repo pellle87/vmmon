@@ -255,3 +255,193 @@ function wf_hist($serverId, $wifi)
         // the table is missing until the 4.28 SQL has run
     }
 }
+
+// ---- UniFi client list through the controller API ---------------------------------------------------------------
+// Settings: unifi_on, unifi_url (host or host:port), unifi_site, unifi_verify, unifi_key (API key, encrypted) or
+// unifi_user + unifi_pass (encrypted). The result is cached in the table wifi_cache under the key 'unifi'.
+
+function wf_unifi_cfg()
+{
+    $u = trim((string)setting('unifi_url', ''));
+    if (setting('unifi_on', '0') !== '1' || $u === '') {
+        return null;
+    }
+    $u = preg_replace('~^https?://~i', '', $u);
+    $u = rtrim(explode('/', $u)[0], '/');
+    if ($u === '' || !preg_match('/^[A-Za-z0-9._:\[\]-]+$/', $u)) {
+        return null;
+    }
+    $site = preg_replace('/[^A-Za-z0-9_-]/', '', (string)setting('unifi_site', 'default')) ?: 'default';
+    return [
+        'base' => 'https://' . $u,
+        'site' => $site,
+        'verify' => setting('unifi_verify', '0') === '1',
+        'key' => secret('unifi_key'),
+        'user' => (string)setting('unifi_user', ''),
+        'pass' => secret('unifi_pass'),
+    ];
+}
+
+// One request. $ch is reused so that the login cookie is kept. Returns [http code, decoded JSON|null, error].
+function wf_http($ch, $cfg, $path, $body = null, $headers = [])
+{
+    curl_setopt_array($ch, [
+        CURLOPT_URL => $cfg['base'] . $path,
+        CURLOPT_RETURNTRANSFER => 1,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_FOLLOWLOCATION => 0,
+        CURLOPT_SSL_VERIFYPEER => $cfg['verify'] ? 1 : 0,
+        CURLOPT_SSL_VERIFYHOST => $cfg['verify'] ? 2 : 0,
+        CURLOPT_COOKIEFILE => '',
+        CURLOPT_HTTPHEADER => array_merge(['Accept: application/json'], $headers, $body !== null ? ['Content-Type: application/json'] : []),
+        CURLOPT_POST => $body !== null,
+        CURLOPT_POSTFIELDS => $body !== null ? json_encode($body) : null,
+    ]);
+    if ($body === null) {
+        curl_setopt($ch, CURLOPT_HTTPGET, true);
+    }
+    $r = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    if ($r === false) {
+        return [0, null, curl_error($ch) ?: 'no response'];
+    }
+    return [$code, json_decode($r, true), null];
+}
+
+// Converts rows from the legacy endpoint stat/sta.
+function wf_unifi_rows($rows, $apn)
+{
+    $cl = [];
+    foreach ($rows as $x) {
+        if (!is_array($x) || !empty($x['is_wired'])) {
+            continue;
+        }
+        $ap = strtolower((string)($x['ap_mac'] ?? ''));
+        $sig = isset($x['signal']) ? (float)$x['signal'] : (isset($x['rssi']) ? (float)$x['rssi'] - 95 : null);
+        $cl[] = [
+            'm' => wf_mac($x['mac'] ?? ''),
+            'ip' => wf_str($x['ip'] ?? ($x['last_ip'] ?? '')),
+            'n' => wf_str($x['name'] ?? ($x['hostname'] ?? '')),
+            's' => wf_str($x['essid'] ?? ''),
+            'ap' => $apn[$ap] ?? $ap,
+            'sig' => $sig !== null && $sig < 0 ? $sig : null,
+            'rx' => isset($x['tx_bytes']) ? (float)$x['tx_bytes'] : null,
+            'tx' => isset($x['rx_bytes']) ? (float)$x['rx_bytes'] : null,
+        ];
+    }
+    return $cl;
+}
+
+// Returns [clients, error].
+function wf_unifi_fetch($cfg)
+{
+    if (!function_exists('curl_init')) {
+        return [[], 'PHP curl missing'];
+    }
+    $ch = curl_init();
+    try {
+        $site = $cfg['site'];
+        $prefix = '/proxy/network';
+        $hdr = [];
+        if ($cfg['user'] !== '' && $cfg['pass'] !== '') {
+            [$c, $j, $e] = wf_http($ch, $cfg, '/api/auth/login', ['username' => $cfg['user'], 'password' => $cfg['pass'], 'rememberMe' => false]);
+            if ($c === 404) {
+                // classic controller (not UniFi OS)
+                [$c, $j, $e] = wf_http($ch, $cfg, '/api/login', ['username' => $cfg['user'], 'password' => $cfg['pass']]);
+                $prefix = '';
+            }
+            if ($c < 200 || $c >= 300) {
+                return [[], $e ?: 'login HTTP ' . $c];
+            }
+        } elseif ($cfg['key'] !== '') {
+            $hdr = ['X-API-KEY: ' . $cfg['key']];
+        } else {
+            return [[], 'no API key or user'];
+        }
+        [$c, $j, $e] = wf_http($ch, $cfg, $prefix . '/api/s/' . $site . '/stat/sta', null, $hdr);
+        if ($c === 200 && isset($j['data']) && is_array($j['data'])) {
+            $apn = [];
+            [$c2, $j2] = wf_http($ch, $cfg, $prefix . '/api/s/' . $site . '/stat/device', null, $hdr);
+            foreach (($c2 === 200 && is_array($j2['data'] ?? null)) ? $j2['data'] : [] as $d) {
+                $apn[strtolower((string)($d['mac'] ?? ''))] = wf_str($d['name'] ?? '');
+            }
+            return [wf_unifi_rows($j['data'], $apn), ''];
+        }
+        if ($e !== null) {
+            return [[], $e];
+        }
+        if ($hdr === []) {
+            return [[], 'stat/sta HTTP ' . $c];
+        }
+        // API key without access to the legacy endpoint: the Integration API has the client list, but without SSID and signal.
+        [$c, $j, $e] = wf_http($ch, $cfg, '/proxy/network/integration/v1/sites', null, $hdr);
+        if ($c !== 200 || !is_array($j['data'] ?? null) || !$j['data']) {
+            return [[], 'Integration API HTTP ' . $c . ($e ? ' ' . $e : '')];
+        }
+        $sid = (string)$j['data'][0]['id'];
+        foreach ($j['data'] as $s) {
+            if (($s['internalReference'] ?? '') === $site) {
+                $sid = (string)$s['id'];
+            }
+        }
+        $cl = [];
+        for ($off = 0; $off < WIFI_MAX_CLIENTS; $off += 200) {
+            [$c, $j, $e] = wf_http($ch, $cfg, '/proxy/network/integration/v1/sites/' . rawurlencode($sid) . '/clients?limit=200&offset=' . $off, null, $hdr);
+            if ($c !== 200 || !is_array($j['data'] ?? null)) {
+                return [$cl, 'clients HTTP ' . $c];
+            }
+            foreach ($j['data'] as $x) {
+                if (strtoupper((string)($x['type'] ?? '')) !== 'WIRELESS') {
+                    continue;
+                }
+                $cl[] = ['m' => wf_mac($x['macAddress'] ?? ''), 'ip' => wf_str($x['ipAddress'] ?? ''), 'n' => wf_str($x['name'] ?? ''), 's' => '', 'ap' => '', 'sig' => null, 'rx' => null, 'tx' => null];
+            }
+            if (count($j['data']) < 200) {
+                break;
+            }
+        }
+        return [$cl, ''];
+    } catch (Throwable $e) {
+        return [[], substr($e->getMessage(), 0, 150)];
+    } finally {
+        curl_close($ch);
+    }
+}
+
+function wf_cache_get($k)
+{
+    try {
+        $st = db()->prepare('SELECT v FROM wifi_cache WHERE k=?');
+        $st->execute([$k]);
+        $v = json_decode((string)$st->fetchColumn(), true);
+        return is_array($v) ? $v : null;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function wf_cache_set($k, $v)
+{
+    db()->prepare('INSERT INTO wifi_cache(k,v,ts) VALUES(?,?,UNIX_TIMESTAMP()) ON DUPLICATE KEY UPDATE v=VALUES(v),ts=VALUES(ts)')->execute([$k, json_encode($v, JSON_UNESCAPED_UNICODE)]);
+}
+
+// Called by the worker: reads the client list every two minutes (or at once with $force).
+function wf_unifi_auto($force = false)
+{
+    $cfg = wf_unifi_cfg();
+    if ($cfg === null) {
+        return null;
+    }
+    $old = wf_cache_get('unifi');
+    if (!$force && $old && time() - (int)($old['ts'] ?? 0) < 120) {
+        return null;
+    }
+    [$cl, $err] = wf_unifi_fetch($cfg);
+    $res = ['ts' => time(), 'err' => $err, 'cl' => array_slice($cl, 0, WIFI_MAX_CLIENTS)];
+    wf_cache_set('unifi', $res);
+    if ($err !== '' && (($old['err'] ?? '') === '')) {
+        applog('warning', 'snmp', 'UniFi client list: ' . $err);
+    }
+    return $res;
+}

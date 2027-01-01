@@ -5,6 +5,7 @@ require_once __DIR__ . '/fwblock_lib.php';
 require_once __DIR__ . '/nscp_lib.php';
 require_once __DIR__ . '/push_lib.php';
 require_once __DIR__ . '/audit_lib.php';
+require_once __DIR__ . '/wifi_lib.php';
 function tcp_defs(){
     return ['ssh'=>['SSH',22],'ftp'=>['FTP',21],'smtp'=>['SMTP',25],'smtps'=>['SMTPS',465],'submission'=>['SMTP submission',587],'dns'=>['DNS (TCP)',53],'http'=>['HTTP',80],'https'=>['HTTPS',443],'pop3'=>['POP3',110],'pop3s'=>['POP3S',995],'imap'=>['IMAP',143],'imaps'=>['IMAPS',993],'mysql'=>['MySQL / MariaDB',3306],'mssql'=>['Microsoft SQL Server',1433],'postgres'=>['PostgreSQL',5432],'rdp'=>['RDP',3389],'smb'=>['SMB',445],'winrm'=>['WinRM',5985],'ldap'=>['LDAP',389],'ldaps'=>['LDAPS',636],'redis'=>['Redis',6379],'mongodb'=>['MongoDB',27017],'docker'=>['Docker API',2375]];
 }
@@ -3600,6 +3601,9 @@ function poll_post(){
             $pdo->query("DELETE FROM load_hist WHERE bk<NOW()-INTERVAL $n DAY");
             $pdo->query("DELETE FROM net_hist WHERE bk<NOW()-INTERVAL $n DAY");
             try{
+                $pdo->query("DELETE FROM wifi_hist WHERE bk<NOW()-INTERVAL $n DAY");
+            }catch(Throwable $e){}
+            try{
                 $pdo->query("DELETE FROM disk_hist WHERE bk<NOW()-INTERVAL $n DAY");
             }catch(Throwable $e){}
             try{
@@ -5444,6 +5448,10 @@ function nw_collect($s,$cn){
         if($own===null&&count($mkDevs)===1&&!empty($stx['meraki']['devs'])) $own=$mkDevs[0];
         if($own!==null&&isset($own['cl'])&&$own['cl']!==null) $wifi=['clients'=>(int)$own['cl'],'ssids'=>[],'radios'=>[]];
     }
+    // Other vendors (Aruba Instant, Ruckus, Cisco WLC): client list and per-SSID counts from the vendor MIBs
+    if($wifi===null&&$role==='ap'&&!in_array($v,['unifi','meraki'],true)){
+        $wifi=wf_collect($h,$g,$v,(string)($prev['wifi']['drv']??''),$slowDue);
+    }
     $ifr=($role==='ap'||$wifi)?'ap':$role;
     $skip=in_array($ifr,['switch','ap'],true)?[53,135,136,131]:[];
     $ifs=snmp_ifaces($h,$g,128,$skip,$ifr);
@@ -5664,6 +5672,7 @@ function poll_network($s,$full=false){
     if($r['ok']){
         if(!empty($r['ifs'])) record_net($s['id'],$r['ifs']);
         record_load($s['id'],$r['data']['cpu'],$r['data']['mem']);
+        if(!empty($r['data']['wifi'])) wf_hist($s['id'],$r['data']['wifi']);
     }
     // Devices added by older versions may have the wrong type ("other", or AOS-CX for a ProCurve). Identify them again from the description we just read: "other" may become any specific network type, AOS-CX may become HP ProCurve. Nothing else is changed.
     if($r['ok']&&in_array((string)$s['nw_type'],['generic','aosc'],true)&&!in_array((string)$s['nw_role'],['nas','san','bmc'],true)){

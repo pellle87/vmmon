@@ -119,7 +119,7 @@ flash();
     <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start">
     <div style="flex:1 1 420px;min-width:0">
     <table class="card"<?= tc_attr('wifi_ssid') ?>>
-        <tr><th data-k="ssid" class="tx">SSID</th><th data-k="now"><?= t('Klienter nu', 'Clients now') ?></th><th data-k="peak"><?= t('Högst senaste 24 h', 'Peak last 24 h') ?></th></tr>
+        <tr><th data-k="ssid">SSID</th><th data-k="now"><?= t('Klienter nu', 'Clients now') ?></th><th data-k="peak"><?= t('Högst senaste 24 h', 'Peak last 24 h') ?></th></tr>
         <?php foreach ($ssids as $n => $c) : ?>
             <tr><td><?= h($n) ?></td><td><?= (int)$c ?></td><td><?= isset($peak[$n === '–' ? '' : $n]) ? (int)$peak[$n === '–' ? '' : $n] : '–' ?></td></tr>
         <?php endforeach; ?>
@@ -128,7 +128,7 @@ flash();
     </div>
     <div style="flex:1 1 420px;min-width:0">
     <table class="card"<?= tc_attr('wifi_dev') ?>>
-        <tr><th data-k="name" class="tx"><?= t('Enhet', 'Device') ?></th><th data-k="cl"><?= t('Klienter', 'Clients') ?></th><th data-k="src"><?= t('Källa', 'Source') ?></th></tr>
+        <tr><th data-k="name"><?= t('Enhet', 'Device') ?></th><th data-k="cl"><?= t('Klienter', 'Clients') ?></th><th data-k="src"><?= t('Källa', 'Source') ?></th></tr>
         <?php foreach ($devs as $x) : ?>
             <tr class="<?= $x['up'] ? '' : 'dim' ?>" data-href="netdev.php?id=<?= $x['id'] ?>"><td><?= h($x['name']) ?></td><td><?= $x['c'] ?></td><td><?= h($x['drv'] ?: ($x['cl'] ? '' : t('bara antal', 'count only'))) ?></td></tr>
         <?php endforeach; ?>
@@ -141,7 +141,7 @@ flash();
     <form method="get" class="card inline"><input name="q" value="<?= h($filter) ?>" placeholder="<?= t('Sök MAC, IP, namn, SSID eller accesspunkt', 'Search MAC, IP, name, SSID or access point') ?>" maxlength="64"><button class="btn"><?= t('Sök', 'Search') ?></button></form>
     <?php if ($clients) : ?>
         <table class="card"<?= tc_attr('wifi_cl') ?>>
-            <tr><th data-k="name" class="tx"><?= t('Namn', 'Name') ?></th><th data-k="mac">MAC</th><th data-k="ip">IP</th><th data-k="ssid">SSID</th><th data-k="ap"><?= t('Accesspunkt', 'Access point') ?></th><th data-k="sig"><?= t('Signal', 'Signal') ?></th><th data-k="rx">↓</th><th data-k="tx">↑</th></tr>
+            <tr><th data-k="name"><?= t('Namn', 'Name') ?></th><th data-k="mac">MAC</th><th data-k="ip">IP</th><th data-k="ssid">SSID</th><th data-k="ap"><?= t('Accesspunkt', 'Access point') ?></th><th data-k="sig"><?= t('Signal', 'Signal') ?></th><th data-k="rx">↓</th><th data-k="tx">↑</th></tr>
             <?php foreach (array_slice($shown, 0, $limit) as $c) : ?>
                 <tr><td><?= h($c['n'] ?? '') ?: '–' ?></td><td><?= h($c['m'] ?? '') ?></td><td><?= h($c['ip'] ?? '') ?: '–' ?></td><td><?= h($c['s'] ?? '') ?: '–' ?></td><td><?= h(($c['ap'] ?? '') !== '' ? $c['ap'] : $c['dev']) ?></td><td><?= isset($c['sig']) ? (int)$c['sig'] . ' dBm' : (isset($c['snr']) ? 'SNR ' . (int)$c['snr'] : '–') ?></td><td><?= h(wf_bytes($c['rx'] ?? null)) ?></td><td><?= h(wf_bytes($c['tx'] ?? null)) ?></td></tr>
             <?php endforeach; ?>

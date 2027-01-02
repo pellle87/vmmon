@@ -128,25 +128,3 @@ jobs:
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ env.VER }}
-      # The small poller image (ghcr.io/<owner>/vmmon-poller) gets the same version number.
-      - name: Work out the poller image tags
-        run: |
-          {
-            echo 'PTAGS<<EOF'
-            echo "ghcr.io/${OWNER}/vmmon-poller:${VER}"
-            echo "ghcr.io/${OWNER}/vmmon-poller:latest"
-            if [ "$DH" = "1" ]; then
-              echo "${DH_NAMESPACE}/vmmon-poller:${VER}"
-              echo "${DH_NAMESPACE}/vmmon-poller:latest"
-            fi
-            echo 'EOF'
-          } >> "$GITHUB_ENV"
-      - uses: docker/build-push-action@v6
-        with:
-          context: poller
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ env.PTAGS }}
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.version=${{ env.VER }}

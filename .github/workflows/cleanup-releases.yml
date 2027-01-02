@@ -1,0 +1,41 @@
+# Deletes old GitHub releases (the release entries and their files), keeping the newest ones. Git tags are kept.
+# The in-app updater only uses the latest release, so older ones are not needed.
+# Run it manually: Actions -> Clean up releases -> Run workflow. "dry_run" (default) only lists what would be deleted.
+name: Clean up releases
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: 'Number of releases to keep'
+        default: '5'
+      dry_run:
+        description: 'Only list what would be deleted (true/false)'
+        default: 'true'
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ inputs.keep }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          case "$KEEP" in ''|*[!0-9]*) echo "keep must be a number"; exit 1;; esac
+          [ "$KEEP" -ge 2 ] || { echo "keep must be at least 2"; exit 1; }
+          gh api --paginate "/repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -s 'add | sort_by(.created_at) | reverse' > releases.json
+          echo "$(jq length releases.json) releases"
+          jq -r --argjson k "$KEEP" '.[$k:][] | "\(.id)\t\(.tag_name)\t\(.created_at)"' releases.json > delete.tsv
+          echo "Keeping: $(jq -r --argjson k "$KEEP" '.[:$k] | map(.tag_name) | join(", ")' releases.json)"
+          echo "$(wc -l < delete.tsv) releases to delete (tags are kept)"
+          cat delete.tsv
+          if [ "$DRY" = "true" ]; then
+            echo "Dry run - nothing deleted. Run again with dry_run=false to delete."
+            exit 0
+          fi
+          while IFS=$'\t' read -r ID TAG CREATED; do
+            gh api -X DELETE "/repos/${GITHUB_REPOSITORY}/releases/${ID}" && echo "deleted ${TAG}"
+          done < delete.tsv

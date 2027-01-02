@@ -5,7 +5,7 @@
 A powerful, modern and simpler alternative to LibreNMS. VM Monitor is a self-hosted monitoring system written in PHP 8 and MariaDB/MySQL.
 
 Monitor servers, virtualisation hosts, network devices, storage and BMC/IPMI through SNMP, SNMP traps, syslog, the Zabbix agent
-(active and passive), and TCP, URL and certificate checks. Readable alert rules send notifications by e-mail, SMS, Telegram, Signal and webhook.
+(active and passive), NetFlow/IPFIX/sFlow, Wi-Fi controllers, and TCP, URL and certificate checks, also from other sites through remote pollers. Readable alert rules send notifications by e-mail, SMS, Telegram, Signal, ntfy, Web Push, webhook and Helpdesk tickets.
 
 ## Screenshots
 
@@ -152,6 +152,10 @@ Open `http://<host>:8080` and create the admin account. The stack has `web`, `wo
 ## Watchdog: monitor the monitor
 
 [vmmon-watchdog](https://github.com/pellle87/vmmon-watchdog) is a small separate container that you run on another machine or at another site. It asks VM Monitor's health API (`api/v1.php?r=health`, version 3.92 or newer) at an interval and alarms by e-mail, webhook (Slack, Teams, Discord), ntfy, Telegram or SMS if VM Monitor stops answering or if its database, worker, receiver, Zabbix listener or disk has a problem. It comes with a ready-made `docker-compose.yml`, see its README. It has had little real-world testing so far.
+
+## Poller: check another site
+
+[vmmon-poller](https://github.com/pellle87/vmmon-poller) is a small container that you run at another site (for example another office). It runs ping, TCP and URL checks for the devices you assign to it on the **Pollers** page (version 4.31 or newer) and reports the results to VM Monitor over HTTPS with its own key, so only outgoing HTTPS is needed from the remote site. VM Monitor sends an alarm on every notification channel that is set up if a poller stops reporting (time and reminders are set per poller, 4.32 or newer). Releases are signed, and there is a ready-made `docker-compose.yml`, see its README. SNMP and Zabbix devices are still read by the VM Monitor server. It has had little real-world testing so far.
 
 ## Updating
 

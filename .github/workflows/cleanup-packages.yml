@@ -1,0 +1,56 @@
+# Removes old versions of the container package (ghcr.io/<owner>/<repo name>), keeping the newest tagged versions.
+# Run it manually: Actions -> Clean up packages -> Run workflow. "dry_run" (default) only lists what would be deleted.
+# Untagged versions (the per-architecture parts of an image) are only removed when they are more than 15 minutes older than the oldest kept version,
+# so the kept images still work.
+name: Clean up packages
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: 'Number of tagged versions to keep'
+        default: '5'
+      dry_run:
+        description: 'Only list what would be deleted (true/false)'
+        default: 'true'
+permissions:
+  contents: read
+  packages: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old package versions
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ inputs.keep }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          PKG="${GITHUB_REPOSITORY#*/}"
+          PKG="${PKG,,}"
+          case "$KEEP" in ''|*[!0-9]*) echo "keep must be a number"; exit 1;; esac
+          [ "$KEEP" -ge 2 ] || { echo "keep must be at least 2"; exit 1; }
+          gh api --paginate "/users/${OWNER}/packages/container/${PKG}/versions?per_page=100" | jq -s 'add | sort_by(.created_at) | reverse' > versions.json
+          echo "Package ghcr.io/${OWNER}/${PKG}: $(jq length versions.json) versions, $(jq '[.[]|select((.metadata.container.tags|length)>0)]|length' versions.json) tagged"
+          CUTOFF=$(jq -r --argjson k "$KEEP" '[.[]|select((.metadata.container.tags|length)>0)] | if length>$k then .[$k-1].created_at else empty end' versions.json)
+          if [ -z "$CUTOFF" ]; then
+            echo "Not more than $KEEP tagged versions - nothing to delete."
+            exit 0
+          fi
+          echo "Keeping the $KEEP newest tagged versions (oldest kept: $CUTOFF)"
+          jq -r --argjson k "$KEEP" --arg cut "$CUTOFF" '
+            ($cut | fromdateiso8601 - 900) as $limit
+            | ([.[]|select((.metadata.container.tags|length)>0)] | .[$k:] | map(.id)) as $oldTagged
+            | .[]
+            | select((.id|IN($oldTagged[])) or (((.metadata.container.tags|length)==0) and ((.created_at|fromdateiso8601) < $limit)))
+            | "\(.id)\t\(.metadata.container.tags|join(",") | if .=="" then "(untagged)" else . end)\t\(.created_at)"' versions.json > delete.tsv
+          echo "$(wc -l < delete.tsv) versions to delete"
+          cat delete.tsv
+          if [ "$DRY" = "true" ]; then
+            echo "Dry run - nothing deleted. Run again with dry_run=false to delete."
+            exit 0
+          fi
+          while IFS=$'\t' read -r ID TAGS CREATED; do
+            gh api -X DELETE "/users/${OWNER}/packages/container/${PKG}/versions/${ID}" && echo "deleted ${ID} ${TAGS}"
+          done < delete.tsv

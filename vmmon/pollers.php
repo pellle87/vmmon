@@ -36,6 +36,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->prepare('UPDATE servers SET poller_id=NULL WHERE poller_id=?')->execute([$id]);
             $pdo->prepare('DELETE FROM pollers WHERE id=?')->execute([$id]);
             applog('info', 'config', 'Poller removed (id ' . $id . ')');
+        } elseif ($a === 'alert_save') {
+            $st = $pdo->prepare('UPDATE pollers SET alert_min=?,repeat_min=? WHERE id=?');
+            foreach ((array)($_POST['alert'] ?? []) as $pid => $v) {
+                $am = max(0, min(1440, (int)$v));
+                $rp = max(0, min(10080, (int)($_POST['repeat'][$pid] ?? 0)));
+                $st->execute([$am, $rp, (int)$pid]);
+            }
+            applog('info', 'config', 'Poller alarm settings saved');
+            $_SESSION['flash'] = t('Larminställningarna sparades.', 'Alarm settings saved.');
+        } elseif ($a === 'alert_test' && $id) {
+            $st = $pdo->prepare('SELECT * FROM pollers WHERE id=?');
+            $st->execute([$id]);
+            $tp = $st->fetch();
+            if ($tp) {
+                $res = poller_notify('alarm', $tp, '[TEST] ' . sprintf(t('Testlarm för poller "%s"', 'Test alarm for poller "%s"'), $tp['name']));
+                $_SESSION['flash'] = $res ? implode(' · ', $res) : t('Ingen notiskanal är inställd (Konfiguration → Notifieringar).', 'No notification channel is set up (Configuration → Notifications).');
+            }
         } elseif ($a === 'assign') {
             $valid = array_map('intval', $pdo->query('SELECT id FROM pollers')->fetchAll(PDO::FETCH_COLUMN));
             $st = $pdo->prepare('UPDATE servers SET poller_id=? WHERE id=? AND is_services=0');
@@ -49,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = sprintf(t('Sparat – %d enheter ändrades.', 'Saved – %d devices changed.'), $n);
         }
     } catch (Throwable $e) {
-        $_SESSION['flash'] = t('Fel: ', 'Error: ') . $e->getMessage() . ' (' . t('kör uppdateringen sql/4.31.sql', 'run the update sql/4.31.sql') . ')';
+        $_SESSION['flash'] = t('Fel: ', 'Error: ') . $e->getMessage() . ' (' . t('kör uppdateringarna sql/4.31.sql och sql/4.32.sql', 'run the updates sql/4.31.sql and sql/4.32.sql') . ')';
     }
     if ($newToken === null) {
         header('Location: pollers.php');
@@ -112,6 +129,28 @@ flash();
             </tr>
         <?php endforeach; ?>
     </table>
+
+    <?php if ($pollers) : ?>
+        <h3><?= t('Larm när en poller inte rapporterar', 'Alarm when a poller does not report') ?></h3>
+        <p class="mut"><?= t('Larmet skickas på alla notiskanaler som är inställda (e-post, Telegram, webhook, Signal, SMS, ntfy, Web Push och Helpdesk) och en gång till när pollern rapporterar igen. Pollern räknas som offline efter antalet minuter nedan. 0 stänger av larmet. Pollers som aldrig har anslutit larmar inte.', 'The alarm is sent on every notification channel that is set up (email, Telegram, webhook, Signal, SMS, ntfy, Web Push and Helpdesk) and once more when the poller reports again. The poller counts as offline after the number of minutes below. 0 switches the alarm off. Pollers that have never connected do not alarm.') ?></p>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="a" value="alert_save">
+            <table class="card"<?= tc_attr('pollers_alarm') ?>>
+                <tr><th data-k="name"><?= t('Namn', 'Name') ?></th><th data-k="after"><?= t('Larma efter (minuter)', 'Alarm after (minutes)') ?></th><th data-k="rep"><?= t('Påminn var (minuter, 0 = aldrig)', 'Remind every (minutes, 0 = never)') ?></th></tr>
+                <?php foreach ($pollers as $p) : ?>
+                    <tr>
+                        <td><?= h($p['name']) ?></td>
+                        <td><input type="number" name="alert[<?= (int)$p['id'] ?>]" value="<?= (int)$p['alert_min'] ?>" min="0" max="1440" style="width:90px"></td>
+                        <td><input type="number" name="repeat[<?= (int)$p['id'] ?>]" value="<?= (int)$p['repeat_min'] ?>" min="0" max="10080" style="width:90px"></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+            <button class="btn"><?= t('Spara', 'Save') ?></button>
+        </form>
+        <form method="post" class="inline" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="a" value="alert_test">
+            <select name="id"><?php foreach ($pollers as $p) : ?><option value="<?= (int)$p['id'] ?>"><?= h($p['name']) ?></option><?php endforeach; ?></select>
+            <button class="btn"><?= t('Skicka testlarm', 'Send test alarm') ?></button>
+        </form>
+    <?php endif; ?>
 
     <?php if ($pollers) : ?>
         <h3><?= t('Vilka enheter kontrolleras av vilken poller', 'Which poller checks which device') ?></h3>

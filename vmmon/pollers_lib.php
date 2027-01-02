@@ -2,7 +2,8 @@
 // Remote pollers: a small poller at another site runs ping, TCP and URL checks for the devices assigned to it and reports the results
 // to api/poller.php over HTTPS with its own key. Devices with servers.poller_id set are skipped by the central worker for those checks.
 
-const POLLER_OFFLINE_AFTER = 180;
+// Default number of minutes without a report before a poller counts as offline (per poller: pollers.alert_min).
+const POLLER_OFFLINE_MIN = 3;
 
 function poller_hash($t)
 {
@@ -50,12 +51,20 @@ function poller_jobs($pid)
     return $out;
 }
 
-function poller_online($p)
+// Minutes without a report after which the poller counts as offline (and, if alarms are on, an alarm is sent).
+function poller_limit_min($p)
 {
-    return !empty($p['last_seen']) && time() - strtotime($p['last_seen']) < POLLER_OFFLINE_AFTER;
+    $m = (int)($p['alert_min'] ?? POLLER_OFFLINE_MIN);
+    return $m > 0 ? $m : POLLER_OFFLINE_MIN;
 }
 
-// Called by the worker: one message when a poller goes offline and one when it is back.
+function poller_online($p)
+{
+    return !empty($p['last_seen']) && time() - strtotime($p['last_seen']) < poller_limit_min($p) * 60;
+}
+
+// Called by the worker: one alarm when a poller has not reported for alert_min minutes, optional reminders
+// every repeat_min minutes while it is offline, and one message when it is back. alert_min = 0 switches the alarm off.
 function pollers_watch()
 {
     static $last = 0;
@@ -64,43 +73,81 @@ function pollers_watch()
     }
     $last = time();
     try {
-        $rows = db()->query('SELECT id,name,enabled,last_seen FROM pollers WHERE enabled=1 AND last_seen IS NOT NULL')->fetchAll();
+        $rows = db()->query('SELECT * FROM pollers WHERE last_seen IS NOT NULL')->fetchAll();
     } catch (Throwable $e) {
         return;
     }
     foreach ($rows as $p) {
         $k = 'poller_off_' . $p['id'];
-        $off = !poller_online($p);
+        $kt = 'poller_off_ts_' . $p['id'];
+        $alarmOn = (int)$p['enabled'] === 1 && (int)($p['alert_min'] ?? POLLER_OFFLINE_MIN) > 0;
+        $off = $alarmOn && !poller_online($p);
         $was = setting($k, '0') === '1';
-        if ($off === $was) {
-            continue;
+        $mins = (int)floor((time() - strtotime($p['last_seen'])) / 60);
+        if ($off && !$was) {
+            set_setting($k, '1');
+            set_setting($kt, (string)time());
+            $msg = sprintf(t('Poller "%s" har inte rapporterat på %d min (senast %s) – dess enheter kontrolleras inte', 'Poller "%s" has not reported for %d min (last %s) – its devices are not checked'), $p['name'], $mins, $p['last_seen']);
+            applog('error', 'config', $msg);
+            poller_notify('alarm', $p, $msg);
+        } elseif ($off && $was) {
+            $rep = (int)($p['repeat_min'] ?? 0);
+            if ($rep > 0 && time() - (int)setting($kt, '0') >= $rep * 60) {
+                set_setting($kt, (string)time());
+                $msg = sprintf(t('Poller "%s" är fortfarande offline (%d min sedan senaste rapport)', 'Poller "%s" is still offline (%d min since the last report)'), $p['name'], $mins);
+                applog('error', 'config', $msg);
+                poller_notify('repeat', $p, $msg);
+            }
+        } elseif (!$off && $was) {
+            set_setting($k, '0');
+            if ($alarmOn) {
+                $msg = sprintf(t('Poller "%s" rapporterar igen', 'Poller "%s" reports again'), $p['name']);
+                applog('info', 'config', $msg);
+                poller_notify('ok', $p, $msg);
+            }
         }
-        set_setting($k, $off ? '1' : '0');
-        $msg = $off
-            ? 'Poller "' . $p['name'] . '" has not reported since ' . $p['last_seen'] . ' – its devices are not checked'
-            : 'Poller "' . $p['name'] . '" reports again';
-        applog($off ? 'error' : 'info', 'config', $msg);
-        poller_notify($off, $p['name'], $msg);
     }
 }
 
-function poller_notify($off, $name, $msg)
+// Sends to every channel that is set up and not switched off. $ev is alarm, repeat or ok. Returns the result per channel.
+function poller_notify($ev, $p, $msg)
 {
-    $subj = ($off ? '[ALARM] ' : '[OK] ') . 'VM Monitor poller ' . $name;
+    $ok = $ev === 'ok';
+    $subj = ($ok ? '[OK] ' : '[ALARM] ') . 'VM Monitor poller ' . $p['name'];
+    $cfg = notify_cfg();
+    $res = [];
+    $add = function ($label, $e) use (&$res) {
+        $res[] = $label . ': ' . ($e ?: 'OK');
+    };
     try {
-        if (notify_on('email')) {
-            send_mail(setting('alarm_contacts', ''), $subj, $msg);
+        if (!empty($cfg['email'])) {
+            $add('Email', send_mail(setting('alarm_contacts', ''), $subj, $msg));
         }
-        if (notify_on('tg')) {
-            tg_send(($off ? '🚨 ' : '✅ ') . $msg);
+        if (!empty($cfg['tg'])) {
+            $add('Telegram', tg_send(($ok ? '✅ ' : '🚨 ') . $msg));
         }
-        if (notify_on('wh')) {
-            wh_send(['event' => 'poller', 'subject' => $subj, 'state' => $off ? 'offline' : 'online', 'poller' => $name, 'time' => date('c')], $msg);
+        if (!empty($cfg['wh'])) {
+            $add('Webhook', wh_send(['event' => 'poller', 'subject' => $subj, 'state' => $ok ? 'online' : 'offline', 'poller' => $p['name'], 'time' => date('c')], $msg));
         }
-        if (notify_on('signal')) {
-            signal_send($msg);
+        if (!empty($cfg['signal'])) {
+            $add('Signal', signal_send($msg));
+        }
+        if (!empty($cfg['sms'])) {
+            $add('SMS', sms_send($subj));
+        }
+        if (!empty($cfg['ntfy'])) {
+            $add('ntfy', ntfy_send($subj, $msg, $ev));
+        }
+        if (!empty($cfg['push'])) {
+            $add('Push', push_send($subj, $msg, $ev, 'pollers.php'));
+        }
+        if (!empty($cfg['hd'])) {
+            $add('Helpdesk', hd_send('poller-' . (int)$p['id'], $ev, $subj, $msg));
         }
     } catch (Throwable $e) {
-        applog('warning', 'config', 'Poller notification failed: ' . $e->getMessage());
+        $res[] = 'Error: ' . $e->getMessage();
     }
+    $bad = array_filter($res, fn($x) => !preg_match('/: OK$/', $x));
+    applog($bad ? 'error' : 'info', 'notify', 'poller ' . $p['name'] . ': ' . ($res ? implode(', ', $res) : 'no channel configured'));
+    return $res;
 }
